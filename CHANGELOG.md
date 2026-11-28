@@ -38,6 +38,15 @@ existing parameters are unchanged; the launch files in `xpi_inputs`, `xpi_actuat
 - meshtastic_bridge: its driver and consensus engine are now modules of `xpi_comms`; the node
   loaded them from `blocks/` through `sys.path`, which is not installed, so it could not start.
 
+### LoRa (lora_raw_node) rewritten
+- Own SX1276/77/78 register driver over spidev (`xpi_comms/sx127x.py`), no third-party LoRa
+  library: the node imported `from pyLoRa import LoRa`, which no package provides, and so could
+  never run. Configurable bandwidth, coding rate, TX power (up to +20 dBm), sync word, preamble,
+  CRC; CRC errors are dropped; RSSI and SNR published; binary payloads on `~/tx_bytes` /
+  `~/rx_bytes`; DIO0 wakes the radio thread.
+- `mock_hardware` defaults to `false` (it silently defaulted to mock when the library was
+  missing); mock mode is a loopback.
+
 ## 0.2.0 — 2026-11-28
 
 First tagged release. Docker image: `ghcr.io/karpizin/xpi-blocks:0.2.0`.

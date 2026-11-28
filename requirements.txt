@@ -7,8 +7,7 @@
 # get the same packages. CI fails when this file and the locks disagree.
 #
 # Provided by apt/rosdep, not listed here: rclpy, cv_bridge, gpiozero, tf_transformations.
-# Not listed: pyLoRa. lora_raw_node imports `from pyLoRa import LoRa`, but the pyLoRa package
-# installs the module SX127x with a different API; the node needs porting first.
+# lora_raw_node needs no LoRa library: it has its own SX127x driver on top of spidev.
 
 # --- Core
 numpy<2                     # cv_bridge and scipy<1.11 of ROS 2 Humble are built against NumPy 1.x
