@@ -2,6 +2,11 @@
 
 This block provides a ROS2 driver for controlling a unipolar stepper motor (e.g., 28BYJ-48) via a ULN2003 driver board. It supports moving a specified number of steps or continuous rotation at a given speed.
 
+> **C++ node** (package `xpi_realtime`, GPIO through libgpiod): steps come from a dedicated
+> thread with absolute deadlines (real-time priority when the container has `SYS_NICE`), and
+> speed changes follow an acceleration ramp, so the motor does not stall when started fast.
+> In Docker pass `/dev/gpiochip0` (see [DEPLOYMENT_DOCKER](../../../docs/DEPLOYMENT_DOCKER.md)).
+
 ## 📦 Bill of Materials
 *   Raspberry Pi
 *   Unipolar Stepper Motor (e.g., 28BYJ-48)
@@ -35,14 +40,23 @@ Connect the ULN2003 driver board to the Raspberry Pi's GPIO pins. The motor itse
     *   Value: `-1.0` (full speed reverse) to `1.0` (full speed forward), `0.0` (stop).
     *   Speed is relative to `step_delay_ms`.
 
+### Publishers
+*   `~/position` (`std_msgs/Int32`): Steps counted since start, at `publish_rate`.
+
 ### Parameters
 *   `in1_pin` (int, default: `17`): BCM GPIO for ULN2003 IN1.
 *   `in2_pin` (int, default: `27`): BCM GPIO for ULN2003 IN2.
 *   `in3_pin` (int, default: `22`): BCM GPIO for ULN2003 IN3.
 *   `in4_pin` (int, default: `23`): BCM GPIO for ULN2003 IN4.
 *   `steps_per_revolution` (int, default: `2048`): Number of steps for a full revolution (common for 28BYJ-48 with gear reduction).
-*   `step_delay_ms` (int, default: `2`): Delay in milliseconds between each step. Lower values mean faster rotation.
-*   `mock_hardware` (bool, default: `false`): Run in mock mode.
+*   `step_delay_ms` (number, default: `2`): Minimum time between steps; sets the maximum speed (`cmd_speed` 1.0).
+*   `sequence` (string, default: `wave`): `wave` (one coil at a time, as before), `full` (two coils, more torque), `half` (half steps: use `steps_per_revolution: 4096`).
+*   `acceleration_rpm_per_s` (number, default: `30`): Speed ramp; `0` changes speed instantly.
+*   `release_when_idle` (bool, default: `true`): Switch the coils off when stopped (no holding torque, no heat).
+*   `rt_priority` (int, default: `80`): SCHED_FIFO priority of the step thread; `0` for the normal scheduler.
+*   `busy_wait_us` (number, default: `0`): Busy-wait before each step for less jitter (costs CPU).
+*   `gpio_chip` (string, default: empty = the Raspberry Pi header chip), `publish_rate` (Hz, default `10`).
+*   `mock_hardware` (bool, default: `false`): Run without GPIO.
 
 ## ✅ Verification
 1.  Launch the driver with your stepper motor and ULN2003 connected.
@@ -76,6 +90,10 @@ Connect the ULN2003 driver board to the Raspberry Pi's GPIO pins. The motor itse
 
 This block provides a ROS2 driver for controlling bipolar stepper motors using common Step/Dir drivers like A4988 or DRV8825. These drivers offer microstepping capabilities for smoother and quieter operation.
 
+> **C++ node** (package `xpi_realtime`): STEP pulses from a real-time thread with absolute
+> deadlines and a trapezoidal speed ramp (the former Python node timed steps with `time.sleep()`
+> and topped out around 1-2 thousand steps/s with uneven intervals).
+
 ## 📦 Bill of Materials
 *   Raspberry Pi
 *   Bipolar Stepper Motor (e.g., NEMA17)
@@ -105,11 +123,12 @@ A4988 typically uses MS1, MS2, MS3 for 1, 1/2, 1/4, 1/8, 1/16 microstepping. DRV
 3.  **Launch the stepper motor driver:**
     ```bash
     # Example: A4988 with 1/16 microstepping, enable pin on GPIO 22, MS pins on 5,6,13
-    ros2 launch xpi_actuators a4988.launch.py \
-        step_pin:=17 dir_pin:=27 enable_pin:=22 \
-        microstep_pins:="[5, 6, 13]" microstep_setting:=16
+    XPI_A4988_MS_PINS='[5, 6, 13]' ros2 launch xpi_actuators a4988.launch.py \
+        step_pin:=17 dir_pin:=27 enable_pin:=22 microstep_setting:=16
     ```
-    *Note: The `microstep_pins` argument must be passed as a JSON-formatted string representing a list.*
+    *Note: the microstep pins come from the `XPI_A4988_MS_PINS` environment variable (a JSON list);
+    leave it unset when the microstep mode is set with jumpers. For a DRV8825 add `driver:=drv8825`
+    (its 1/16 and 1/32 pin patterns differ from the A4988).*
 
 ## 📡 Interface
 ### Subscribers
@@ -119,16 +138,24 @@ A4988 typically uses MS1, MS2, MS3 for 1, 1/2, 1/4, 1/8, 1/16 microstepping. DRV
     *   Value: `-1.0` (full speed reverse) to `1.0` (full speed forward), `0.0` (stop).
     *   Speed is relative to `motor_max_rpm`.
 
+### Publishers
+*   `~/position` (`std_msgs/Int32`): Microsteps counted since start, at `publish_rate`.
+
 ### Parameters
 *   `step_pin` (int, default: `17`): BCM GPIO pin for STEP signal.
 *   `dir_pin` (int, default: `27`): BCM GPIO pin for DIR signal.
-*   `enable_pin` (int, default: `None`): Optional BCM GPIO pin for ENABLE (active low). Set to `None` if not used.
-*   `microstep_pins` (list of int, default: `[]`): List of BCM GPIO pins for MS1, MS2, MS3 (or MS0, MS1, MS2 for DRV8825).
-*   `microstep_setting` (int, default: `16`): Microstep resolution (1, 2, 4, 8, 16, etc.).
+*   `enable_pin` (int, default: `-1`): Optional BCM GPIO pin for ENABLE (active low); `-1` (or `None`) when not wired.
+*   `microstep_pins` (list of int, default: `[]`): BCM GPIO pins for MS1, MS2, MS3 (M0, M1, M2 on DRV8825); empty when set by jumpers.
+*   `driver` (string, default: `a4988`): `a4988` or `drv8825`, selects the microstep pin table.
+*   `microstep_setting` (int, default: `1` in the node, `16` in the launch file): 1, 2, 4, 8, 16 (32 on DRV8825).
 *   `steps_per_revolution_fullstep` (int, default: `200`): Number of full steps per motor revolution (e.g., 200 for 1.8 degree).
-*   `step_delay_s` (float, default: `0.001`): Minimum delay in seconds between each step pulse.
-*   `motor_max_rpm` (int, default: `60`): Maximum RPM to calculate continuous speed.
-*   `mock_hardware` (bool, default: `false`): Run in mock mode.
+*   `motor_max_rpm` (number, default: `60`): Speed of `cmd_speed` 1.0 and of `cmd_steps` moves.
+*   `step_delay_s` (number, default: `0.0001`): Minimum time between steps; caps the step rate (was `0.001`, i.e. 1000 steps/s).
+*   `acceleration_rpm_per_s` (number, default: `120`): Speed ramp; `0` changes speed instantly as the old Python node did.
+*   `pulse_width_us` (number, default: `2`): STEP high time (A4988 needs >= 1 us, DRV8825 >= 1.9 us).
+*   `invert_direction` (bool, default: `false`), `disable_when_idle` (bool, default: `true`: EN high when stopped).
+*   `rt_priority` (int, default: `80`), `busy_wait_us` (number, default: `0`), `gpio_chip`, `publish_rate`: as for the ULN2003 node above.
+*   `mock_hardware` (bool, default: `false`): Run without GPIO.
 
 ## ✅ Verification
 1.  Launch the driver with your stepper motor and driver board connected.

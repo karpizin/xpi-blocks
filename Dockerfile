@@ -16,21 +16,17 @@ RUN apt-get update && apt-get install -y \
     libgpiod2 \
     curl \
     portaudio19-dev \
+    libusb-1.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-# Install LLM and project dependencies via pip
-COPY requirements.txt .
+# Python packages, pinned per architecture (requirements.txt lists the direct dependencies,
+# scripts/update-requirements-lock.sh regenerates the locks). TARGETARCH is set by buildx.
 # setuptools<80: colcon-core (ROS 2 Humble) requires it; a newer one is a broken dependency.
-# Known, checked conflict: mediapipe declares protobuf<5, while meshtastic needs protobuf 5.
-# mp.solutions.hands (gesture_control) runs fine with protobuf 5; forcing protobuf<5 would
-# make pip downgrade meshtastic to 2.3 and mediapipe to 0.10.9, so the conflict is accepted.
-# Recheck it when changing any of these packages.
-# google-genai is the Gemini SDK (google-generativeai is deprecated).
-RUN pip3 install --no-cache-dir --upgrade pip wheel "setuptools<80" && \
-    pip3 install --no-cache-dir -r requirements.txt && \
-    pip3 install --no-cache-dir \
-    openai \
-    google-genai
+# --no-deps would be equivalent: the lock already lists every dependency.
+ARG TARGETARCH
+COPY requirements-*.lock ./
+RUN pip3 install --no-cache-dir pip==26.3 wheel==0.48.0 setuptools==79.0.1 && \
+    pip3 install --no-cache-dir -r requirements-${TARGETARCH:-amd64}.lock
 
 # Setup workspace
 WORKDIR /xpi_ws

@@ -5,6 +5,7 @@ These tests run on any machine with Python 3.10+, no ROS 2 install and no hardwa
 ```bash
 pip install -r tests/requirements.txt
 pip install -r tests/requirements-optional.txt   # optional: covers more nodes
+# CI adds `-c requirements-amd64.lock` so the versions match the Docker image
 python -m pytest tests/ projects/hexapod_master/test -rs
 ```
 

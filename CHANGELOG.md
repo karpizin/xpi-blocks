@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+### New: `xpi_realtime` (C++) for timing-critical blocks
+The rotary encoder, the A4988/DRV8825 and ULN2003 stepper drivers and the LD19 lidar are now C++
+nodes in the new package `xpi_realtime` (GPIO through libgpiod). Executable and topic names and the
+existing parameters are unchanged; the launch files in `xpi_inputs`, `xpi_actuators`,
+`xpi_navigation` and `xpi_projects` start the new nodes. The Python versions are removed.
+- **Encoder**: kernel-timestamped edge events decoded in order in a dedicated thread; no lost counts
+  at high rates; X4 by default (`mode: 1` for the former X1 counts); missed edges are reported.
+- **Steppers**: real-time step thread with absolute deadlines, trapezoidal acceleration
+  (`acceleration_rpm_per_s`), `~/position` topic; `driver: drv8825` for its microstep table;
+  ULN2003 `sequence: wave | full | half`.
+- **LD19**: 47-byte packets with CRC check (the old node read 44 and checked nothing), per-packet
+  angles, fixed scan size (`num_bins`, SLAM Toolbox), `+inf` for no return, counterclockwise angles.
+- Docker: pass `/dev/gpiochip0`; compose grants `SYS_NICE` and `rtprio` for real-time priority.
+
+### ⚠️ Changes in behaviour
+- Encoder counts 4x more per revolution by default (X4). Set `mode: 1` to keep the old scale.
+- A4988: `step_delay_s` defaults to `0.0001` (was `0.001`, which capped speed at 1000 steps/s);
+  speed changes are ramped (`acceleration_rpm_per_s: 0` for the old instant changes);
+  `enable_pin` "not wired" is `-1` (`None` is still accepted).
+- LD19 scans have `num_bins` points (450) at fixed angles instead of a varying count.
+
+### Python dependencies
+- **Pinned**: the image installs `requirements-amd64.lock` / `requirements-arm64.lock` (every
+  package, exact versions, Python 3.10), generated from `requirements.txt` by
+  `scripts/update-requirements-lock.sh`; CI fails when they disagree. The smoke tests install
+  with the same lock as constraints.
+- **Added** the packages nodes imported but the image lacked: adafruit-circuitpython-bno055 and
+  -mcp230xx, aubio, luma.oled, luma.led_matrix, raspberrypi-tm1637, VL53L1X, pmw3901,
+  mpu9250-jmdev, rpi_ws281x, tflite-runtime, transforms3d, pyusb, sounddevice, smbus2, requests,
+  pyyaml. openai and google-genai moved from the Dockerfile into the lock.
+- **One OpenCV**: `opencv-python-headless` removed; `opencv-contrib-python` (required by
+  mediapipe, has cv2.aruco) is the only one.
+- mediapipe 0.10.18 on both architectures (amd64 had 0.10.21).
+- meshtastic_bridge: its driver and consensus engine are now modules of `xpi_comms`; the node
+  loaded them from `blocks/` through `sys.path`, which is not installed, so it could not start.
+
 ### LoRa (lora_raw_node) rewritten
 - Own SX1276/77/78 register driver over spidev (`xpi_comms/sx127x.py`), no third-party LoRa
   library: the node imported `from pyLoRa import LoRa`, which no package provides, and so could
