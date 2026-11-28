@@ -25,7 +25,6 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'a4988_driver_node = xpi_actuators.a4988_driver_node:main',
             'buzzer_node = xpi_actuators.buzzer_node:main',
             'cmd_vel_mux_node = xpi_actuators.cmd_vel_mux_node:main',
             'diff_drive_node = xpi_actuators.diff_drive_node:main',
@@ -45,8 +44,6 @@ setup(
             'ssd1306_node = xpi_actuators.ssd1306_node:main',
             'tm1637 = xpi_actuators.tm1637_node:main',
             'tm1637_node = xpi_actuators.tm1637_node:main',
-            'unipolar_stepper = xpi_actuators.unipolar_stepper_node:main',
-            'unipolar_stepper_node = xpi_actuators.unipolar_stepper_node:main',
             'ws2812_driver = xpi_actuators.ws2812_driver_node:main',
             'ws2812_driver_node = xpi_actuators.ws2812_driver_node:main',
             'tb6612_driver = xpi_actuators.tb6612_driver_node:main',

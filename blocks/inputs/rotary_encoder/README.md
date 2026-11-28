@@ -5,6 +5,11 @@ These are commonly found on DC motors (for odometry) or as user input dials.
 
 The node counts "ticks" based on the state changes of pins A and B.
 
+It is a **C++ node** (package `xpi_realtime`): edges come from the kernel through libgpiod,
+queued with timestamps, and are decoded in their real order in a dedicated thread. Nothing is
+lost while the process is busy, so motor encoders running at tens of kHz count correctly, and
+full X4 decoding (4 counts per cycle) is the default. In Docker pass `/dev/gpiochip0`.
+
 ## 📋 Supported Devices
 This driver works with any **Incremental Quadrature Encoder**:
 *   **KY-040:** The standard "knob" module for Arduino/RPi.
@@ -32,7 +37,7 @@ ros2 launch xpi_inputs rotary_encoder.launch.py
 
 ### 2. Verify Data
 ```bash
-ros2 topic echo /rotary_encoder/ticks
+ros2 topic echo /left_encoder/ticks
 ```
 *Output: Integers incrementing/decrementing.*
 
@@ -44,6 +49,14 @@ ros2 topic echo /rotary_encoder/ticks
 | `pin_b` | int | `27` | GPIO pin for Phase B. |
 | `reverse` | bool | `False` | Invert counting direction. |
 | `publish_rate` | float | `20.0` | Hz to publish tick count. |
+| `mode` | int | `4` | Counts per quadrature cycle: `4` (every edge), `2` (edges of A), `1` (rising edges of A, as the old Python node). |
+| `pull_up` | bool | `True` | Internal pull-ups on A and B (KY-040 and open-collector encoders). |
+| `gpio_chip` | string | `""` | gpiochip name or path; empty = the Raspberry Pi header chip (Pi 5 included). |
+| `rt_priority` | int | `50` | SCHED_FIFO priority of the edge thread (`0` = normal scheduler). |
+| `mock_hardware` | bool | `False` | Simulated forward rotation at `mock_edges_per_s` (default 400) instead of GPIO. |
+
+Impossible transitions (both channels changed at once, meaning an edge was missed) are not
+counted as motion; the node logs a warning with their number.
 
 ## 🧩 Topics Interface
 

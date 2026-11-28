@@ -29,10 +29,38 @@ def _entry_points():
     return eps
 
 
-ENTRY_POINTS = _entry_points()
+def _camel(name):
+    return ''.join(p.capitalize() for p in name.split('_'))  # stepper_node_base -> StepperNodeBase
+
+
+def _cpp_executables():
+    """(package, executable) -> sources that declare its parameters, for ament_cmake packages.
+
+    Convention (xpi_realtime): executable X is implemented in src/X.cpp, parameters of a base
+    class FooBar live in src/foo_bar.cpp (used when src/X.cpp names FooBar), and parameters are declared with declare_*(*this, "name", ...).
+    """
+    eps = {}
+    for cmake in glob.glob(os.path.join(SRC, '*', 'CMakeLists.txt')):
+        pkg_dir = os.path.dirname(cmake)
+        pkg = os.path.basename(pkg_dir)
+        text = open(cmake).read()
+        names = re.findall(r'set\(NODES ([\w ]+)\)', text)
+        for exe in (names[0].split() if names else []):
+            main = os.path.join(pkg_dir, 'src', exe + '.cpp')
+            code = open(main).read()
+            bases = [b for b in glob.glob(os.path.join(pkg_dir, 'src', '*_base.cpp'))
+                     if _camel(os.path.basename(b)[:-4]) in code]
+            eps[(pkg, exe)] = [main] + bases
+    return eps
+
+
+ENTRY_POINTS = {**_entry_points(), **_cpp_executables()}
 
 
 def _declared(module_path):
+    if isinstance(module_path, list):  # C++ sources
+        source = ''.join(open(f).read() for f in module_path)
+        return set(re.findall(r'declare_\w+\(\s*\*this,\s*"([\w\.]+)"', source))
     source = open(module_path).read()
     names = set(re.findall(r"declare_parameter\(\s*['\"]([\w\.]+)['\"]", source))
     if 'declare_llm_parameters' in source:
@@ -81,7 +109,7 @@ def test_launch_parameters_are_declared(launch_file, pkg, exe, params):
     if not pkg.startswith('xpi_'):
         pytest.skip(f'{pkg} is not part of this repository')
     module = ENTRY_POINTS.get((pkg, exe))
-    assert module, f'{launch_file}: executable {pkg}/{exe} is not in setup.py entry_points'
+    assert module, f'{launch_file}: executable {pkg}/{exe} is not in setup.py entry_points or CMakeLists NODES'
     unknown = {name: line for name, line in params.items() if name not in _declared(module)}
     assert not unknown, (
         f'{launch_file}: {exe} does not declare ' +

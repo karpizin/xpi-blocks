@@ -50,7 +50,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **Bosch BNO055 Absolute Orientation** -> `xpi_sensors/bno055_node`
 *   **ST VL53L1X Time-of-Flight (ToF)** -> `xpi_sensors/vl53l1x_node`
 *   **TF-Luna / TFmini Plus (Lidar Range)** -> `xpi_sensors/tfmini_plus_node`
-*   **LDROBOT LD19 / D300 (360 Lidar)** -> `xpi_sensors/ld19_node`
+*   **LDROBOT LD19 / D300 (360 Lidar)** -> `xpi_realtime/ld19_node` (C++)
 *   **RCWL-0516 Doppler Radar** -> `xpi_sensors/rcwl0516_node`
 *   **PIR Motion Sensors (HC-SR501, AM312)** -> `xpi_sensors/pir_node`
 *   **HX711 (Load Cell / Weight Sensor)** -> `xpi_sensors/hx711_node`
@@ -58,7 +58,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 ### Inputs (Human & RC)
 *   **Joystick / Gamepad (Standard USB/BT)** -> `joy_linux/joy_node` via `xpi_inputs/launch/joystick.launch.py`
 *   **Keyboard-as-Gamepad** -> `xpi_inputs/keyboard_to_joy_node`
-*   **Rotary Encoder (GPIO)** -> `xpi_inputs/rotary_encoder_node`
+*   **Rotary Encoder (GPIO)** -> `xpi_realtime/rotary_encoder_node` (C++)
 *   **RC Receivers (SBUS, CRSF, PPM)** -> `xpi_inputs/sbus_receiver_node`, `xpi_inputs/crsf_receiver_node`, `xpi_inputs/ppm_receiver_node`
 *   **Telegram Bot Control** -> `xpi_inputs/telegram_bot_node`
 *   **Gesture Control (MediaPipe)** -> `xpi_inputs/gesture_control_node`
@@ -79,7 +79,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **WS2812B (NeoPixel) Effects Library** -> `xpi_actuators/ws2812_driver`
 *   **Status Indicator (USIS Standard)** -> `xpi_actuators/status_indicator_node`
 *   **LCD 1602 / OLED SSD1306 (I2C)** -> `xpi_actuators/lcd1602_node`
-*   **Stepper Drivers (A4988 / DRV8825)** -> `xpi_actuators/a4988_driver_node`
+*   **Stepper Drivers (A4988 / DRV8825)** -> `xpi_realtime/a4988_driver_node` (C++)
 *   **L298/L293 DC Motor Drivers** -> `xpi_actuators/l298_driver_node`
 *   **Servo Controller (PCA9685)** -> `xpi_actuators/pca9685_node`
 *   **Buzzer / RTTTL Melodies** -> `xpi_actuators/buzzer_node`

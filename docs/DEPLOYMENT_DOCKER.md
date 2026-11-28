@@ -69,6 +69,8 @@ host, and the robot's control nodes listen on the network. Uncomment the devices
 |---|---|
 | `/dev/i2c-1` | I2C sensors (BME280, MPU6050, AHT20, ...), PCA9685, SSD1306, I2C mux |
 | `/dev/gpiomem` | GPIO through gpiozero: motor drivers, relays, buttons, PIR, sonar |
+| `/dev/gpiochip0` (Pi 5 on kernels before 6.6.45: `/dev/gpiochip4`) | GPIO through libgpiod: rotary encoder, A4988/DRV8825 and ULN2003 steppers (`xpi_realtime`) |
+| `cap_add: [SYS_NICE]` + `ulimits: rtprio: 99` | real-time priority for the encoder and step threads of `xpi_realtime`; without it they run with more timing jitter |
 | `/dev/spidev0.0` | SPI: MAX7219 LED matrix, PMW3901, W25Qxx, LoRa |
 | `/dev/ttyAMA0`, `/dev/ttyUSB0`, `/dev/ttyACM0` | UART: SBUS/CRSF, TF LiDARs, PMS5003, HC-12, Meshtastic, GPS |
 | `/dev/snd` | audio blocks |

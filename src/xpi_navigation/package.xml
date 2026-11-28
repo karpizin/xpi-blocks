@@ -6,6 +6,8 @@
   <maintainer email="viacheslav.karpizin@gmail.com">Viacheslav Karpizin</maintainer>
   <license>Apache-2.0</license>
 
+  <exec_depend>xpi_realtime</exec_depend>  <!-- C++ nodes started by launch files here -->
+
   <exec_depend>rclpy</exec_depend>
   <exec_depend>xpi_commons</exec_depend>
   <export>

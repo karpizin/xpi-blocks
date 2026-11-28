@@ -23,6 +23,8 @@ def _entry_points(pkg):
 
 @pytest.mark.parametrize('pkg', PACKAGES, ids=lambda p: p.name)
 def test_every_node_module_has_entry_point(pkg):
+    if not (pkg / 'setup.py').exists():
+        pytest.skip('ament_cmake package: executables are in CMakeLists.txt')
     registered = _entry_points(pkg)
     missing = []
     for f in sorted((pkg / pkg.name).rglob('*_node.py')):
@@ -41,4 +43,6 @@ def test_manifest_filled_in(pkg):
     assert emails and not any('example.com' in e for e in emails)
     deps = [d for tag in ('depend', 'exec_depend', 'build_depend') for d in root.findall(tag)]
     assert deps, 'package.xml declares no dependencies'
-    assert 'example.com' not in (pkg / 'setup.py').read_text()
+    for f in ('setup.py', 'CMakeLists.txt'):
+        if (pkg / f).exists():
+            assert 'example.com' not in (pkg / f).read_text()

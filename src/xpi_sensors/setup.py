@@ -47,7 +47,6 @@ setup(
             'hx711_node = xpi_sensors.hx711_node:main',
             'ina219_node = xpi_sensors.ina219_node:main',
             'ip5306_node = xpi_sensors.ip5306_node:main',
-            'ld19_node = xpi_sensors.ld19_node:main',
             'lm75a_node = xpi_sensors.lm75a_node:main',
             'max17048_node = xpi_sensors.max17048_node:main',
             'max44009_node = xpi_sensors.max44009_node:main',

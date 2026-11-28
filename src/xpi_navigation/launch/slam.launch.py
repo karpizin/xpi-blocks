@@ -8,12 +8,12 @@ def generate_launch_description():
     config_file = package_dir / 'config' / 'mapper_params_online_async.yaml'
     
     return LaunchDescription([
-        # 1. LiDAR Driver (LD19)
+        # 1. LiDAR Driver (LD19, C++): fixed scan size, as SLAM Toolbox requires
         Node(
-            package='xpi_sensors',
+            package='xpi_realtime',
             executable='ld19_node',
             name='ld19_node',
-            parameters=[{'port': '/dev/ttyUSB0'}],
+            parameters=[{'port': '/dev/ttyUSB0', 'num_bins': 450}],
             remappings=[('~/scan', '/scan')]
         ),
 
