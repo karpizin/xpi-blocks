@@ -5,7 +5,8 @@ pynmea2
 pyubx2
 minimalmodbus
 python-can
-opencv-python-headless
+# the one OpenCV of the image (see requirements.txt)
+opencv-contrib-python
 luma.oled
 luma.led_matrix
 textual

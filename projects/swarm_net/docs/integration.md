@@ -16,7 +16,7 @@ Provide decentralized, autonomous communication for robot groups (drone swarms) 
 
 ## 🛠 Block Architecture: `meshtastic_driver`
 
-We are creating a new driver in `blocks/drivers/meshtastic` that serves as a bridge between the hardware (LoRa modem) and the XPI event bus.
+We are creating a new driver in `src/xpi_comms/xpi_comms/meshtastic_driver.py` that serves as a bridge between the hardware (LoRa modem) and the XPI event bus.
 
 ### Functionality
 1.  **Transport Layer:** Support for connection via USB (Serial), TCP/IP (Wi-Fi), and BLE.

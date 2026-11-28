@@ -5,7 +5,7 @@ Manages voting and collective decision making across the mesh network.
 """
 import logging
 import time
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any
 
 logger = logging.getLogger(__name__)
 
