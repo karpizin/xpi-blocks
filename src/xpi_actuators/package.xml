@@ -7,6 +7,8 @@
   <maintainer email="user@example.com">XPI Maintainer</maintainer>
   <license>Apache-2.0</license>
 
+  <exec_depend>xpi_realtime</exec_depend>  <!-- C++ nodes started by launch files here -->
+
   <depend>rclpy</depend>
   <depend>std_msgs</depend>
   <depend>xpi_commons</depend>

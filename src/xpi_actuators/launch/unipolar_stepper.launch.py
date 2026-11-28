@@ -3,6 +3,8 @@ from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+# The node is C++ (package xpi_realtime): steps from a real-time thread with a speed ramp.
+
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
@@ -36,13 +38,23 @@ def generate_launch_description():
             description='Delay in milliseconds between each step (lower = faster)'
         ),
         DeclareLaunchArgument(
+            'sequence',
+            default_value='wave',
+            description="'wave' (one coil), 'full' (two coils, more torque) or 'half' (half steps)"
+        ),
+        DeclareLaunchArgument(
+            'acceleration_rpm_per_s',
+            default_value='30.0',
+            description='Speed ramp in RPM per second (0 = none)'
+        ),
+        DeclareLaunchArgument(
             'mock_hardware',
             default_value='false',
             description='Run in mock mode without real stepper motor'
         ),
         
         Node(
-            package='xpi_actuators',
+            package='xpi_realtime',
             executable='unipolar_stepper_node',
             name='unipolar_stepper_driver',
             parameters=[{
@@ -52,6 +64,8 @@ def generate_launch_description():
                 'in4_pin': LaunchConfiguration('in4_pin'),
                 'steps_per_revolution': LaunchConfiguration('steps_per_revolution'),
                 'step_delay_ms': LaunchConfiguration('step_delay_ms'),
+                'sequence': LaunchConfiguration('sequence'),
+                'acceleration_rpm_per_s': LaunchConfiguration('acceleration_rpm_per_s'),
                 'mock_hardware': LaunchConfiguration('mock_hardware')
             }],
             output='screen'
