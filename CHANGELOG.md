@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### New: `xpi_realtime` (C++) for timing-critical blocks
+The rotary encoder, the A4988/DRV8825 and ULN2003 stepper drivers and the LD19 lidar are now C++
+nodes in the new package `xpi_realtime` (GPIO through libgpiod). Executable and topic names and the
+existing parameters are unchanged; the launch files in `xpi_inputs`, `xpi_actuators`,
+`xpi_navigation` and `xpi_projects` start the new nodes. The Python versions are removed.
+- **Encoder**: kernel-timestamped edge events decoded in order in a dedicated thread; no lost counts
+  at high rates; X4 by default (`mode: 1` for the former X1 counts); missed edges are reported.
+- **Steppers**: real-time step thread with absolute deadlines, trapezoidal acceleration
+  (`acceleration_rpm_per_s`), `~/position` topic; `driver: drv8825` for its microstep table;
+  ULN2003 `sequence: wave | full | half`.
+- **LD19**: 47-byte packets with CRC check (the old node read 44 and checked nothing), per-packet
+  angles, fixed scan size (`num_bins`, SLAM Toolbox), `+inf` for no return, counterclockwise angles.
+- Docker: pass `/dev/gpiochip0`; compose grants `SYS_NICE` and `rtprio` for real-time priority.
+
+### ⚠️ Changes in behaviour
+- Encoder counts 4x more per revolution by default (X4). Set `mode: 1` to keep the old scale.
+- A4988: `step_delay_s` defaults to `0.0001` (was `0.001`, which capped speed at 1000 steps/s);
+  speed changes are ramped (`acceleration_rpm_per_s: 0` for the old instant changes);
+  `enable_pin` "not wired" is `-1` (`None` is still accepted).
+- LD19 scans have `num_bins` points (450) at fixed angles instead of a varying count.
+
 ### Python dependencies
 - **Pinned**: the image installs `requirements-amd64.lock` / `requirements-arm64.lock` (every
   package, exact versions, Python 3.10), generated from `requirements.txt` by

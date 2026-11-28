@@ -1,0 +1,201 @@
+// The ROS nodes with an injected fake GPIO chip (and the LD19 simulator).
+#include <gtest/gtest.h>
+
+#include <atomic>
+#include <chrono>
+#include <functional>
+#include <memory>
+#include <thread>
+
+#include "rclcpp/rclcpp.hpp"
+#include "xpi_realtime/nodes.hpp"
+
+using namespace xpi_realtime;
+using namespace std::chrono_literals;
+
+namespace
+{
+class Ros : public ::testing::Test
+{
+protected:
+  static void SetUpTestSuite() {rclcpp::init(0, nullptr);}
+  static void TearDownTestSuite() {rclcpp::shutdown();}
+
+  void SetUp() override
+  {
+    exec_ = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
+    helper_ = std::make_shared<rclcpp::Node>("test_helper");
+    exec_->add_node(helper_);
+  }
+
+  void TearDown() override
+  {
+    exec_.reset();
+  }
+
+  bool spin_until(const std::function<bool()> & cond, std::chrono::duration<double> timeout)
+  {
+    const auto end = std::chrono::steady_clock::now() + timeout;
+    while (std::chrono::steady_clock::now() < end) {
+      exec_->spin_some(10ms);
+      if (cond()) {
+        return true;
+      }
+      std::this_thread::sleep_for(2ms);
+    }
+    return cond();
+  }
+
+  static rclcpp::NodeOptions opts(std::vector<rclcpp::Parameter> params)
+  {
+    params.emplace_back("rt_priority", 0);
+    return rclcpp::NodeOptions().parameter_overrides(params);
+  }
+
+  std::shared_ptr<rclcpp::executors::SingleThreadedExecutor> exec_;
+  rclcpp::Node::SharedPtr helper_;
+};
+
+void quadrature(FakeGpioChip & chip, unsigned a, unsigned b, int cycles, bool forward)
+{
+  static const bool seq[4][2] = {{true, false}, {true, true}, {false, true}, {false, false}};
+  for (int c = 0; c < cycles; ++c) {
+    for (int i = 0; i < 4; ++i) {
+      const int k = forward ? i : (2 - i + 4) % 4;
+      chip.drive(a, seq[k][0]);
+      chip.drive(b, seq[k][1]);
+    }
+  }
+}
+}  // namespace
+
+TEST_F(Ros, EncoderCountsX4Burst)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<RotaryEncoderNode>(opts({{"pin_a", 5}, {"pin_b", 6}}), chip);
+  exec_->add_node(node);
+  int32_t last = 0;
+  auto sub = helper_->create_subscription<std_msgs::msg::Int32>("/rotary_encoder_node/ticks", 10,
+      [&](std_msgs::msg::Int32::ConstSharedPtr m) {last = m->data;});
+  // Pull-ups: both lines start high (state 11). B then A falls: two steps backward (-2).
+  chip->drive(6, false);
+  chip->drive(5, false);
+  // 20000 edges in one burst, faster than any callback-per-edge reader could follow.
+  quadrature(*chip, 5, 6, 5000, true);
+  ASSERT_TRUE(spin_until([&] {return node->ticks() == 20000 - 2;}, 5s)) << node->ticks();
+  EXPECT_EQ(node->errors(), 0u);
+  EXPECT_TRUE(spin_until([&] {return last == node->ticks();}, 2s));
+  exec_->remove_node(node);
+}
+
+TEST_F(Ros, EncoderReverseParameter)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<RotaryEncoderNode>(
+    opts({{"pin_a", 5}, {"pin_b", 6}, {"reverse", true}, {"pull_up", false}, {"mode", 1}}), chip);
+  quadrature(*chip, 5, 6, 10, true);
+  EXPECT_TRUE(spin_until([&] {return node->ticks() == -10;}, 2s)) << node->ticks();
+}
+
+TEST_F(Ros, EncoderMockModeMoves)
+{
+  auto node = std::make_shared<RotaryEncoderNode>(
+    opts({{"mock_hardware", true}, {"mock_edges_per_s", 2000.0}}));
+  EXPECT_TRUE(spin_until([&] {return node->ticks() > 100;}, 2s));
+}
+
+TEST_F(Ros, A4988StepsAndPins)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<A4988DriverNode>(opts({
+      {"step_pin", 17}, {"dir_pin", 27}, {"enable_pin", 22},
+      {"microstep_pins", std::vector<int64_t>{23, 24, 25}}, {"microstep_setting", 8},
+      {"motor_max_rpm", 300}, {"acceleration_rpm_per_s", 3000.0}}), chip);
+  exec_->add_node(node);
+  EXPECT_TRUE(chip->level(23));  // 1/8 on A4988: MS1 MS2 high, MS3 low
+  EXPECT_TRUE(chip->level(24));
+  EXPECT_FALSE(chip->level(25));
+  EXPECT_TRUE(chip->level(22));  // disabled while idle
+
+  auto pub = helper_->create_publisher<std_msgs::msg::Int32>("/a4988_driver_node/cmd_steps", 10);
+  int32_t pos = 0;
+  auto sub = helper_->create_subscription<std_msgs::msg::Int32>("/a4988_driver_node/position", 10,
+      [&](std_msgs::msg::Int32::ConstSharedPtr m) {pos = m->data;});
+  ASSERT_TRUE(spin_until([&] {return pub->get_subscription_count() > 0;}, 2s));
+  std_msgs::msg::Int32 m;
+  m.data = -1600;
+  pub->publish(m);
+  ASSERT_TRUE(spin_until([&] {return node->engine().position() == -1600 && node->engine().idle();}, 5s));
+  EXPECT_EQ(chip->rising_edges(17), 1600u);
+  EXPECT_FALSE(chip->level(27));  // reverse
+  EXPECT_TRUE(spin_until([&] {return pos == -1600;}, 2s));
+  EXPECT_TRUE(spin_until([&] {return chip->level(22);}, 2s));  // released again
+  exec_->remove_node(node);
+}
+
+TEST_F(Ros, A4988AcceptsLegacyLaunchValues)
+{
+  // The old launch file passed enable_pin 'None', microstep_pins [] and integer numbers.
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<A4988DriverNode>(opts({
+      {"enable_pin", "None"}, {"microstep_pins", std::vector<std::string>{}},
+      {"step_delay_s", 0.001}, {"motor_max_rpm", 60}, {"microstep_setting", 16}}), chip);
+  EXPECT_FALSE(chip->is_output(22));
+  EXPECT_DOUBLE_EQ(node->engine().max_speed(), 1000.0);  // capped by step_delay_s
+}
+
+TEST_F(Ros, A4988RejectsUnsupportedMicrostep)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  EXPECT_THROW(A4988DriverNode(opts({{"microstep_setting", 32}}), chip), std::invalid_argument);
+}
+
+TEST_F(Ros, UnipolarSpeedCommand)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<UnipolarStepperNode>(opts({{"step_delay_ms", 1}, {"sequence", "full"}}), chip);
+  exec_->add_node(node);
+  auto pub = helper_->create_publisher<std_msgs::msg::Float32>("/unipolar_stepper_node/cmd_speed", 10);
+  ASSERT_TRUE(spin_until([&] {return pub->get_subscription_count() > 0;}, 2s));
+  std_msgs::msg::Float32 m;
+  m.data = 1.0f;
+  pub->publish(m);
+  EXPECT_TRUE(spin_until([&] {return node->engine().position() > 200;}, 3s));
+  m.data = 0.0f;
+  pub->publish(m);
+  ASSERT_TRUE(spin_until([&] {return node->engine().idle();}, 3s));
+  // Coils off when idle (the step thread does it right after stopping).
+  EXPECT_TRUE(spin_until([&] {
+      return !chip->level(17) && !chip->level(27) && !chip->level(22) && !chip->level(23);
+    }, 2s));
+  exec_->remove_node(node);
+}
+
+TEST_F(Ros, MissingHardwareIsFatal)
+{
+  // No mock, no injected chip, and no such GPIO chip: refuse instead of inventing data.
+  EXPECT_THROW(RotaryEncoderNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(A4988DriverNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(Ld19Node(opts({{"port", "/dev/does-not-exist"}})), HardwareUnavailable);
+}
+
+TEST_F(Ros, Ld19MockPublishesFixedScans)
+{
+  auto node = std::make_shared<Ld19Node>(opts({{"mock_hardware", true}, {"num_bins", 400}}));
+  exec_->add_node(node);
+  std::vector<sensor_msgs::msg::LaserScan> scans;
+  auto sub = helper_->create_subscription<sensor_msgs::msg::LaserScan>("/ld19_node/scan", 10,
+      [&](sensor_msgs::msg::LaserScan::ConstSharedPtr m) {scans.push_back(*m);});
+  ASSERT_TRUE(spin_until([&] {return scans.size() >= 3;}, 5s));
+  for (const auto & s : scans) {
+    ASSERT_EQ(s.ranges.size(), 400u);
+    EXPECT_NEAR(s.scan_time, 0.1, 1e-3);
+    // 4 x 4 m room around the lidar: every bin between 2 m and 2.83 m.
+    for (float r : s.ranges) {
+      EXPECT_GE(r, 1.99f);
+      EXPECT_LE(r, 2.84f);
+    }
+  }
+  EXPECT_EQ(node->parser().crc_errors(), 0u);
+  exec_->remove_node(node);
+}
