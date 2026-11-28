@@ -17,6 +17,10 @@ jobs:
         run: pip install ruff==0.16.9
       - name: Run Ruff
         run: ruff check src/ tests/
+      - name: Python locks match requirements.txt
+        run: |
+          pip install uv==0.11.32
+          scripts/update-requirements-lock.sh --check
       - name: Check for Russian characters
         run: |
           # Pattern matches any Cyrillic characters. 
@@ -39,10 +43,11 @@ jobs:
 
       - name: Install test dependencies
         run: |
-          pip install -r tests/requirements.txt
+          # Same versions as the Docker image wherever a package is in its lock
+          pip install -r tests/requirements.txt -c requirements-amd64.lock
           # Optional libraries cover more nodes; one that fails to install only skips its nodes
           grep -vE '^\s*(#|$)' tests/requirements-optional.txt | while read -r pkg; do
-            pip install "$pkg" || echo "::warning::could not install $pkg, its nodes will be skipped"
+            pip install "$pkg" -c requirements-amd64.lock || echo "::warning::could not install $pkg, its nodes will be skipped"
           done
 
       - name: Run smoke tests

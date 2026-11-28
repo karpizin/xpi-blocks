@@ -23,6 +23,21 @@ existing parameters are unchanged; the launch files in `xpi_inputs`, `xpi_actuat
   `enable_pin` "not wired" is `-1` (`None` is still accepted).
 - LD19 scans have `num_bins` points (450) at fixed angles instead of a varying count.
 
+### Python dependencies
+- **Pinned**: the image installs `requirements-amd64.lock` / `requirements-arm64.lock` (every
+  package, exact versions, Python 3.10), generated from `requirements.txt` by
+  `scripts/update-requirements-lock.sh`; CI fails when they disagree. The smoke tests install
+  with the same lock as constraints.
+- **Added** the packages nodes imported but the image lacked: adafruit-circuitpython-bno055 and
+  -mcp230xx, aubio, luma.oled, luma.led_matrix, raspberrypi-tm1637, VL53L1X, pmw3901,
+  mpu9250-jmdev, rpi_ws281x, tflite-runtime, transforms3d, pyusb, sounddevice, smbus2, requests,
+  pyyaml. openai and google-genai moved from the Dockerfile into the lock.
+- **One OpenCV**: `opencv-python-headless` removed; `opencv-contrib-python` (required by
+  mediapipe, has cv2.aruco) is the only one.
+- mediapipe 0.10.18 on both architectures (amd64 had 0.10.21).
+- meshtastic_bridge: its driver and consensus engine are now modules of `xpi_comms`; the node
+  loaded them from `blocks/` through `sys.path`, which is not installed, so it could not start.
+
 ## 0.2.0 — 2026-11-28
 
 First tagged release. Docker image: `ghcr.io/karpizin/xpi-blocks:0.2.0`.

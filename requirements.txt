@@ -1,47 +1,90 @@
+# Python packages the nodes import (direct dependencies only).
+#
+# Edit this file, then regenerate the lock that the Docker image installs:
+#     scripts/update-requirements-lock.sh
+# requirements-amd64.lock and requirements-arm64.lock pin every package, transitive ones
+# included, for Python 3.10 (ROS 2 Humble) on each architecture, so two builds of one commit
+# get the same packages. CI fails when this file and the locks disagree.
+#
+# Provided by apt/rosdep, not listed here: rclpy, cv_bridge, gpiozero, tf_transformations.
+# Not listed: pyLoRa. lora_raw_node imports `from pyLoRa import LoRa`, but the pyLoRa package
+# installs the module SX127x with a different API; the node needs porting first.
+
+# --- Core
+numpy<2                     # cv_bridge and scipy<1.11 of ROS 2 Humble are built against NumPy 1.x
+scipy<1.11
+pyyaml
+requests
+Pillow
+pyserial
+smbus2
+spidev
+
+# --- Vision. One OpenCV only: opencv-contrib-python (mediapipe requires it; it also has the
+# cv2.aruco functions aruco_tracker uses). Never add opencv-python(-headless) next to it: they
+# install the same cv2 module over each other.
+opencv-contrib-python
+# gesture_control uses the legacy mp.solutions API (removed in 0.10.30); 0.10.18 is the last
+# release with aarch64 (Raspberry Pi) wheels for Python 3.10, so both architectures use it.
+mediapipe>=0.10.9,<=0.10.18
+tflite-runtime              # yamnet_node
+transforms3d                # needed by tf_transformations (aruco_tracker)
+
+# --- Audio
+pyaudio
+sounddevice
+aubio                       # beat_detector
+piper-tts
+faster-whisper
+
+# --- LLM
+openai
+google-genai                # Gemini SDK (google-generativeai is deprecated)
+
+# --- Inputs, comms, UI
 evdev
 fastapi
 uvicorn
 websockets
 python-telegram-bot
-opencv-python-headless
-numpy
-# gesture_control uses the legacy mp.solutions API, removed in 0.10.30.
-# 0.10.18 is the last release with aarch64 (Raspberry Pi) wheels for Python 3.10.
-mediapipe>=0.10.9,<0.10.30
-apds9960
-Adafruit-Blinka
-adafruit-circuitpython-as7341
-adafruit-circuitpython-ccs811
-adafruit-circuitpython-mcp4725
-adafruit-circuitpython-htu21d
-RPLCD
-adafruit-circuitpython-ina219
 textual
 minimalmodbus
-pyserial
 paho-mqtt
-adafruit-circuitpython-max1704x
 python-can
-Pillow
 pynmea2
-scipy<1.11
+pyubx2
 bleak
-opencv-contrib-python
+bless
 meshtastic
 PyPubSub
-adafruit-circuitpython-bme680
-adafruit-circuitpython-dht
-adafruit-circuitpython-tsl2591
-adafruit-circuitpython-sgp30
-bless
-adafruit-circuitpython-pn532
-adafruit-circuitpython-st7789
-adafruit-circuitpython-st7735
-adafruit-circuitpython-rgb-display
-spidev
+pyusb                       # respeaker
+pigpio                      # ppm_receiver (talks to the pigpiod daemon)
+
+# --- Sensors and displays
+Adafruit-Blinka
 adafruit-circuitpython-24lc32
-pyubx2
-piper-tts
-faster-whisper
-pyaudio
-pigpio
+adafruit-circuitpython-as7341
+adafruit-circuitpython-bme680
+adafruit-circuitpython-bno055
+adafruit-circuitpython-ccs811
+adafruit-circuitpython-dht
+adafruit-circuitpython-htu21d
+adafruit-circuitpython-ina219
+adafruit-circuitpython-max1704x
+adafruit-circuitpython-mcp230xx
+adafruit-circuitpython-mcp4725
+adafruit-circuitpython-pn532
+adafruit-circuitpython-rgb-display
+adafruit-circuitpython-sgp30
+adafruit-circuitpython-st7735
+adafruit-circuitpython-st7789
+adafruit-circuitpython-tsl2591
+apds9960
+RPLCD
+luma.oled                   # ssd1306
+luma.led_matrix             # MAX7219 led_matrix
+raspberrypi-tm1637          # tm1637
+VL53L1X
+pmw3901                     # optical_flow
+mpu9250-jmdev
+rpi_ws281x                  # ws2812 (runs only on a Raspberry Pi)
