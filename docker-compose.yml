@@ -12,8 +12,8 @@ services:
     # See docs/DEPLOYMENT_DOCKER.md for which block needs which device.
     devices:
       - /dev/i2c-1          # I2C sensors, PCA9685, displays
-      - /dev/gpiomem        # GPIO: motors, relays, buttons (gpiozero's native pin factory, Pi 4 and older)
-      - /dev/gpiochip0      # GPIO character device (libgpiod): encoders and steppers (xpi_realtime)
+      - /dev/gpiochip0      # GPIO (every Pi, Pi 5 included): gpiozero/lgpio, RPi.GPIO (rpi-lgpio),
+                            # Adafruit Blinka (gpiod) and xpi_realtime all use the character device
       # - /dev/gpiochip4    # Pi 5 with a kernel older than 6.6.45: the header GPIOs are gpiochip4
       # - /dev/spidev0.0    # SPI: MAX7219 LED matrix, PMW3901, W25Qxx, LoRa
       # - /dev/ttyAMA0      # UART: SBUS/CRSF receivers, LiDARs, PMS5003, HC-12

@@ -30,6 +30,18 @@ private:
   unsigned offset_;
 };
 
+class FakeInput : public InputLine
+{
+public:
+  FakeInput(std::shared_ptr<FakeGpioChip> chip, unsigned offset)
+  : chip_(std::move(chip)), offset_(offset) {}
+  bool get() override {return chip_->level(offset_);}
+
+private:
+  std::shared_ptr<FakeGpioChip> chip_;
+  unsigned offset_;
+};
+
 class FakeEdgeInput : public EdgeInput
 {
 public:
@@ -80,6 +92,26 @@ std::unique_ptr<OutputLine> FakeGpioChip::output(unsigned offset, bool initial)
   return std::make_unique<FakeOutput>(shared_from_this(), offset);
 }
 
+std::unique_ptr<InputLine> FakeGpioChip::input(unsigned offset, Bias bias)
+{
+  {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (outputs_.count(offset)) {
+      throw std::runtime_error("GPIO " + std::to_string(offset) + " is already in use");
+    }
+    if (!levels_.count(offset)) {
+      levels_[offset] = bias == Bias::kPullUp;
+    }
+  }
+  return std::make_unique<FakeInput>(shared_from_this(), offset);
+}
+
+void FakeGpioChip::on_output(std::function<void(unsigned, bool)> cb)
+{
+  std::lock_guard<std::mutex> lk(mu_);
+  on_output_ = std::move(cb);
+}
+
 std::unique_ptr<EdgeInput> FakeGpioChip::edges(const std::vector<unsigned> & offsets, Bias bias)
 {
   {
@@ -116,12 +148,19 @@ void FakeGpioChip::drive(unsigned offset, bool level)
 
 void FakeGpioChip::set_output(unsigned offset, bool level)
 {
-  std::lock_guard<std::mutex> lk(mu_);
-  if (level && !levels_[offset]) {
-    ++rising_[offset];
+  std::function<void(unsigned, bool)> cb;
+  {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (level && !levels_[offset]) {
+      ++rising_[offset];
+    }
+    ++writes_[offset];
+    levels_[offset] = level;
+    cb = on_output_;
   }
-  ++writes_[offset];
-  levels_[offset] = level;
+  if (cb) {
+    cb(offset, level);
+  }
 }
 
 void FakeGpioChip::remove_watcher(Watcher * w)

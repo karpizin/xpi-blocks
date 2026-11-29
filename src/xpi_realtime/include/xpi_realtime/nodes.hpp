@@ -4,6 +4,9 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <memory>
 #include <string>
 #include <thread>
@@ -12,8 +15,10 @@
 #include "sensor_msgs/msg/laser_scan.hpp"
 #include "std_msgs/msg/float32.hpp"
 #include "std_msgs/msg/int32.hpp"
+#include "std_srvs/srv/trigger.hpp"
 
 #include "xpi_realtime/gpio.hpp"
+#include "xpi_realtime/hx711.hpp"
 #include "xpi_realtime/ld19_protocol.hpp"
 #include "xpi_realtime/quadrature.hpp"
 #include "xpi_realtime/stepper.hpp"
@@ -120,6 +125,45 @@ public:
 
 private:
   std::shared_ptr<GpioChip> chip_;
+};
+
+class Hx711Node : public rclcpp::Node
+{
+public:
+  explicit Hx711Node(
+    const rclcpp::NodeOptions & options = rclcpp::NodeOptions(),
+    std::shared_ptr<GpioChip> chip = nullptr);
+  ~Hx711Node() override;
+
+  // Averages the next tare_samples readings into the zero offset; false on timeout.
+  bool tare(std::chrono::milliseconds timeout);
+  const Hx711 * adc() const {return adc_.get();}
+
+private:
+  void run();
+  bool read_one(int32_t & raw);
+
+  std::shared_ptr<GpioChip> chip_;
+  std::unique_ptr<Hx711> adc_;   // null in mock mode
+  bool mock_ = false;
+  double ref_unit_ = 1.0;
+  int average_ = 1;
+  int tare_samples_ = 15;
+  int rt_priority_ = 50;
+  int64_t period_ns_ = 0;
+
+  std::mutex mu_;
+  std::condition_variable cv_;
+  bool running_ = true;
+  int tare_left_ = 0;
+  double tare_sum_ = 0.0;
+  double offset_ = 0.0;
+  bool have_offset_ = false;
+  std::thread thread_;
+
+  rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr raw_pub_;
+  rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr weight_pub_;
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr tare_srv_;
 };
 
 class Ld19Node : public rclcpp::Node

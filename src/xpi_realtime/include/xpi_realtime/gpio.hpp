@@ -9,6 +9,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -32,6 +33,13 @@ public:
   virtual void set(bool high) = 0;
 };
 
+class InputLine
+{
+public:
+  virtual ~InputLine() = default;
+  virtual bool get() = 0;
+};
+
 class EdgeInput
 {
 public:
@@ -50,6 +58,7 @@ class GpioChip
 public:
   virtual ~GpioChip() = default;
   virtual std::unique_ptr<OutputLine> output(unsigned offset, bool initial) = 0;
+  virtual std::unique_ptr<InputLine> input(unsigned offset, Bias bias) = 0;
   virtual std::unique_ptr<EdgeInput> edges(const std::vector<unsigned> & offsets, Bias bias) = 0;
   virtual std::string name() const = 0;
 };
@@ -64,8 +73,13 @@ class FakeGpioChip : public GpioChip, public std::enable_shared_from_this<FakeGp
 {
 public:
   std::unique_ptr<OutputLine> output(unsigned offset, bool initial) override;
+  std::unique_ptr<InputLine> input(unsigned offset, Bias bias) override;
   std::unique_ptr<EdgeInput> edges(const std::vector<unsigned> & offsets, Bias bias) override;
   std::string name() const override {return "fake";}
+
+  // Called (outside the chip lock) after an output line is set: lets a test model a
+  // device that reacts to the lines, e.g. clock a bit out on another line.
+  void on_output(std::function<void(unsigned offset, bool level)> cb);
 
   // Drive an input line (as the outside world would); edge inputs watching it get an event.
   void drive(unsigned offset, bool level);
@@ -94,6 +108,7 @@ private:
   std::map<unsigned, uint64_t> writes_;
   std::map<unsigned, bool> outputs_;
   std::vector<Watcher *> watchers_;
+  std::function<void(unsigned, bool)> on_output_;
 };
 
 }  // namespace xpi_realtime
