@@ -13,6 +13,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(Threads REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GPIOD REQUIRED libgpiod)
@@ -22,6 +23,7 @@ add_library(xpi_realtime_core
   src/quadrature.cpp
   src/motion_profile.cpp
   src/ld19_protocol.cpp
+  src/hx711.cpp
   src/realtime.cpp
   src/stepper.cpp
   src/gpio_fake.cpp
@@ -46,11 +48,12 @@ add_library(xpi_realtime_nodes
   src/a4988_driver_node.cpp
   src/unipolar_stepper_node.cpp
   src/ld19_node.cpp
+  src/hx711_node.cpp
 )
 target_link_libraries(xpi_realtime_nodes xpi_realtime_core)
-ament_target_dependencies(xpi_realtime_nodes rclcpp std_msgs sensor_msgs)
+ament_target_dependencies(xpi_realtime_nodes rclcpp std_msgs sensor_msgs std_srvs)
 
-set(NODES rotary_encoder_node a4988_driver_node unipolar_stepper_node ld19_node)
+set(NODES rotary_encoder_node a4988_driver_node unipolar_stepper_node ld19_node hx711_node)
 foreach(node ${NODES})
   add_executable(${node} src/${node}_main.cpp)
   target_link_libraries(${node} xpi_realtime_nodes)
@@ -70,6 +73,7 @@ if(BUILD_TESTING)
     test/test_motion_profile.cpp
     test/test_ld19.cpp
     test/test_stepper.cpp
+    test/test_hx711.cpp
     TIMEOUT 120)
   target_link_libraries(test_core xpi_realtime_core)
 

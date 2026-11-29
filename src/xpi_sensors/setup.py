@@ -44,7 +44,6 @@ setup(
             'gps_rtk_node = xpi_sensors.gps_rtk_node:main',
             'hdc1080_node = xpi_sensors.hdc1080_node:main',
             'htu21d_node = xpi_sensors.htu21d_node:main',
-            'hx711_node = xpi_sensors.hx711_node:main',
             'ina219_node = xpi_sensors.ina219_node:main',
             'ip5306_node = xpi_sensors.ip5306_node:main',
             'lm75a_node = xpi_sensors.lm75a_node:main',

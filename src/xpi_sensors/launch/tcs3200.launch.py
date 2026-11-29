@@ -11,6 +11,7 @@ def generate_launch_description():
         DeclareLaunchArgument('s3_pin', default_value='8'),
         DeclareLaunchArgument('out_pin', default_value='7'),
         DeclareLaunchArgument('led_pin', default_value='12'),
+        DeclareLaunchArgument('frequency_scaling', default_value='2', description='Output divider in %: 2, 20 or 100'),
         DeclareLaunchArgument('mock_hardware', default_value='false'),
 
         Node(
@@ -19,6 +20,7 @@ def generate_launch_description():
             name='tcs3200',
             namespace='tcs3200',
             parameters=[{
+                'frequency_scaling': LaunchConfiguration('frequency_scaling'),
                 's0_pin': LaunchConfiguration('s0_pin'),
                 's1_pin': LaunchConfiguration('s1_pin'),
                 's2_pin': LaunchConfiguration('s2_pin'),

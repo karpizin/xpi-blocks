@@ -8,6 +8,7 @@
 #include <thread>
 
 #include "rclcpp/rclcpp.hpp"
+#include "hx711_sim.hpp"
 #include "xpi_realtime/nodes.hpp"
 
 using namespace xpi_realtime;
@@ -177,6 +178,7 @@ TEST_F(Ros, MissingHardwareIsFatal)
   EXPECT_THROW(RotaryEncoderNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(A4988DriverNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(Ld19Node(opts({{"port", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(Hx711Node(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
 }
 
 TEST_F(Ros, Ld19MockPublishesFixedScans)
@@ -197,5 +199,38 @@ TEST_F(Ros, Ld19MockPublishesFixedScans)
     }
   }
   EXPECT_EQ(node->parser().crc_errors(), 0u);
+  exec_->remove_node(node);
+}
+
+TEST_F(Ros, Hx711TareAndWeight)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  Hx711Sim sim(chip, 5, 6);
+  // More empty-scale readings than tare_samples: under load a reading can be rejected
+  // (clock high too long), and the tare must still see only the empty scale.
+  for (int i = 0; i < 12; ++i) {
+    sim.push(1000);
+  }
+  for (int i = 0; i < 200; ++i) {
+    sim.push(1500);
+  }
+  auto node = std::make_shared<Hx711Node>(opts({{"tare_samples", 3}, {"publish_rate", 50.0},
+      {"reference_unit", 10.0}}), chip);
+  exec_->add_node(node);
+  float weight = -1.0f;
+  auto sub = helper_->create_subscription<std_msgs::msg::Float32>("/hx711_node/weight", 10,
+      [&](std_msgs::msg::Float32::ConstSharedPtr m) {weight = m->data;});
+  EXPECT_TRUE(spin_until([&] {return weight == 50.0f;}, 5s)) << weight;   // (1500 - 1000) / 10
+  exec_->remove_node(node);
+}
+
+TEST_F(Ros, Hx711MockPublishesRaw)
+{
+  auto node = std::make_shared<Hx711Node>(opts({{"mock_hardware", true}, {"tare_samples", 1}}));
+  exec_->add_node(node);
+  int32_t raw = 0;
+  auto sub = helper_->create_subscription<std_msgs::msg::Int32>("/hx711_node/raw", 10,
+      [&](std_msgs::msg::Int32::ConstSharedPtr m) {raw = m->data;});
+  EXPECT_TRUE(spin_until([&] {return raw > 49000;}, 3s));
   exec_->remove_node(node);
 }

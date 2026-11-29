@@ -122,7 +122,13 @@ class WS2812DriverNode(Node):
             self.effects_lib.trigger_beat(intensity=msg.data)
 
     def cb_set_effect(self, msg):
+        if msg.data == self.current_effect:
+            return  # same effect again: keep its animation running
         self.current_effect = msg.data
+        # Effects share counters (step grows every frame). Without a reset a long-running
+        # effect left a huge step behind, and the next one (meteor_rain shifts the strip
+        # `step` times per frame) froze the node for seconds.
+        self.effects_lib.reset_state()
         self.get_logger().info(f"Switched effect to: {self.current_effect}")
 
     def cb_set_speed(self, msg):

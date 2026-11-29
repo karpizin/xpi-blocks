@@ -70,3 +70,20 @@ def test_real_library_off_target_exits_cleanly():
     r = subprocess.run([sys.executable, '-c', code], env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, f'exit code {r.returncode} (-11 = segfault)\n{r.stderr[-500:]}'
     assert 'discarded' in r.stdout
+
+
+def test_effect_switch_resets_animation_state(ros):
+    """A long-running effect leaves a large step; the next effect must not inherit it
+    (meteor_rain shifts the strip `step` times per frame and froze the node)."""
+    import time
+    from std_msgs.msg import String
+    node = _make(ros, mock_hardware=True, led_count=300)
+    node.effects_lib.step = 50000.0            # as after minutes of another effect
+    node.cb_set_effect(String(data='meteor_rain'))
+    assert node.effects_lib.step == 0
+    t = time.perf_counter()
+    node.effects_lib.update('meteor_rain', (255, 0, 0), 1.0)
+    assert time.perf_counter() - t < 0.05
+    node.effects_lib.step = 7.0
+    node.cb_set_effect(String(data='meteor_rain'))   # same effect again: keep animating
+    assert node.effects_lib.step == 7.0

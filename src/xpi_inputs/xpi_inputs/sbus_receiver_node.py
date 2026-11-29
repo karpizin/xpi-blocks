@@ -6,6 +6,50 @@ import time
 import math
 from xpi_commons.hardware import hardware_unavailable
 
+SBUS_STARTBYTE = 0x0F
+SBUS_FRAME_SIZE = 25   # start byte, 22 bytes of 16 x 11-bit channels, flags, end byte
+SBUS_ENDBYTES = (0x00, 0x04, 0x14, 0x24, 0x34)   # SBUS, and SBUS2 telemetry slots
+SBUS_NUM_CHANNELS = 16
+
+
+def parse_sbus(buf):
+    """Takes complete SBUS frames off the front of ``buf`` (a bytearray, modified in place).
+
+    Returns the frames found, in order. Resynchronizes on garbage: a candidate frame must
+    start with 0x0F and end with a valid end byte, otherwise the search goes on one byte later.
+    Incomplete data stays in ``buf`` for the next call.
+    """
+    frames = []
+    i = 0
+    while True:
+        start = buf.find(SBUS_STARTBYTE, i)
+        if start < 0:
+            i = len(buf)
+            break
+        if len(buf) - start < SBUS_FRAME_SIZE:
+            i = start
+            break
+        frame = buf[start:start + SBUS_FRAME_SIZE]
+        if frame[-1] in SBUS_ENDBYTES:
+            frames.append(bytes(frame))
+            i = start + SBUS_FRAME_SIZE
+        else:
+            i = start + 1   # 0x0F inside channel data, not a frame start
+    del buf[:i]
+    return frames
+
+
+def decode_sbus(frame, invert=False):
+    """(16 raw channel values, failsafe, frame_lost) from one 25-byte frame."""
+    data = frame[1:23]
+    if invert:
+        data = bytes(~b & 0xFF for b in data)
+    bits = int.from_bytes(data, 'little')
+    channels = [(bits >> (11 * ch)) & 0x07FF for ch in range(SBUS_NUM_CHANNELS)]
+    flags = frame[23]
+    return channels, bool(flags & 0x08), bool(flags & 0x04)
+
+
 class SbusReceiverNode(Node):
     """
     ROS2 Node for receiving SBUS data via UART and publishing it as sensor_msgs/Joy.
@@ -20,6 +64,9 @@ class SbusReceiverNode(Node):
         self.declare_parameter('publish_rate', 50.0) # Hz, SBUS is ~10ms frame rate
         self.declare_parameter('mock_hardware', False) # For testing without real UART
         self.declare_parameter('invert_sbus', False) # Some SBUS inverters exist
+        # In failsafe the receiver outputs its failsafe positions (often "hold last"):
+        # by default nothing is published then, so motor watchdogs stop the robot.
+        self.declare_parameter('publish_on_failsafe', False)
 
         # 2. Read Parameters
         self.uart_port = self.get_parameter('uart_port').value
@@ -27,6 +74,7 @@ class SbusReceiverNode(Node):
         self.publish_rate = self.get_parameter('publish_rate').value
         self.mock_mode = self.get_parameter('mock_hardware').value
         self.invert_sbus = self.get_parameter('invert_sbus').value
+        self.publish_on_failsafe = self.get_parameter('publish_on_failsafe').value
 
         self.ser = None
         if not self.mock_mode:
@@ -55,14 +103,7 @@ class SbusReceiverNode(Node):
         # 4. Timer for publishing and reading
         self.timer = self.create_timer(1.0 / self.publish_rate, self.timer_callback)
 
-        # SBUS frame constants
-        self.SBUS_STARTBYTE = 0x0F
-        self.SBUS_ENDBYTE = 0x00 # or 0x04 for some extended frames
-        self.SBUS_FRAME_SIZE = 25 # 1 start byte + 22 data bytes + 1 end byte + 1 failsafe byte (total 25)
-        self.SBUS_NUM_CHANNELS = 16
-
-        self.sbus_frame = bytearray(self.SBUS_FRAME_SIZE)
-        self.frame_index = 0
+        self.rx_buf = bytearray()
         self.last_frame_time = time.monotonic()
 
     def timer_callback(self):
@@ -74,42 +115,16 @@ class SbusReceiverNode(Node):
             self._try_reopen()
         if self.ser and self.ser.is_open:
             try:
-                # Read all available bytes
-                while self.ser.in_waiting > 0:
-                    byte = self.ser.read(1)
-                    if not byte:
-                        continue
-                    
-                    byte = ord(byte) # Convert byte to int
-                    
-                    # Look for start byte
-                    if self.frame_index == 0:
-                        if byte == self.SBUS_STARTBYTE:
-                            self.sbus_frame[self.frame_index] = byte
-                            self.frame_index += 1
-                        else:
-                            self.get_logger().debug(f"SBUS: Skipping byte 0x{byte:02X}, not start byte.")
-                        continue
-                    
-                    self.sbus_frame[self.frame_index] = byte
-                    self.frame_index += 1
-
-                    if self.frame_index == self.SBUS_FRAME_SIZE:
-                        # Full frame received
-                        self.frame_index = 0 # Reset for next frame
-                        if self.sbus_frame[self.SBUS_FRAME_SIZE - 1] == self.SBUS_ENDBYTE:
-                            self.process_sbus_frame(self.sbus_frame)
-                        else:
-                            self.get_logger().warn(f"SBUS: Invalid end byte 0x{self.sbus_frame[self.SBUS_FRAME_SIZE - 1]:02X}")
-                            # Try to resync by finding the next start byte in the buffer
-                            try:
-                                next_start = self.sbus_frame.index(self.SBUS_STARTBYTE, 1) # search from 2nd byte
-                                self.sbus_frame = self.sbus_frame[next_start:] + bytearray(next_start)
-                                self.frame_index = len(self.sbus_frame) - next_start
-                                self.get_logger().debug(f"SBUS: Resynced. New index {self.frame_index}")
-                            except ValueError:
-                                pass # No start byte found, will reset next time
-                                
+                # One read for everything waiting (the former byte-by-byte loop made
+                # ~1500 system calls per second), then the newest complete frame is published.
+                waiting = self.ser.in_waiting
+                if waiting:
+                    self.rx_buf += self.ser.read(waiting)
+                    if len(self.rx_buf) > 4 * SBUS_FRAME_SIZE:   # behind: keep the newest data
+                        del self.rx_buf[:-2 * SBUS_FRAME_SIZE]
+                    frames = parse_sbus(self.rx_buf)
+                    if frames:
+                        self.process_sbus_frame(frames[-1])
             except serial.SerialException as e:
                 # Never switch to simulated sticks at runtime: stop publishing (motor
                 # watchdogs then stop the robot) and try to reopen the port.
@@ -128,38 +143,13 @@ class SbusReceiverNode(Node):
             pass
 
     def process_sbus_frame(self, frame):
-        # SBUS data is 22 bytes after start byte, 16 channels, 11 bits each
-        # Bytes 1-22 are channel data
-        
-        # Invert SBUS if necessary (some older receivers or inverters)
-        data = frame[1:23] # Extract 22 data bytes
-        if self.invert_sbus:
-            data = bytearray([~b & 0xFF for b in data])
-
-        channels = [0] * self.SBUS_NUM_CHANNELS
-        
-        # Decode 11-bit channel data from 22 bytes
-        channels[0]  = (data[0] | data[1] << 8) & 0x07FF
-        channels[1]  = (data[1] >> 3 | data[2] << 5) & 0x07FF
-        channels[2]  = (data[2] >> 6 | data[3] << 2 | data[4] << 10) & 0x07FF
-        channels[3]  = (data[4] >> 1 | data[5] << 7) & 0x07FF
-        channels[4]  = (data[5] >> 4 | data[6] << 4) & 0x07FF
-        channels[5]  = (data[6] >> 7 | data[7] << 1 | data[8] << 9) & 0x07FF
-        channels[6]  = (data[8] >> 2 | data[9] << 6) & 0x07FF
-        channels[7]  = (data[9] >> 5 | data[10] << 3) & 0x07FF
-        channels[8]  = (data[11] | data[12] << 8) & 0x07FF
-        channels[9]  = (data[12] >> 3 | data[13] << 5) & 0x07FF
-        channels[10] = (data[13] >> 6 | data[14] << 2 | data[15] << 10) & 0x07FF
-        channels[11] = (data[15] >> 1 | data[16] << 7) & 0x07FF
-        channels[12] = (data[16] >> 4 | data[17] << 4) & 0x07FF
-        channels[13] = (data[17] >> 7 | data[18] << 1 | data[19] << 9) & 0x07FF
-        channels[14] = (data[19] >> 2 | data[20] << 6) & 0x07FF
-        channels[15] = (data[20] >> 5 | data[21] << 3) & 0x07FF
-
-        # Failsafe and lost frames flags (last byte of data section)
-        flags = data[22]
-        failsafe = bool(flags & (1 << 3))
-        frame_lost = bool(flags & (1 << 2))
+        # The flags byte is frame[23]; the former code read it as data[22] of the 22 data
+        # bytes, an IndexError on the first valid frame that stopped the node.
+        channels, failsafe, frame_lost = decode_sbus(frame, self.invert_sbus)
+        if failsafe and not self.publish_on_failsafe:
+            self.get_logger().warn('SBUS: receiver in failsafe (no signal from the transmitter), '
+                                   'not publishing', throttle_duration_sec=2.0)
+            return
 
         # Normalize channels to -1.0 to 1.0 range (SBUS raw 172-1811)
         # 172 -> -1.0, 992 -> 0.0, 1811 -> 1.0 (approx)

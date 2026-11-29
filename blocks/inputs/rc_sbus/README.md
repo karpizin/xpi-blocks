@@ -54,6 +54,10 @@ By default, the primary UART (`/dev/ttyS0` or `/dev/serial0`) on Raspberry Pi is
 *   `publish_rate` (float, default: `50.0`): Frequency to publish `Joy` messages.
 *   `mock_hardware` (bool, default: `false`): Run in mock mode for testing.
 *   `invert_sbus` (bool, default: `false`): Set to `true` if your receiver outputs inverted SBUS (rarely needed for modern non-inverted receivers).
+*   `publish_on_failsafe` (bool, default: `false`): In failsafe (transmitter signal lost) the receiver outputs its failsafe positions, often "hold last". By default nothing is published then, so the motor watchdogs stop the robot; set `true` to publish anyway (with `buttons[0] = 1`).
+
+The node reads everything waiting on the UART at once and publishes the newest complete frame
+each cycle; SBUS2 end bytes (0x04, 0x14, 0x24, 0x34) are accepted.
 
 ## ✅ Verification
 1.  Launch the driver with your SBUS receiver connected and powered on.

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Timing fixes
+- **HX711** is a C++ node in `xpi_realtime` (same topics, service and parameters, plus `average`,
+  `tare_samples`, `tare_on_start`): the clock comes from a real-time thread and every high phase is
+  timed; a reading whose clock stayed high long enough to power the chip down is rejected, with the
+  next one, instead of published. `hx711.launch.py` starts it.
+- **SBUS**: fixed an IndexError on the first valid frame (the flags byte was read past the data),
+  which stopped the node; one UART read per cycle instead of one per byte; SBUS2 end bytes accepted;
+  nothing is published in failsafe unless `publish_on_failsafe` is set.
+- **beat_detector**: audio is read in its own thread; the 1 ms timer around a blocking read held the
+  executor.
+- **TCS3200**: measures in its own thread (it slept ~0.4 s in a timer); output divider
+  `frequency_scaling` (default 2 %; the fixed 20 % produced more edges than Python can count);
+  `~/raw_frequencies` is now in Hz.
+- **WS2812**: switching effects resets the animation state; a long-running effect left a step counter
+  that made the next effect (meteor_rain) freeze the node for seconds.
+
 ### New: `xpi_realtime` (C++) for timing-critical blocks
 The rotary encoder, the A4988/DRV8825 and ULN2003 stepper drivers and the LD19 lidar are now C++
 nodes in the new package `xpi_realtime` (GPIO through libgpiod). Executable and topic names and the
