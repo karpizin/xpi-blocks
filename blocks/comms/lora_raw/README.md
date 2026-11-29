@@ -26,7 +26,7 @@ This block provides low-level access to the SX1276/SX1278 LoRa transceivers via 
 ## 🚀 Quick Start
 
 1.  **Enable SPI:** `sudo raspi-config` → Interface Options → SPI. In Docker pass
-    `/dev/spidev0.1` (CE1) and `/dev/gpiochip0`/`/dev/gpiomem` for RESET and DIO0.
+    `/dev/spidev0.1` (CE1) and `/dev/gpiochip0` for RESET and DIO0.
 2.  **Run the Node:** no extra library is needed (the driver talks to the chip's registers
     through `spidev`; works on every Pi, the Pi 5 included).
     ```bash

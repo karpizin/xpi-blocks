@@ -6,10 +6,11 @@
 # included, for Python 3.10 (ROS 2 Humble) on each architecture, so two builds of one commit
 # get the same packages. CI fails when this file and the locks disagree.
 #
-# Provided by apt/rosdep, not listed here: rclpy, cv_bridge, gpiozero, tf_transformations.
+# Provided by apt/rosdep, not listed here: rclpy, cv_bridge, tf_transformations.
 # lora_raw_node needs no LoRa library: it has its own SX127x driver on top of spidev.
 
 # --- Core
+setuptools<80               # colcon-core of ROS 2 Humble requires it; colorzero (gpiozero) pulls setuptools in
 numpy<2                     # cv_bridge and scipy<1.11 of ROS 2 Humble are built against NumPy 1.x
 scipy<1.11
 pyyaml
@@ -18,6 +19,15 @@ Pillow
 pyserial
 smbus2
 spidev
+
+# --- GPIO. Everything goes through the GPIO character device (/dev/gpiochipN), the only
+# interface the Raspberry Pi 5 has; it works on older Pis too. gpiozero 1.6 from Ubuntu
+# 22.04 and RPi.GPIO do not support the Pi 5.
+gpiozero>=2.0.1.post3       # pin factory lgpio; post3 picks gpiochip0 on a Pi 5 without gpiochip4
+lgpio
+rpi-lgpio                   # provides the RPi.GPIO module on top of lgpio (tm1637 imports RPi.GPIO);
+                            # RPi.GPIO itself is excluded in requirements-overrides.txt
+gpiod>=2                    # libgpiod bindings: Adafruit Blinka's digitalio (DHT, PN532, TFT pins)
 
 # --- Vision. One OpenCV only: opencv-contrib-python (mediapipe requires it; it also has the
 # cv2.aruco functions aruco_tracker uses). Never add opencv-python(-headless) next to it: they

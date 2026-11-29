@@ -1,0 +1,6 @@
+# Applied by scripts/update-requirements-lock.sh (uv --override).
+#
+# RPi.GPIO (pulled in by raspberrypi-tm1637) does not support the Raspberry Pi 5, and it
+# would install the same RPi package as rpi-lgpio over it. A marker that is never true
+# drops it from the locks; rpi-lgpio provides the module instead.
+rpi-gpio; sys_platform == "never"
