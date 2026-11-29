@@ -37,9 +37,22 @@ The TCS3200 is a color-to-frequency converter that combines configurable silicon
     ```
 2.  **Monitor Color Data:**
     ```bash
-    ros2 topic echo /tcs3200/color
+    ros2 topic echo /tcs3200/tcs3200/color
     ```
 
 ## 📊 Published Topics
 *   `~/color` ([std_msgs/ColorRGBA](http://docs.ros.org/en/api/std_msgs/html/msg/ColorRGBA.html)): Normalized RGB values (0.0 - 1.0).
-*   `~/raw_frequencies` ([std_msgs/Int32MultiArray](http://docs.ros.org/en/api/std_msgs/html/msg/Int32MultiArray.html)): Raw pulse counts for R, G, B, and Clear channels.
+*   `~/raw_frequencies` ([std_msgs/Int32MultiArray](http://docs.ros.org/en/api/std_msgs/html/msg/Int32MultiArray.html)): Output frequency in Hz for R, G, B and Clear (before, raw pulse counts per sample window).
+
+## ⚙️ Parameters
+
+| Parameter | Default | Description |
+| :--- | :--- | :--- |
+| `frequency_scaling` | `2` | Output divider in % (S0/S1): `2`, `20` or `100`. At full scale the chip emits up to ~600 kHz; Python can count ~10-20 kHz of GPIO edges, so keep 2 % unless the light is dim. |
+| `sample_duration` | `0.1` | s counted per filter. |
+| `settle_time` | `0.005` | s waited after switching the filter. |
+| `publish_rate` | `2.0` | Hz; one measurement takes 4 x (settle + sample). |
+| `s0_pin` ... `led_pin` | see wiring | GPIO (BCM). |
+| `mock_hardware` | `false` | Simulated frequencies. |
+
+The measurement runs in its own thread, so the node stays responsive while counting.

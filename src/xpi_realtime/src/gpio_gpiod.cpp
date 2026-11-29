@@ -79,6 +79,24 @@ private:
   gpiod_line * line_;
 };
 
+class V1Input : public InputLine
+{
+public:
+  explicit V1Input(gpiod_line * line) : line_(line) {}
+  ~V1Input() override {gpiod_line_release(line_);}
+  bool get() override
+  {
+    const int v = gpiod_line_get_value(line_);
+    if (v < 0) {
+      throw std::runtime_error("reading GPIO: " + errno_text());
+    }
+    return v != 0;
+  }
+
+private:
+  gpiod_line * line_;
+};
+
 class V1Edges : public EdgeInput
 {
 public:
@@ -143,6 +161,15 @@ public:
       throw std::runtime_error("GPIO " + std::to_string(offset) + " as output: " + errno_text());
     }
     return std::make_unique<V1Output>(line);
+  }
+
+  std::unique_ptr<InputLine> input(unsigned offset, Bias bias) override
+  {
+    gpiod_line * line = gpiod_chip_get_line(chip_, offset);
+    if (!line || gpiod_line_request_input_flags(line, consumer_.c_str(), bias_flags(bias)) < 0) {
+      throw std::runtime_error("GPIO " + std::to_string(offset) + " as input: " + errno_text());
+    }
+    return std::make_unique<V1Input>(line);
   }
 
   std::unique_ptr<EdgeInput> edges(const std::vector<unsigned> & offsets, Bias bias) override
@@ -239,6 +266,25 @@ private:
   unsigned offset_;
 };
 
+class V2Input : public InputLine
+{
+public:
+  V2Input(gpiod_line_request * req, unsigned offset) : req_(req), offset_(offset) {}
+  ~V2Input() override {gpiod_line_request_release(req_);}
+  bool get() override
+  {
+    const gpiod_line_value v = gpiod_line_request_get_value(req_, offset_);
+    if (v == GPIOD_LINE_VALUE_ERROR) {
+      throw std::runtime_error("reading GPIO: " + errno_text());
+    }
+    return v == GPIOD_LINE_VALUE_ACTIVE;
+  }
+
+private:
+  gpiod_line_request * req_;
+  unsigned offset_;
+};
+
 class V2Edges : public EdgeInput
 {
 public:
@@ -301,6 +347,14 @@ public:
     gpiod_line_settings_set_direction(s, GPIOD_LINE_DIRECTION_OUTPUT);
     gpiod_line_settings_set_output_value(s, initial ? GPIOD_LINE_VALUE_ACTIVE : GPIOD_LINE_VALUE_INACTIVE);
     return std::make_unique<V2Output>(request(chip_, consumer_, {offset}, s), offset);
+  }
+
+  std::unique_ptr<InputLine> input(unsigned offset, Bias bias) override
+  {
+    gpiod_line_settings * s = gpiod_line_settings_new();
+    gpiod_line_settings_set_direction(s, GPIOD_LINE_DIRECTION_INPUT);
+    gpiod_line_settings_set_bias(s, v2_bias(bias));
+    return std::make_unique<V2Input>(request(chip_, consumer_, {offset}, s), offset);
   }
 
   std::unique_ptr<EdgeInput> edges(const std::vector<unsigned> & offsets, Bias bias) override

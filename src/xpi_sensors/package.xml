@@ -7,6 +7,8 @@
   <maintainer email="viacheslav.karpizin@gmail.com">Viacheslav Karpizin</maintainer>
   <license>Apache-2.0</license>
 
+  <exec_depend>xpi_realtime</exec_depend>  <!-- hx711.launch.py starts its C++ node -->
+
   <depend>rclpy</depend>
 
   <exec_depend>xpi_commons</exec_depend>
