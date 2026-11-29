@@ -21,7 +21,7 @@ for arch in amd64 arm64; do
     out="$(mktemp)"
     cp "$lock" "$out"
   fi
-  uv pip compile requirements.txt --quiet --no-header \
+  uv pip compile requirements.txt --override requirements-overrides.txt --quiet --no-header \
     --python-version 3.10 --python-platform "${platform[$arch]}" \
     --custom-compile-command "scripts/update-requirements-lock.sh" \
     -o "$out" "${args[@]}"

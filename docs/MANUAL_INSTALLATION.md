@@ -17,8 +17,14 @@ Follow these steps if you want to run XPI-Blocks directly on your host OS (Ubunt
 2.  **Install system dependencies:**
     ```bash
     sudo apt-get update
-    sudo apt-get install -y python3-gpiozero python3-pip libgpiod2
+    sudo apt-get install -y python3-pip libgpiod2 libgpiod-dev
     ```
+    Python packages, gpiozero 2.x included (Ubuntu's `python3-gpiozero` 1.6 does not
+    support the Raspberry Pi 5):
+    ```bash
+    pip3 install -r requirements-$(dpkg --print-architecture).lock
+    ```
+    Your user needs access to `/dev/gpiochip0` (group `gpio` on Raspberry Pi OS).
 3.  **Install ROS2 dependencies:**
     ```bash
     rosdep update
