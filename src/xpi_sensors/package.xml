@@ -12,7 +12,7 @@
   <exec_depend>xpi_commons</exec_depend>
   <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
-  <exec_depend>python3-gpiozero</exec_depend>
+  <!-- gpiozero 2.x comes from requirements.txt (pip): Ubuntu's python3-gpiozero 1.6 has no Pi 5 support -->
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

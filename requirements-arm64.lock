@@ -159,6 +159,8 @@ click==8.5.1
     #   uvicorn
 coloredlogs==15.0.1
     # via onnxruntime
+colorzero==2.0
+    # via gpiozero
 contourpy==1.3.2
     # via matplotlib
 cryptography==50.0.2
@@ -194,6 +196,10 @@ fsspec==2026.9.0
 google-auth==2.63.1
     # via google-genai
 google-genai==2.33.0
+    # via -r requirements.txt
+gpiod==2.6.0
+    # via -r requirements.txt
+gpiozero==2.0.1.post3
     # via -r requirements.txt
 h11==0.16.0
     # via
@@ -236,6 +242,10 @@ jiter==0.18.0
     # via openai
 kiwisolver==1.5.1
     # via matplotlib
+lgpio==0.2.2.0
+    # via
+    #   -r requirements.txt
+    #   rpi-lgpio
 linkify-it-py==2.2.0
     # via markdown-it-py
 luma-core==2.6.0
@@ -402,8 +412,8 @@ requests==2.34.2
     #   meshtastic
 rich==15.0.0
     # via textual
-rpi-gpio==0.7.1
-    # via raspberrypi-tm1637
+rpi-lgpio==0.6
+    # via -r requirements.txt
 rpi-ws281x==5.0.0
     # via -r requirements.txt
 rplcd==1.4.0
@@ -415,6 +425,10 @@ scipy==1.10.1
     #   jaxlib
 sentencepiece==0.2.3
     # via mediapipe
+setuptools==79.0.1
+    # via
+    #   -r requirements.txt
+    #   colorzero
 six==1.17.0
     # via python-dateutil
 smbus2==0.6.1

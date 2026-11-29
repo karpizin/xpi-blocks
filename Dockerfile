@@ -12,7 +12,6 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Install essential system dependencies
 RUN apt-get update && apt-get install -y \
     python3-pip \
-    python3-gpiozero \
     libgpiod2 \
     curl \
     portaudio19-dev \
@@ -24,6 +23,10 @@ RUN apt-get update && apt-get install -y \
 # setuptools<80: colcon-core (ROS 2 Humble) requires it; a newer one is a broken dependency.
 # --no-deps would be equivalent: the lock already lists every dependency.
 ARG TARGETARCH
+# gpiozero 2.x, lgpio, rpi-lgpio and gpiod come from the lock (the apt gpiozero 1.6 of
+# Ubuntu 22.04 does not support the Raspberry Pi 5). lgpio keeps its notification pipes
+# in LG_WD; the working directory may be read-only.
+ENV LG_WD=/tmp
 COPY requirements-*.lock ./
 RUN pip3 install --no-cache-dir pip==26.3 wheel==0.48.0 setuptools==79.0.1 && \
     pip3 install --no-cache-dir -r requirements-${TARGETARCH:-amd64}.lock

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Raspberry Pi 5: Python GPIO
+- gpiozero 2.x (lgpio pin factory), lgpio, rpi-lgpio (the RPi.GPIO module on lgpio) and gpiod
+  (Adafruit Blinka pins) come from the lock; Ubuntu's python3-gpiozero 1.6 and RPi.GPIO 0.7,
+  which do not support the Pi 5, are gone (RPi.GPIO excluded in `requirements-overrides.txt`).
+- All Python GPIO now uses the GPIO character device: compose passes `/dev/gpiochip0`
+  instead of `/dev/gpiomem` (Pi 5 kernels before 6.6.45: also `/dev/gpiochip4`).
+- `LG_WD=/tmp` in the image for lgpio's notification pipes.
+
 ### New: `xpi_realtime` (C++) for timing-critical blocks
 The rotary encoder, the A4988/DRV8825 and ULN2003 stepper drivers and the LD19 lidar are now C++
 nodes in the new package `xpi_realtime` (GPIO through libgpiod). Executable and topic names and the
