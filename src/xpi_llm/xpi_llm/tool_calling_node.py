@@ -5,6 +5,8 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from xpi_llm.llm_clients import LLMClient
 from xpi_llm.llm_params import declare_llm_parameters, llm_client_from_parameters
 from xpi_llm.command_queue import CommandQueue
+from xpi_llm.estop import DEFAULT_ESTOP_TOPIC, REFUSAL, EstopMonitor
+from rcl_interfaces.msg import ParameterDescriptor
 from xpi_llm.tool_args import as_bool, as_float, as_int, relay_topic
 
 class ToolCallingNode(Node):
@@ -28,12 +30,21 @@ class ToolCallingNode(Node):
         # Topic of the PCA9685 driver: /pwm_driver/cmd with pca9685.launch.py,
         # /pca9685_node/cmd with `ros2 run`.
         self.declare_parameter('pwm_topic', '/pwm_driver/cmd')
+        # PCA9685 channels the LLM may set. Leave out channels with an ESC or a drive motor:
+        # those must be commanded through cmd_vel_mux, which the e-stop stops.
+        self.declare_parameter('pwm_allowed_channels', list(range(16)),
+                               ParameterDescriptor(dynamic_typing=True))
+        # While cmd_vel_mux reports an emergency stop, PWM changes and relays ON are refused.
+        self.declare_parameter('estop_topic', DEFAULT_ESTOP_TOPIC)
         
         # 2. Read Parameters
         self.llm_temperature = self.get_parameter('llm_temperature').value
         self.llm_max_tokens = self.get_parameter('llm_max_tokens').value
         self.command_topic = self.get_parameter('command_topic').value
         self.response_topic = self.get_parameter('response_topic').value
+        allowed = self.get_parameter('pwm_allowed_channels').value or []
+        self.pwm_allowed = {int(c) for c in allowed if 0 <= int(c) <= 15}
+        self.estop = EstopMonitor(self, self.get_parameter('estop_topic').value)
 
         # 3. Initialize LLM Client
         self.llm_client: LLMClient = None
@@ -181,6 +192,8 @@ class ToolCallingNode(Node):
                     return f"Invalid relay_id: {arguments.get('relay_id')!r}. Must be an integer between 0 and 15."
                 if state is None:
                     return f"Invalid state for relay: {arguments.get('state')!r}. Must be true or false."
+                if state and self.estop.active:
+                    return f"Refused to switch relay {relay_id} ON. {REFUSAL}"
                 self.relay_publishers[relay_id].publish(Bool(data=state))
                 return f"Successfully set relay {relay_id} to {'ON' if state else 'OFF'}."
 
@@ -191,6 +204,11 @@ class ToolCallingNode(Node):
                     return f"Invalid channel_id: {arguments.get('channel_id')!r}. Must be an integer between 0 and 15."
                 if duty_cycle is None:
                     return f"Invalid duty_cycle: {arguments.get('duty_cycle')!r}. Must be a number between 0.0 and 1.0."
+                if channel_id not in self.pwm_allowed:
+                    return (f"Refused: PCA9685 channel {channel_id} is not in pwm_allowed_channels "
+                            f"{sorted(self.pwm_allowed)}.")
+                if self.estop.active:
+                    return f"Refused to change PCA9685 channel {channel_id}. {REFUSAL}"
                 # Only this channel: NaN means "leave unchanged" to the PCA9685 driver.
                 # (A full array of zeros used to switch off every other servo and LED.)
                 data = [float('nan')] * (channel_id + 1)

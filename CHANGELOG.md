@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### LLM agents obey the emergency stop
+- `mcp_agent_node` `move_robot` publishes `Twist` on `cmd_vel/agent` (the mux input `agent`) instead
+  of the motor driver topics, so the e-stop and higher-priority sources apply; new `turn` argument,
+  `max_linear_speed` / `max_angular_speed`. The old direct output stays available as
+  `motion_output: motors` (with a warning: not stopped by the e-stop).
+- Both LLM nodes follow `/cmd_vel_mux_node/estop_active`: while it is active, motion, PWM changes and
+  relays ON are refused and a move in progress is stopped; the agent's model sees the state.
+- `tool_calling_node`: `pwm_allowed_channels` limits the PCA9685 channels the LLM may set.
+
 ### New: `xpi_realtime` (C++) for timing-critical blocks
 The rotary encoder, the A4988/DRV8825 and ULN2003 stepper drivers and the LD19 lidar are now C++
 nodes in the new package `xpi_realtime` (GPIO through libgpiod). Executable and topic names and the

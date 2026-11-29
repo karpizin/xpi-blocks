@@ -10,6 +10,9 @@
   <depend>rclpy</depend>
   <depend>std_msgs</depend>
   <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>rcl_interfaces</depend>
+  <exec_depend>cv_bridge</exec_depend>
   
   <exec_depend>python3-numpy</exec_depend> # For data processing
   <exec_depend>python3-requests</exec_depend> # For Ollama/local LLMs

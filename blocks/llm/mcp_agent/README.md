@@ -50,19 +50,33 @@ finite and in range. A rejected call does nothing; the reason goes to `~/respons
 handled one at a time, in arrival order.
 
 ### 5. `move_robot`
-Drives both motors at the same speed for a limited time.
-*   **Arguments:** `speed` (number, -1.0..1.0; `0` stops), `duration` (seconds, default `1.0`).
+Drives the robot for a limited time, **through `cmd_vel_mux`** like every other source: the
+agent publishes `geometry_msgs/Twist` on `cmd_vel/agent`, the mux input `agent` (priority 50).
+Higher-priority sources (RC, gamepad, web joystick) override it, and the emergency stop stops it.
+*   **Arguments:** `speed` (-1.0..1.0; `0` stops), `turn` (-1.0 right .. 1.0 left, default `0`),
+    `duration` (seconds, default `1.0`).
 *   **Limits are enforced in code**, whatever the model asks for: speed is clamped to
-    `max_move_speed`, duration to `0..max_move_duration`; non-finite numbers are rejected
-    and the robot is stopped. A new `move_robot` call replaces the one in progress.
-*   The agent re-publishes the speed at `move_keepalive_hz` for the whole move and sends
-    `0.0` at the end, so it works with the motor drivers' command watchdog.
+    `max_move_speed`, turn to -1..1, duration to `0..max_move_duration`; non-finite numbers are
+    rejected and the robot is stopped. A new `move_robot` call replaces the one in progress.
+*   `speed` 1.0 = `max_linear_speed` m/s, `turn` 1.0 = `max_angular_speed` rad/s.
+*   The agent re-publishes the command at `move_keepalive_hz` for the whole move and sends a
+    zero Twist at the end; the mux input times out if commands stop arriving.
+*   **Emergency stop:** the agent follows `/cmd_vel_mux_node/estop_active`. While it is active,
+    `move_robot` and `control_relay` ON are refused (OFF still works), a move in progress is
+    stopped, and the state is part of the model's context.
+*   If nothing subscribes to `cmd_vel/agent` (no mux running), the agent does not move and says so.
 
 **Motion parameters:**
-*   `motor_a_topic` / `motor_b_topic` (default: `/motor_driver/motor_a/cmd_vel`, `/motor_driver/motor_b/cmd_vel`): match `tb6612.launch.py`, which names the driver `motor_driver`. If you start the driver with `ros2 run xpi_actuators tb6612_driver_node`, use `/tb6612_driver_node/motor_a/cmd_vel` and `/tb6612_driver_node/motor_b/cmd_vel`.
-*   `max_move_speed` (default: `0.5`)
-*   `max_move_duration` (default: `5.0` s)
-*   `move_keepalive_hz` (default: `10.0`)
+*   `motion_output` (default: `twist`): `twist` = through the mux as above. `motors` = the former
+    behaviour, speed straight to `motor_a_topic` / `motor_b_topic` (turn mixed in); **the mux and
+    its emergency stop do not stop it**, the node warns at start.
+*   `cmd_vel_topic` (default: `cmd_vel/agent`), `estop_topic` (default: `/cmd_vel_mux_node/estop_active`)
+*   `max_linear_speed` (default: `0.2` m/s), `max_angular_speed` (default: `1.0` rad/s)
+*   `max_move_speed` (default: `0.5`), `max_move_duration` (default: `5.0` s), `move_keepalive_hz` (default: `10.0`)
+*   `motor_a_topic` / `motor_b_topic` (only with `motors`; default: `/motor_driver/motor_a/cmd_vel`, `/motor_driver/motor_b/cmd_vel`).
+
+A complete rover with the mux, the e-stop button and diff_drive: `ros2 launch xpi_projects rover_tb6612.launch.py`,
+then start the agent next to it.
 
 ---
 

@@ -1,9 +1,11 @@
 import rclpy
 from rclpy.node import Node
+from geometry_msgs.msg import Twist
 from std_msgs.msg import String, Bool, Float32, Int32
 from sensor_msgs.msg import Temperature, RelativeHumidity, Illuminance, BatteryState
 from xpi_llm.llm_clients import llm_client_factory, parse_think
 from xpi_llm.command_queue import CommandQueue
+from xpi_llm.estop import DEFAULT_ESTOP_TOPIC, REFUSAL, EstopMonitor
 from xpi_llm.tool_args import as_bool, as_float, as_int, relay_topic
 import json
 import math
@@ -30,8 +32,15 @@ class MCPAgentNode(Node):
         self.declare_parameter('command_topic', '~/command')
         self.declare_parameter('response_topic', '~/response')
         # Motion safety: limits enforced in code, whatever the LLM asks for
-        # Defaults match tb6612.launch.py / smart_motor.launch.py, which name the driver 'motor_driver'.
-        # Running the driver with `ros2 run` instead? Use /tb6612_driver_node/motor_a/cmd_vel.
+        # Motion goes through cmd_vel_mux like every other source: its input 'agent'
+        # (cmd_vel/agent, priority 50), so the e-stop and higher-priority sources win.
+        self.declare_parameter('motion_output', 'twist')       # 'twist' (via the mux) | 'motors' (legacy)
+        self.declare_parameter('cmd_vel_topic', 'cmd_vel/agent')
+        self.declare_parameter('max_linear_speed', 0.2)        # m/s at speed 1.0
+        self.declare_parameter('max_angular_speed', 1.0)       # rad/s at turn 1.0
+        self.declare_parameter('estop_topic', DEFAULT_ESTOP_TOPIC)
+        # 'motors' only: speed straight to the driver topics, NOT stopped by the e-stop.
+        # Defaults match tb6612.launch.py / smart_motor.launch.py ('motor_driver').
         self.declare_parameter('motor_a_topic', '/motor_driver/motor_a/cmd_vel')
         self.declare_parameter('motor_b_topic', '/motor_driver/motor_b/cmd_vel')
         self.declare_parameter('max_move_speed', 0.5)      # |speed| limit for move_robot (0..1)
@@ -80,8 +89,20 @@ class MCPAgentNode(Node):
         self.relay_pubs = {i: self.create_publisher(Bool, relay_topic(i), 10) for i in range(16)}
         self.display_pub = self.create_publisher(String, '/tft_display/draw_commands', 10)
         self.led_pub = self.create_publisher(Int32, '/ws2812/effect', 10)
-        self.motor_a_pub = self.create_publisher(Float32, self.get_parameter('motor_a_topic').value, 10)
-        self.motor_b_pub = self.create_publisher(Float32, self.get_parameter('motor_b_topic').value, 10)
+        self.motion_output = self.get_parameter('motion_output').value
+        if self.motion_output not in ('twist', 'motors'):
+            raise ValueError(f"motion_output must be 'twist' or 'motors', not {self.motion_output!r}")
+        self.max_linear = abs(float(self.get_parameter('max_linear_speed').value))
+        self.max_angular = abs(float(self.get_parameter('max_angular_speed').value))
+        if self.motion_output == 'twist':
+            self.cmd_vel_topic = self.get_parameter('cmd_vel_topic').value
+            self.cmd_vel_pub = self.create_publisher(Twist, self.cmd_vel_topic, 10)
+        else:
+            self.motor_a_pub = self.create_publisher(Float32, self.get_parameter('motor_a_topic').value, 10)
+            self.motor_b_pub = self.create_publisher(Float32, self.get_parameter('motor_b_topic').value, 10)
+            self.get_logger().warn("motion_output 'motors': move_robot drives the motor topics directly; "
+                                   "cmd_vel_mux and its emergency stop do NOT stop it.")
+        self.estop = EstopMonitor(self, self.get_parameter('estop_topic').value, on_activate=self._on_estop)
         self.max_move_speed = min(1.0, abs(float(self.get_parameter('max_move_speed').value)))
         self.max_move_duration = max(0.0, float(self.get_parameter('max_move_duration').value))
         self.move_period = 1.0 / max(1.0, float(self.get_parameter('move_keepalive_hz').value))
@@ -148,11 +169,12 @@ class MCPAgentNode(Node):
                 "type": "function",
                 "function": {
                     "name": "move_robot",
-                    "description": "Drive the robot.",
+                    "description": "Drive the robot. Refused while the emergency stop is active.",
                     "parameters": {
                         "type": "object",
                         "properties": {
                             "speed": {"type": "number", "description": "-1.0 (reverse) to 1.0 (forward); 0 stops. Limited by the robot's max_move_speed."},
+                            "turn": {"type": "number", "description": "-1.0 (right) to 1.0 (left); 0 = straight (default)."},
                             "duration": {"type": "number", "description": "Seconds, 0 to max_move_duration (default 1.0)."}
                         },
                         "required": ["speed"]
@@ -198,7 +220,8 @@ class MCPAgentNode(Node):
     def _process(self, user_text):
         system_prompt = (
             f"You are the brain of an XPI-based robot. Current State:\n"
-            f"{json.dumps(self.robot_state, indent=2)}\n\n"
+            f"{json.dumps(self.robot_state, indent=2)}\n"
+            f"Emergency stop: {self.estop.describe()}\n\n"
             f"Instructions: Use tools if needed. To see what's happening, call 'get_visual_update'."
         )
         
@@ -234,11 +257,13 @@ class MCPAgentNode(Node):
             if relay_id is None or state is None:
                 return (f"Rejected control_relay: relay_id must be an integer 0-15 and state true/false "
                         f"(got {args.get('relay_id')!r}, {args.get('state')!r}).")
+            if state and self.estop.active:
+                return f"Rejected control_relay ON: {REFUSAL}"
             self.relay_pubs[relay_id].publish(Bool(data=state))
             return f"Relay {relay_id} -> {'ON' if state else 'OFF'}"
 
         if name == "move_robot":
-            return self._move_robot(args.get("speed"), args.get("duration", 1.0))
+            return self._move_robot(args.get("speed"), args.get("duration", 1.0), args.get("turn", 0.0))
 
         if name == "set_led_effect":
             effect = as_int(args.get("effect_id"), 0, 100)
@@ -266,10 +291,26 @@ class MCPAgentNode(Node):
             return None
         return v if math.isfinite(v) else None
 
-    def _publish_speed(self, speed):
-        msg = Float32(data=float(speed))
-        self.motor_a_pub.publish(msg)
-        self.motor_b_pub.publish(msg)
+    def _publish_motion(self, speed, turn=0.0):
+        """speed, turn in -1..1 (already limited)."""
+        if self.motion_output == 'twist':
+            msg = Twist()
+            msg.linear.x = float(speed) * self.max_linear
+            msg.angular.z = float(turn) * self.max_angular
+            self.cmd_vel_pub.publish(msg)
+        else:
+            left = max(-1.0, min(1.0, speed - turn))
+            right = max(-1.0, min(1.0, speed + turn))
+            self.motor_a_pub.publish(Float32(data=float(left)))
+            self.motor_b_pub.publish(Float32(data=float(right)))
+
+    def _stop(self):
+        self._publish_motion(0.0, 0.0)
+
+    def _on_estop(self):
+        self.get_logger().warn('Emergency stop: cancelling move_robot')
+        self._cancel_move()
+        self._stop()
 
     def _cancel_move(self):
         with self._move_lock:
@@ -277,23 +318,31 @@ class MCPAgentNode(Node):
                 self._move_cancel.set()
                 self._move_cancel = None
 
-    def _move_robot(self, speed, duration):
+    def _move_robot(self, speed, duration, turn=0.0):
         speed = self._finite(speed)
+        turn = self._finite(turn if turn is not None else 0.0)
         duration = self._finite(duration if duration is not None else 1.0)
-        if speed is None or duration is None:
+        if speed is None or duration is None or turn is None:
             self._cancel_move()
-            self._publish_speed(0.0)
-            return "Rejected move_robot: speed and duration must be finite numbers. Robot stopped."
+            self._stop()
+            return "Rejected move_robot: speed, turn and duration must be finite numbers. Robot stopped."
 
-        req_speed, req_duration = speed, duration
+        req = (speed, turn, duration)
         speed = max(-self.max_move_speed, min(self.max_move_speed, speed))
+        turn = max(-1.0, min(1.0, turn))
         duration = max(0.0, min(self.max_move_duration, duration))
 
         # A new command always replaces the one in progress.
         self._cancel_move()
-        if speed == 0.0 or duration == 0.0:
-            self._publish_speed(0.0)
+        if (speed == 0.0 and turn == 0.0) or duration == 0.0:
+            self._stop()
             return "Robot stopped."
+        if self.estop.active:
+            self._stop()
+            return f"Rejected move_robot: {REFUSAL}"
+        if self.motion_output == 'twist' and self.cmd_vel_pub.get_subscription_count() == 0:
+            return (f"Not moving: nothing subscribes to {self.cmd_vel_topic} "
+                    "(start cmd_vel_mux_node, e.g. xpi_projects/rover_tb6612.launch.py).")
 
         cancel = threading.Event()
         with self._move_lock:
@@ -302,9 +351,9 @@ class MCPAgentNode(Node):
         def drive():
             deadline = time.monotonic() + duration
             try:
-                # Stream the command: motor drivers stop on their own if it stops arriving.
-                while not cancel.is_set() and time.monotonic() < deadline:
-                    self._publish_speed(speed)
+                # Stream the command: the mux input times out and stops if it stops arriving.
+                while not cancel.is_set() and time.monotonic() < deadline and not self.estop.active:
+                    self._publish_motion(speed, turn)
                     cancel.wait(min(self.move_period, max(0.0, deadline - time.monotonic())))
             finally:
                 # Only the move that still owns the motors sends the stop.
@@ -313,18 +362,19 @@ class MCPAgentNode(Node):
                     if owner:
                         self._move_cancel = None
                 if owner or not cancel.is_set():
-                    self._publish_speed(0.0)
+                    self._stop()
 
         threading.Thread(target=drive, daemon=True).start()
         note = ""
-        if (req_speed, req_duration) != (speed, duration):
-            note = f" (requested {req_speed} for {req_duration}s, limited to max speed {self.max_move_speed}, max {self.max_move_duration}s)"
-        return f"Driving at {speed} for {duration}s{note}"
+        if req != (speed, turn, duration):
+            note = (f" (requested speed {req[0]}, turn {req[1]} for {req[2]}s; limited to max speed "
+                    f"{self.max_move_speed}, max {self.max_move_duration}s)")
+        return f"Driving at speed {speed}, turn {turn} for {duration}s{note}"
 
     def destroy_node(self):
         self.commands.stop()
         self._cancel_move()
-        self._publish_speed(0.0)
+        self._stop()
         super().destroy_node()
 
 
