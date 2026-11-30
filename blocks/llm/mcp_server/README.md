@@ -59,7 +59,7 @@ The client starts the server; nothing listens on a port. In the client's MCP con
 }
 ```
 With the Docker image, replace the remote command with
-`docker exec -i xpi-blocks-container /entrypoint.sh ros2 run xpi_llm mcp_server_node --ros-args -p tools:="[get_robot_state, look, move, say]"`.
+`docker exec -i -u xpi xpi-blocks-container /entrypoint.sh ros2 run xpi_llm mcp_server_node --ros-args -p tools:="[get_robot_state, look, move, say]"`.
 
 The ROS environment has to be sourced: MCP clients start servers with a minimal environment.
 

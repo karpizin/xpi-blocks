@@ -14,7 +14,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='wind_vane_digital_node',
             name='wind_vane_digital',
-            namespace='wind_vane_digital',
             parameters=[{
                 'i2c_bus': LaunchConfiguration('i2c_bus'),
                 'publish_rate': LaunchConfiguration('publish_rate'),

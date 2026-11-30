@@ -37,7 +37,7 @@ The TCS3200 is a color-to-frequency converter that combines configurable silicon
     ```
 2.  **Monitor Color Data:**
     ```bash
-    ros2 topic echo /tcs3200/tcs3200/color
+    ros2 topic echo /tcs3200/color
     ```
 
 ## 📊 Published Topics

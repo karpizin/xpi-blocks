@@ -16,7 +16,7 @@ class WindVaneNode(Node):
         super().__init__('wind_vane_node')
 
         # Parameters
-        self.declare_parameter('input_voltage_topic', '/ads1115/voltage_ch0')
+        self.declare_parameter('input_voltage_topic', '/ads1115_adc/voltage_ch0')
         self.declare_parameter('v_ref', 3.3)  # supply of the vane's pull-up divider, V
 
         topic = self.get_parameter('input_voltage_topic').value

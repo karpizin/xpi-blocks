@@ -15,7 +15,6 @@ def generate_launch_description():
             package='xpi_realtime',   # C++: the clock timing is critical (see blocks/sensors/weight/hx711)
             executable='hx711_node',
             name='hx711',
-            namespace='hx711',
             parameters=[{
                 'data_pin': LaunchConfiguration('data_pin'),
                 'clock_pin': LaunchConfiguration('clock_pin'),

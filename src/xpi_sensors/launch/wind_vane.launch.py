@@ -7,14 +7,13 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             'input_voltage_topic',
-            default_value='/ads1115/voltage_ch0',
+            default_value='/ads1115_adc/voltage_ch0',
             description='Topic where voltage from ADC is published'
         ),
         Node(
             package='xpi_sensors',
             executable='wind_vane_node',
             name='wind_vane',
-            namespace='wind_vane',
             parameters=[{
                 'input_voltage_topic': LaunchConfiguration('input_voltage_topic'),
             }],
