@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### CI
+- A newer push to the same branch or pull request cancels the older run (`concurrency`).
+- The amd64 image is loaded on the runner and `scripts/check_image_imports.py` imports every node
+  module in it before the multi-platform build.
+
 ### Fixed
 - Missing ROS dependencies in 9 package.xml files (`std_msgs`, `geometry_msgs`, `sensor_msgs`,
   `nav_msgs`, `rcl_interfaces`, `cv_bridge`, `ament_index_python`, `tf2_ros`, `launch`,
