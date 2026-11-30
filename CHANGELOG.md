@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### New sensors (2025–2026 modules)
+- **STCC4** (`stcc4_node`, `stcc4.launch.py`): Sensirion's miniature CO2 sensor, `~/co2`,
+  `~/temperature`, `~/humidity`; pressure compensation (parameter or FluidPressure topic),
+  RH/T compensation topics for a bare STCC4, forced recalibration on `~/calibrate`.
+- **BMV080** (`bmv080_node`, `bmv080.launch.py`): Bosch's fanless PM sensor on the DFRobot
+  Gravity module SEN0662, over I2C short frames or Modbus RTU; `~/pm1_0`, `~/pm2_5`, `~/pm10`,
+  `~/obstructed`, `~/out_of_range`; mode, algorithm, integration time and duty cycle. Bare BMV080
+  boards need Bosch's closed SDK and are not supported.
+- **BMI323 + BMM350** (`bmi323_node`, `bmi323.launch.py`): Bosch IMU (`~/imu`, no orientation)
+  and optional magnetometer (`~/mag`) with the BMM350 factory (OTP) compensation ported from
+  Bosch's BMM350_SensorAPI (BSD-3-Clause); addresses found automatically (DFRobot SEN0695/0697).
+- **Waveshare 80×62 thermal camera** (`thermal_mi48_node`, `thermal_mi48.launch.py`): MI48 over
+  I2C + SPI with DATA_READY; `~/image` (32FC1, °C), `~/max_temperature`, `~/min_temperature`,
+  `~/hotspot`; emissivity, offset, chip filters, frame CRC check; GPIO chip select for a Pi 5.
+- All four have their own drivers on smbus2 / spidev / pyserial (no new dependencies), simulated
+  hardware for `mock_hardware:=true` and tests (`tests/test_sensor_drivers_2026.py`). None of them
+  has been tried on real hardware yet.
+
 ### New sensors
 - **LTR-390UV-01** (`ltr390_node`, `ltr390.launch.py`): UV index (`~/uv_index`) and lux
   (`~/illuminance`); alternates UV and visible measurements (`mode: both | uv | light`), gain

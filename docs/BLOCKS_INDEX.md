@@ -33,6 +33,7 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[LLM Tool Calling](../blocks/llm/tool_calling/README.md)** - LLM function calls for relays and allowed PWM channels; refused under the emergency stop.
 *   **[VLM Observer](../blocks/llm/vlm_observer/README.md)** - Scene description using Vision-Language Models.
 *   **[Camera (USB/CSI)](../blocks/sensors/camera/README.md)** - Standard V4L2 camera setup.
+*   **[Thermal Camera 80×62 (MI48)](../blocks/sensors/camera/thermal_mi48/README.md)** - Waveshare thermal HAT/module: temperature image, min/max and hot spot (I2C + SPI).
 *   **[ArUco Navigation](../blocks/vision/aruco_navigation/README.md)** - Precise visual positioning using fiducial markers.
 *   **[Sonar Trend Analysis](../blocks/llm/sonar_trend_analysis/README.md)** - Intelligent obstacle distance analysis.
 *   **[Sonar Pattern Analysis](../blocks/llm/sonar_pattern_analysis/README.md)** - Identifying movement patterns.
@@ -64,6 +65,7 @@ This index provides direct links to the documentation for every implemented bloc
 
 ## 🌡️ Sensors (Environment & Weather)
 *   **[SCD40 / SCD41 CO2 Sensor](../blocks/sensors/environment/scd4x/README.md)** - True NDIR CO2, Temperature, and Humidity (I2C).
+*   **[STCC4 CO2 Sensor](../blocks/sensors/environment/stcc4/README.md)** - Tiny thermal-conductivity CO2 sensor with temperature, humidity and pressure compensation (I2C).
 *   **[AHT10 / AHT20](../blocks/sensors/environment/aht20/README.md)** - High-precision temperature and humidity (I2C).
 *   **[SHT30 / SHT31 / SHT35](../blocks/sensors/environment/sht3x/README.md)** - High-precision temperature and humidity (Sensirion I2C).
 *   **[HTU21D / SHT20](../blocks/sensors/environment/htu21d/README.md)** - Reliable temperature and humidity (I2C).
@@ -93,6 +95,7 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[SGP30 Air Quality](../blocks/sensors/environment/sgp30/README.md)** - High-performance TVOC and eCO2 sensor.
 *   **[MICS-6814 Triple Gas](../blocks/sensors/mics6814/README.md)** - CO, NO2, and NH3 analog gas sensor.
 *   **[PMS5003 Particulate Matter](../blocks/sensors/pms5003/README.md)** - PM1.0, PM2.5, PM10 laser dust sensor.
+*   **[BMV080 Particulate Matter](../blocks/sensors/environment/bmv080/README.md)** - Fanless PM1/PM2.5/PM10 sensor on the DFRobot Gravity module (I2C or Modbus UART).
 *   **[BMP085/180 Pressure](../blocks/sensors/environment/README.md)** - Barometric pressure and altitude (I2C).
 *   **[DS18B20 Temperature](../blocks/sensors/temperature/README.md)** - Waterproof 1-Wire temperature sensor.
 *   **[HR202 Humidity Sensor](../blocks/sensors/hr202/README.md)** - Low-cost analog resistive humidity sensor.
@@ -106,6 +109,7 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[MPU6050 IMU](../blocks/sensors/imu/README.md)** - Accelerometer and Gyroscope (6-DOF).
 *   **[MPU9250 IMU](../blocks/sensors/imu/mpu9250/README.md)** - 9-DOF sensor (Accel, Gyro, Mag) via I2C.
 *   **[BNO055 IMU](../blocks/sensors/imu/bno055/README.md)** - Intelligent 9-DOF orientation with sensor fusion (I2C).
+*   **[BMI323 IMU + BMM350 Magnetometer](../blocks/sensors/imu/bmi323/README.md)** - Bosch 6-axis IMU with an optional TMR magnetometer and factory compensation (I2C).
 *   **[HX711 Weight Sensor](../blocks/sensors/weight/hx711/README.md)** - Precision 24-bit ADC for load cells and weight measurement (GPIO).
 *   **[Analog Input (ADS1115)](../blocks/sensors/analog_input/README.md)** - Reading analog sensors (Soil, Gas, Light, etc.).
 *   **[Digital Input](../blocks/sensors/digital_input/README.md)** - Buttons, switches, IR obstacles.

@@ -80,6 +80,10 @@ setup(
             'wind_vane_digital_node = xpi_sensors.wind_vane_digital_node:main',
             'wind_vane_node = xpi_sensors.wind_vane_node:main',
             'yamnet_node = xpi_sensors.yamnet_node:main',
+            'stcc4_node = xpi_sensors.stcc4_node:main',
+            'bmv080_node = xpi_sensors.bmv080_node:main',
+            'bmi323_node = xpi_sensors.bmi323_node:main',
+            'thermal_mi48_node = xpi_sensors.thermal_mi48_node:main',
         ],
     },
 )
