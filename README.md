@@ -47,11 +47,11 @@ The easiest way to run XPI-Blocks is the pre-built multi-arch image (amd64 and a
 
 ```bash
 # 1. Pull a released image (or build your own: docker build -t xpi-blocks .)
-docker pull ghcr.io/karpizin/xpi-blocks:0.2.0
+docker pull ghcr.io/karpizin/xpi-blocks:0.3.0
 
 # 2. Run with the devices a block needs (no --privileged required)
 docker run -it --network host --device /dev/i2c-1 --device /dev/gpiochip0 \
-    ghcr.io/karpizin/xpi-blocks:0.2.0 ros2 launch xpi_sensors bme280.launch.py
+    ghcr.io/karpizin/xpi-blocks:0.3.0 ros2 launch xpi_sensors bme280.launch.py
 ```
 `docker compose up -d` with the repository's `docker-compose.yml` passes the usual devices and the
 real-time limits the C++ nodes need. Details: [Deployment Guide](docs/DEPLOYMENT_DOCKER.md);
