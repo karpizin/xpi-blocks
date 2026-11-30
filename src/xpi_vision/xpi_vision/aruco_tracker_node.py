@@ -15,6 +15,9 @@ class ArucoTrackerNode(Node):
         # Parameters
         self.declare_parameter('marker_size', 0.1) # Meters
         self.declare_parameter('dictionary_name', 'DICT_4X4_50')
+        # camera.launch.py (v4l2_camera in namespace camera) publishes these
+        self.declare_parameter('image_topic', '/camera/image_raw')
+        self.declare_parameter('camera_info_topic', '/camera/camera_info')
         
         self.marker_size = self.get_parameter('marker_size').value
         
@@ -27,10 +30,13 @@ class ArucoTrackerNode(Node):
         # Camera calibration (Defaults for RPi Camera v2 if no info received)
         self.mtx = np.array([[600, 0, 320], [0, 600, 240], [0, 0, 1]], dtype=float)
         self.dist = np.zeros((5,1))
+        self.calibrated = False
 
         # Sub/Pub
-        self.create_subscription(Image, '~/image_raw', self.image_callback, 10)
-        self.create_subscription(CameraInfo, '~/camera_info', self.info_callback, 10)
+        # They were ~/image_raw and ~/camera_info: nothing published there without remapping
+        self.create_subscription(Image, self.get_parameter('image_topic').value, self.image_callback, 10)
+        self.create_subscription(CameraInfo, self.get_parameter('camera_info_topic').value,
+                                 self.info_callback, 10)
         
         self.pose_pub = self.create_publisher(PoseArray, '~/poses', 10)
         self.debug_pub = self.create_publisher(Image, '~/debug_image', 10)
@@ -38,8 +44,16 @@ class ArucoTrackerNode(Node):
         self.get_logger().info("ArUco Tracker Node Ready")
 
     def info_callback(self, msg):
-        self.mtx = np.array(msg.k).reshape((3,3))
-        self.dist = np.array(msg.d)
+        k = np.array(msg.k, dtype=float).reshape((3, 3))
+        if k[0, 0] <= 0 or k[1, 1] <= 0:
+            # an uncalibrated camera publishes K = 0: keep the defaults instead of a zero matrix
+            self.get_logger().warning('camera_info has no calibration (K = 0): using default '
+                                      'intrinsics, distances will be approximate',
+                                      throttle_duration_sec=30.0)
+            return
+        self.mtx = k
+        self.dist = np.array(msg.d, dtype=float) if len(msg.d) else np.zeros((5, 1))
+        self.calibrated = True
 
     def image_callback(self, msg):
         cv_img = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
@@ -49,6 +63,9 @@ class ArucoTrackerNode(Node):
         corners, ids, rejected = cv2.aruco.detectMarkers(gray, self.aruco_dict, parameters=self.aruco_params)
         
         if ids is not None:
+            if not self.calibrated:
+                self.get_logger().warning(f'No camera calibration on {self.get_parameter("camera_info_topic").value}: '
+                                          'marker poses use default intrinsics', throttle_duration_sec=30.0)
             pose_array = PoseArray()
             pose_array.header = msg.header
             

@@ -13,8 +13,8 @@ ArUco markers are square binary fiducial markers. This block allows a robot to d
 ### 2. Camera Calibration (CRITICAL)
 Without calibration, the distance will be wrong and the rotation will "jitter".
 *   Use the `camera_calibration` package in ROS2.
-*   The `aruco_tracker` node listens to the `/camera_info` topic to get the calibration matrix automatically.
-*   If no calibration is provided, the node falls back to generic values (unreliable!).
+*   The `aruco_tracker` node reads the calibration from `camera_info_topic` (default `/camera/camera_info`).
+*   If no calibration is provided (no message, or an uncalibrated camera with K = 0), the node falls back to generic values (unreliable!) and warns.
 
 ## 📐 Coordinate System
 The poses are reported in the **Camera Optical Frame**:
@@ -26,8 +26,9 @@ If the marker is rotated, the **Orientation** (Quaternion) will reflect the rota
 
 ## 🚀 Usage
 
-### 1. Launch Tracker
+### 1. Launch Camera and Tracker
 ```bash
+ros2 launch xpi_sensors camera.launch.py       # /camera/image_raw, /camera/camera_info
 ros2 launch xpi_vision aruco_tracker.launch.py
 ```
 
@@ -40,12 +41,14 @@ Add a `PoseArray` display and set the topic to `/aruco_tracker/poses`. You will 
 | :--- | :--- | :--- | :--- |
 | `marker_size` | float | `0.1` | Physical side length of the marker in **meters**. |
 | `dictionary_name` | string | `DICT_4X4_50` | ArUco dictionary (DICT_4X4_50, DICT_6X6_250, etc.). |
+| `image_topic` | string | `/camera/image_raw` | Camera images. |
+| `camera_info_topic` | string | `/camera/camera_info` | Camera calibration. |
 
 ## 🧩 Topics Interface
 
 ### Subscribers
-*   `~/image_raw` (`sensor_msgs/msg/Image`) - Raw camera feed.
-*   `~/camera_info` (`sensor_msgs/msg/CameraInfo`) - Intrinsic camera parameters.
+*   `/camera/image_raw` (`sensor_msgs/msg/Image`, `image_topic`) - Raw camera feed.
+*   `/camera/camera_info` (`sensor_msgs/msg/CameraInfo`, `camera_info_topic`) - Intrinsic camera parameters.
 
 ### Publishers
 *   `~/poses` (`geometry_msgs/msg/PoseArray`) - 3D positions of all detected markers.

@@ -11,6 +11,10 @@
   publishes, so collision avoidance never ran. It reads `sensor_msgs/NavSatFix` on `gps_topic`
   (default `/gps/fix`, from `gps.launch.py`) and forgets the position when the fix is lost;
   `neighbors_topic` is a parameter too.
+- `aruco_tracker_node` subscribed to `~/image_raw` / `~/camera_info`, where nothing publishes
+  without a remap. `image_topic` / `camera_info_topic` default to `camera.launch.py`'s
+  `/camera/image_raw` and `/camera/camera_info`; an uncalibrated camera (K = 0) no longer replaces
+  the default intrinsics with zeros.
 
 ### Fixed: Telegram notifications
 - `telegram_bot_node` `~/notify` did nothing (empty callback with a TODO). The text is now sent to
