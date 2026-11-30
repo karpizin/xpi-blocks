@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### LED strips: APA102 / SK9822, SK6812 RGBW, color order
+- `ws2812_driver_node` drives more strip types (`strip_type`): `ws2812` (as before),
+  `sk6812_rgbw` (white LED from the grey part of each color, `white_mode`), and `apa102` /
+  `sk9822` over SPI (`spidev`; no timing constraints, works on the Pi 5 and without root). The
+  APA102 frame works for both chips (zero reset frame for the SK9822, zero end bits, so no extra
+  white LED), and `led_brightness` uses their 5-bit global brightness.
+- `color_order` (`GRB`, `RGB`, `BGR`, ...; '' = usual for the type) for strips wired in another
+  order. The outputs live in `lib/led_strips.py`; the mock keeps the last frame.
+
 ### LED blocks: fixes from an audit
 - `status_indicator_node` published on `/ws2812/set_*`, which no node listens to: statuses never
   reached the strip. It now uses `/ws2812_strip_driver/set_*` (parameters `effect_topic`,
