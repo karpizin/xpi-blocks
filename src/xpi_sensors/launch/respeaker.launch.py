@@ -14,7 +14,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='respeaker_node',
             name='respeaker',
-            namespace='respeaker',
             parameters=[{
                 'update_rate': LaunchConfiguration('update_rate'),
             }],

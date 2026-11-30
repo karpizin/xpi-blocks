@@ -86,7 +86,7 @@ class MeditativeEffectsMixin:
             
             hue = 0.4 + mix * 0.3 # Green (0.33) to Purple (0.8)
             sat = 0.7 + mix * 0.3
-            val = 0.2 + mix * 0.4
+            val = max(0.0, 0.2 + mix * 0.4)   # mix reaches -1: no negative brightness
             self.set_pixel(i, hsv_to_rgb(hue, sat, val))
 
     def effect_zen_pulse(self, color=(255, 150, 50), speed=0.1):

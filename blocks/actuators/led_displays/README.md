@@ -50,9 +50,9 @@ You must enable the SPI interface on your Raspberry Pi.
 
 ## 📡 Interface
 ### Subscribers
-*   `~/display_text` (`std_msgs/String`): Displays the provided text on the matrix. Text scrolls if it's longer than the display width.
+*   `~/display_text` (`std_msgs/String`): Displays the text in an 8-pixel font (CP437, proportional). Text that fits is shown still; longer text scrolls right to left in a loop at `scroll_speed`, until the next text or bitmap.
 *   `~/display_bitmap` (`std_msgs/Int8MultiArray`): Displays a custom bitmap.
-    *   The `data` field should be a flat list of `0`s (off) and `1`s (on).
+    *   The `data` field should be a flat list of `0`s (off) and `1`s (on); a bitmap stops a scrolling text.
     *   The length of the array must match `device.width * device.height` (e.g., 64 for a single 8x8 matrix, 128 for two cascaded 8x8).
     *   Pixels are ordered row by row, then column by column.
 
@@ -62,7 +62,8 @@ You must enable the SPI interface on your Raspberry Pi.
 *   `gpio_device` (int, default: `0`): SPI device number (chip select).
 *   `block_orientation` (int, default: `0`): Orientation of each individual 8x8 block (0, 90, -90, or 180 degrees).
 *   `rotate` (int, default: `0`): Rotation of the entire cascaded display (0=0, 1=90, 2=180, 3=270).
-*   `brightness` (int, default: `50`): Brightness of the display (1 to 255).
+*   `brightness` (int, default: `50`): Brightness of the display (0 to 255).
+*   `scroll_speed` (float, default: `20.0`): Scrolling speed of long text, in pixels per second.
 *   `mock_hardware` (bool, default: `false`): Run in mock mode.
 
 ## ✅ Verification

@@ -2,6 +2,73 @@
 
 ## Unreleased
 
+### Launch files: no more doubled topic names
+- ⚠️ 22 launch files ran their node with both `name='x'` and `namespace='x'`, so private topics
+  came out as `/x/x/...` (e.g. `/veml6070/veml6070/uv_index_level`, `/scd4x/scd4x/co2`,
+  `/aht20/aht20/temperature`, `/vl53l1x/vl53l1x/range`). The namespace is dropped: topics are now
+  `/x/...`, as the READMEs and the consumers expect. This reconnects `mcp_agent` / `mcp_server`
+  to CO2, temperature, humidity and UV, and `optical_flow` to `/vl53l1x/range`. Affected:
+  aht20, analog_mux_4067, bno055, buzzer, hc12, hx711, lora_raw (was `/lora/lora_raw/...`, now
+  `/lora_raw/...`), mcp23017, mpu9250, optical_flow, pir, rain_gauge, respeaker, scd4x, sht3x,
+  tcs3200, tf_lidar, tfmini_plus, veml6070, vl53l1x, wind_vane, wind_vane_digital.
+- `wind_vane_node` read `/ads1115/voltage_ch0`; the ADS1115 launch file publishes
+  `/ads1115_adc/voltage_ch0`, now the default.
+- `test_topic_wiring` resolves names with the launch file's namespace (and f-string topics such
+  as `~/voltage_ch{ch}`), checks `mcp_server_node`'s inputs and outputs, and refuses a launch
+  namespace that repeats the node name.
+
+### The container no longer runs the nodes as root
+- ⚠️ The image has a user `xpi` (UID 1000, `--build-arg XPI_UID` to change). The entrypoint
+  (`docker/entrypoint.sh`) adds it to the groups of the devices passed to the container, whatever
+  their numbers on the host, and runs the command as `xpi` (setpriv). Devices that belong to root
+  only are reported at start. `XPI_RUN_AS_ROOT=1` keeps root, needed only for WS2812 (`/dev/mem`).
+  `docker exec` is root unless `-u xpi`; the docs use `-u xpi`.
+- `yamnet_node` downloaded its model into the working directory (`/xpi_ws`, not writable by
+  `xpi`); it now uses `~/.cache/xpi/` (`model_path` default `~/.cache/xpi/yamnet.tflite`).
+
+### MQTT: TLS, and no password in parameters
+- ⚠️ `mqtt_bridge_node` no longer has a `password` parameter (readable by anyone with
+  `ros2 param get`). The password comes from `password_file` or the environment variable named
+  by `password_env` (default `XPI_MQTT_PASSWORD`).
+- Both MQTT nodes (`mqtt_bridge_node`, `mqtt_gateway_node`, which had no authentication at all)
+  share `mqtt_common`: `username`, TLS with certificate and host-name checks (`tls`, `ca_file`,
+  client certificate `cert_file` / `key_file`, `tls_insecure` for test brokers). ⚠️ A password is
+  not sent in clear text to a broker on another machine: without TLS the node refuses to start
+  (`allow_insecure_password:=true` on a trusted network).
+- paho-mqtt 2.x callback API (the deprecated 1.x one was used); the client connects in the
+  background and reconnects when the broker drops or starts later (it used to give up if the
+  broker was not up at start); a failing connection (e.g. a TLS certificate the CA does not
+  sign) is logged every 30 s instead of silently retried.
+- `mqtt_gateway_params.yaml` applied to a node named `mqtt_gateway`, so with `ros2 run` it was
+  ignored; it now uses `/**`, and lists `std_msgs/String` topics that exist.
+
+### LED strips: APA102 / SK9822, SK6812 RGBW, color order
+- `ws2812_driver_node` drives more strip types (`strip_type`): `ws2812` (as before),
+  `sk6812_rgbw` (white LED from the grey part of each color, `white_mode`), and `apa102` /
+  `sk9822` over SPI (`spidev`; no timing constraints, works on the Pi 5 and without root). The
+  APA102 frame works for both chips (zero reset frame for the SK9822, zero end bits, so no extra
+  white LED), and `led_brightness` uses their 5-bit global brightness.
+- `color_order` (`GRB`, `RGB`, `BGR`, ...; '' = usual for the type) for strips wired in another
+  order. The outputs live in `lib/led_strips.py`; the mock keeps the last frame.
+
+### LED blocks: fixes from an audit
+- `status_indicator_node` published on `/ws2812/set_*`, which no node listens to: statuses never
+  reached the strip. It now uses `/ws2812_strip_driver/set_*` (parameters `effect_topic`,
+  `color_topic`, `speed_topic`), checked by `test_topic_wiring`; its README lists the real statuses.
+- `ws2812_driver.launch.py` named the node `ws2812_driver`, `ws2812.launch.py` `ws2812_strip_driver`:
+  both now use `ws2812_strip_driver`.
+- Effects: `bounce`, `larson_scanner`, `kitt_scanner`, `dual_scan` and `double_rainbow` crashed on a
+  single LED (division by zero); `aurora_borealis` produced negative colors. Fixed, every effect's
+  output is clamped to integers 0–255, and a test runs all 117 effects on 1, 2, 7 and 60 LEDs.
+- ⚠️ `ws2812_driver_node`: an unknown effect name is refused with a warning (it silently became
+  `solid`), and a wrong `initial_effect` stops the node. The names are published on the latched
+  `~/available_effects`. The beat input is the `beat_topic` parameter (`''` = none).
+- `led_matrix_node` (MAX7219): `~/display_bitmap` called `device.set_pixel`, which luma does not
+  have (failed on real hardware); `brightness` was not applied. Frames are now drawn as images;
+  text uses luma's 8-pixel font and scrolls when longer than the display (`scroll_speed`), as the
+  README promised. Invalid `block_orientation` / `rotate` / `cascaded_devices` are errors.
+- `led_bar_node` no longer logs every command at INFO. Removed the unused `lib/led_effects.py`.
+
 ### Segment and LED boards: TM1637 upgrade, new HT16K33 driver
 - `tm1637_node`: the library's `encode_char` raised on `.` and `:` (the README's own example
   `98.7` crashed the callback). Formatting is now done in `lib/segment_text.py`: `.`/`,` light the

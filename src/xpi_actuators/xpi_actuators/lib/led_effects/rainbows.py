@@ -89,5 +89,5 @@ class RainbowEffectsMixin:
             
         # Handle odd pixel count center
         if self.num_pixels % 2 != 0:
-            idx_mid = int((center * 256 / center) + self.step) & 255
+            idx_mid = int(256 + self.step) & 255   # = center * 256 / center (center is 0 for one pixel)
             self.set_pixel(center, wheel(idx_mid))

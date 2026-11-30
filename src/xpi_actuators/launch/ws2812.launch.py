@@ -5,6 +5,13 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument('strip_type', default_value='ws2812',
+                              description='ws2812, sk6812_rgbw, apa102 or sk9822'),
+        DeclareLaunchArgument('color_order', default_value='',
+                              description="Chip channel order, e.g. GRB, RGB, BGR ('' = usual for the type)"),
+        DeclareLaunchArgument('spi_bus', default_value='0', description='APA102/SK9822: SPI bus'),
+        DeclareLaunchArgument('spi_device', default_value='0', description='APA102/SK9822: chip select'),
+        DeclareLaunchArgument('spi_speed_hz', default_value='4000000', description='APA102/SK9822: SPI clock'),
         DeclareLaunchArgument(
             'led_count',
             default_value='30',
@@ -56,6 +63,11 @@ def generate_launch_description():
             executable='ws2812_driver_node',
             name='ws2812_strip_driver',
             parameters=[{
+                'strip_type': LaunchConfiguration('strip_type'),
+                'color_order': LaunchConfiguration('color_order'),
+                'spi_bus': LaunchConfiguration('spi_bus'),
+                'spi_device': LaunchConfiguration('spi_device'),
+                'spi_speed_hz': LaunchConfiguration('spi_speed_hz'),
                 'led_count': LaunchConfiguration('led_count'),
                 'led_pin': LaunchConfiguration('led_pin'),
                 'led_freq_hz': LaunchConfiguration('led_freq_hz'),

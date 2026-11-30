@@ -12,7 +12,7 @@ def generate_launch_description():
         Node(
             package='xpi_actuators',
             executable='ws2812_driver',
-            name='ws2812_driver',
+            name='ws2812_strip_driver',   # same name as ws2812.launch.py: /ws2812_strip_driver/set_effect
             parameters=[{
                 'led_count': LaunchConfiguration('led_count'),
                 'led_pin': LaunchConfiguration('led_pin'),
