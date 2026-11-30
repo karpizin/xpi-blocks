@@ -2,9 +2,10 @@
 
     ros2 launch xpi_projects rover_tb6612.launch.py web:=true estop_gpio:=21
 
-Every velocity source publishes to its own mux input (cmd_vel/web, cmd_vel/rc, ...); only
-the mux output cmd_vel_safe reaches the wheels. A node that still publishes plain /cmd_vel
-moves nothing: remap it to one of the mux inputs (see blocks/actuators/cmd_vel_mux).
+Every velocity source publishes to its own mux input by default (cmd_vel/web, cmd_vel/rc,
+cmd_vel/gamepad, cmd_vel/agent, ...) and diff_drive listens only to the mux output
+cmd_vel_safe, so the e-stop and the priorities apply to all of them. A node publishing plain
+cmd_vel moves nothing: remap it to a mux input (see blocks/actuators/cmd_vel_mux).
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
@@ -28,12 +29,10 @@ def generate_launch_description():
         Node(package='xpi_actuators', executable='diff_drive_node', name='diff_drive_node',
              output='screen',
              parameters=[{'wheel_separation': arg('wheel_separation'),
-                          'max_wheel_speed': arg('max_wheel_speed')}],
-             remappings=[('cmd_vel', 'cmd_vel_safe')]),
+                          'max_wheel_speed': arg('max_wheel_speed')}]),
         Node(package='xpi_actuators', executable='cmd_vel_mux_node', name='cmd_vel_mux_node',
              output='screen',
              parameters=[{'estop_gpio': arg('estop_gpio'), 'mock_hardware': arg('mock_hardware')}]),
         Node(package='xpi_inputs', executable='web_joystick_node', name='web_joy',
-             output='screen', condition=IfCondition(arg('web')),
-             remappings=[('cmd_vel', 'cmd_vel/web')]),
+             output='screen', condition=IfCondition(arg('web'))),
     ])

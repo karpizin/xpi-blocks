@@ -23,7 +23,7 @@ class SwarmControllerNode(Node):
         self.sub_local_gps = self.create_subscription(String, '/gps/state', self._local_gps_callback, 10) # Simplified
 
         # 3. Control Publication
-        self.pub_cmd_vel = self.create_publisher(Twist, '/cmd_vel', 10)
+        self.pub_cmd_vel = self.create_publisher(Twist, 'cmd_vel/swarm', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
 
         self.local_pos = None
         self.get_logger().info("Swarm Controller started. Monitoring neighbors for safety...")

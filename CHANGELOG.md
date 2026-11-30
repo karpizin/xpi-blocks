@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### ⚠️ Motion goes through cmd_vel_mux by default
+- Velocity sources publish to their mux input instead of `cmd_vel`: `rc_interpreter` →
+  `cmd_vel/rc`, `joy_mapper` → `cmd_vel/gamepad`, `web_joystick` → `cmd_vel/web`,
+  `gesture_control` → `cmd_vel/gesture`, `ble_bridge` → `cmd_vel/ble` (was `/cmd_vel`),
+  `swarm_controller` → `cmd_vel/swarm` (was `/cmd_vel`).
+- `diff_drive_node` subscribes to `cmd_vel_safe` (the mux output) instead of `cmd_vel`. Without the
+  mux nothing moves; a bench test without it: `diff_drive.launch.py cmd_vel_topic:=cmd_vel/web`.
+  `rover_tb6612.launch.py` no longer needs remappings.
+- `tool_calling_node`: `pwm_allowed_channels` is empty by default and `set_pwm_channel` is offered
+  to the model only when channels are listed.
+
 ### audio_level_node starts again
 - It read the parameter `sample_rate` without declaring it and stopped at start with
   ParameterNotDeclaredException; `sample_rate` (default 16000 Hz) is declared now. Without a

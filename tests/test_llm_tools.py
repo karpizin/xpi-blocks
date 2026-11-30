@@ -100,7 +100,8 @@ def test_relay_bad_arguments_do_nothing(tool_node, args):
 
 def test_pwm_sets_only_one_channel(tool_node):
     """The other 15 channels must be left alone (NaN), not switched to 0."""
-    node, llm, say = tool_node(call('set_pwm_channel', channel_id=3.0, duty_cycle=0.075))
+    node, llm, say = tool_node(call('set_pwm_channel', channel_id=3.0, duty_cycle=0.075),
+                               pwm_allowed_channels=[3])
     assert 'channel 3' in say('center servo 3')
     data = list(_pub(node, '/pwm_driver/cmd').messages[-1].data)
     assert len(data) == 4 and data[3] == pytest.approx(0.075)
@@ -109,7 +110,7 @@ def test_pwm_sets_only_one_channel(tool_node):
 
 def test_pwm_topic_parameter(tool_node):
     node, llm, say = tool_node(call('set_pwm_channel', channel_id=0, duty_cycle=0.5),
-                               pwm_topic='/pca9685_node/cmd')
+                               pwm_topic='/pca9685_node/cmd', pwm_allowed_channels=[0])
     say('x')
     assert _pub(node, '/pca9685_node/cmd').messages
 
@@ -117,7 +118,7 @@ def test_pwm_topic_parameter(tool_node):
 @pytest.mark.parametrize('args', [dict(channel_id=3, duty_cycle=1.5), dict(channel_id=3, duty_cycle='nan'),
                                   dict(channel_id=20, duty_cycle=0.5)])
 def test_pwm_bad_arguments_do_nothing(tool_node, args):
-    node, llm, say = tool_node(call('set_pwm_channel', **args))
+    node, llm, say = tool_node(call('set_pwm_channel', **args), pwm_allowed_channels=list(range(16)))
     assert 'Invalid' in say('x')
     assert not _pub(node, '/pwm_driver/cmd').messages
 
@@ -344,3 +345,11 @@ def test_tool_node_pwm_refused_during_estop_and_outside_allowed(tool_node):
     assert 'Refused to switch relay 0 ON' in say('pump on')
     assert not _pub(node, '/pwm_driver/cmd').messages
     assert not _pub(node, '/relay_node/cmd').messages
+
+
+def test_pwm_tool_off_by_default(tool_node):
+    """No channel allowed unless listed: the model is not offered the tool, and a call is refused."""
+    node, llm, say = tool_node(call('set_pwm_channel', channel_id=0, duty_cycle=0.5))
+    assert 'set_pwm_channel' not in [t['function']['name'] for t in node.tools]
+    assert 'not in pwm_allowed_channels' in say('x')
+    assert not _pub(node, '/pwm_driver/cmd').messages

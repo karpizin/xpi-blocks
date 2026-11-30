@@ -49,7 +49,9 @@ class DiffDriveNode(Node):
 
         self.left_pub = self.create_publisher(Float32, p('left_topic'), 10)
         self.right_pub = self.create_publisher(Float32, p('right_topic'), 10)
-        self.create_subscription(Twist, 'cmd_vel', self.cmd_callback, 10)
+        # Only the mux output: every source goes through cmd_vel_mux (e-stop, priorities).
+        # Without a mux remap it explicitly, e.g. --ros-args -r cmd_vel_safe:=cmd_vel
+        self.create_subscription(Twist, 'cmd_vel_safe', self.cmd_callback, 10)
         self.create_timer(1.0 / rate, self.timer_callback)
         self.get_logger().info(
             f"Diff drive: cmd_vel -> {p('left_topic')} / {p('right_topic')}, "

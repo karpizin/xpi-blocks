@@ -12,7 +12,8 @@ def generate_launch_description():
         ('right_topic', '/tb6612_driver_node/motor_b/cmd_vel', 'Float32 topic of the right motor'),
         ('invert_left', 'false', 'left motor turns the wrong way'),
         ('invert_right', 'false', 'right motor turns the wrong way'),
-        ('cmd_vel_topic', 'cmd_vel', 'Twist input (cmd_vel_safe behind cmd_vel_mux_node)'),
+        ('cmd_vel_topic', 'cmd_vel_safe',
+         'Twist input: the cmd_vel_mux_node output. Without a mux the robot does not move unless set explicitly'),
     ]
     return LaunchDescription([
         *[DeclareLaunchArgument(name, default_value=default, description=desc) for name, default, desc in args],
@@ -29,6 +30,6 @@ def generate_launch_description():
                 'invert_left': LaunchConfiguration('invert_left'),
                 'invert_right': LaunchConfiguration('invert_right'),
             }],
-            remappings=[('cmd_vel', LaunchConfiguration('cmd_vel_topic'))],
+            remappings=[('cmd_vel_safe', LaunchConfiguration('cmd_vel_topic'))],
         ),
     ])

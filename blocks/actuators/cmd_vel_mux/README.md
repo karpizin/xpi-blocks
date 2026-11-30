@@ -46,12 +46,16 @@ someone, also cut the motor power with a hardware switch or relay.
 ros2 launch xpi_projects rover_tb6612.launch.py web:=true estop_gpio:=21
 ros2 topic pub --once /estop std_msgs/msg/Bool "{data: true}"    # stop
 ```
-Connect a source by remapping its `cmd_vel` to its mux input:
+The sources publish to their mux input by default (`rc_interpreter` → `cmd_vel/rc`,
+`joy_mapper` → `cmd_vel/gamepad`, `web_joystick` → `cmd_vel/web`, `ble_bridge` → `cmd_vel/ble`,
+`gesture_control` → `cmd_vel/gesture`, `mcp_agent` → `cmd_vel/agent`, `swarm_controller` →
+`cmd_vel/swarm`), and `diff_drive_node` listens only to `cmd_vel_safe`: just start them next to
+the mux. A source of your own that publishes plain `cmd_vel` is remapped to an input:
 ```bash
-ros2 run xpi_inputs joy_mapper_node --ros-args -r cmd_vel:=cmd_vel/gamepad
-ros2 run xpi_inputs rc_interpreter_node --ros-args -r cmd_vel:=cmd_vel/rc
-ros2 run xpi_comms ble_bridge_node --ros-args -r /cmd_vel:=cmd_vel/ble
+ros2 run my_pkg my_teleop --ros-args -r cmd_vel:=cmd_vel/gamepad
 ```
+Without the mux nothing reaches the wheels, on purpose. For a bench test without it:
+`ros2 launch xpi_actuators diff_drive.launch.py cmd_vel_topic:=cmd_vel/web`.
 
 ## ⚙️ Parameters
 | Parameter | Default | Description |

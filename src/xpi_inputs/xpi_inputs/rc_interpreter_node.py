@@ -51,7 +51,7 @@ class RCInterpreterNode(Node):
         self.deadzone = self.get_parameter('deadzone').value
         
         # --- Publishers ---
-        self.cmd_vel_pub = self.create_publisher(Twist, 'cmd_vel', 10)
+        self.cmd_vel_pub = self.create_publisher(Twist, 'cmd_vel/rc', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
         
         # Setup Switch Publishers
         self.switches = []
