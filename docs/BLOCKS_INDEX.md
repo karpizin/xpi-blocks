@@ -28,6 +28,7 @@ This index provides direct links to the documentation for every implemented bloc
 
 ## 👁️ Vision & AI (CV / VLM / MCP)
 *   **[LiDAR Strategy](../docs/LIDAR_STRATEGY.md)** - Technical guide on choosing between 1D, 2D, and 3D distance sensors.
+*   **[MCP Server](../blocks/llm/mcp_server/README.md)** - Standard MCP server for Claude and other MCP clients: tool whitelist, motion through the mux, e-stop only a person can release, audit log.
 *   **[MCP Agent Node](../blocks/llm/mcp_agent/README.md)** - **The Brain.** Context-aware host for real-time sensor monitoring and tool orchestration (Gemini by default, or a local model).
 *   **[LLM Tool Calling](../blocks/llm/tool_calling/README.md)** - LLM function calls for relays and allowed PWM channels; refused under the emergency stop.
 *   **[VLM Observer](../blocks/llm/vlm_observer/README.md)** - Scene description using Vision-Language Models.

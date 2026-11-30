@@ -10,3 +10,4 @@ uvicorn
 httpx
 paho-mqtt
 Pillow
+mcp                          # mcp_server_node tests (version from the lock)
