@@ -14,7 +14,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='scd4x_node',
             name='scd4x',
-            namespace='scd4x',
             parameters=[{
                 'i2c_bus': LaunchConfiguration('i2c_bus'),
                 'i2c_address': LaunchConfiguration('i2c_address'),
