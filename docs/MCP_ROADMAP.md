@@ -44,6 +44,7 @@ This document outlines the strategic path to full **Model Context Protocol (MCP)
 - [ ] **Autonomous Monitoring Loops:**
     *   "Sentry Mode": AI-driven periodic polling of sensors without user input.
     *   "Self-Preservation": Autonomous tool calls based on power/thermal resources.
+- [x] **Standard MCP server** (`mcp_server_node`): any MCP client gets whitelisted tools, with the mux, e-stop and limits enforced in code.
 - [ ] **Local MCP Host:**
     *   Running Ollama locally on RPi 5 for 100% private, offline MCP server.
 

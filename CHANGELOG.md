@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### MCP server with safety rules
+- New `mcp_server_node` (xpi_llm): a standard MCP server (MCP Python SDK 2.x) over stdio or
+  Streamable HTTP, so Claude Desktop / Claude Code and other MCP clients can use the robot without
+  `mcp_agent`'s built-in LLM. Tools: `get_robot_state` (also resource `robot://state`), `look`
+  (VLM, waits for the answer), `move`, `set_relay`, `set_led_effect`, `say`, `set_analog_voltage`,
+  plus `stop` and `emergency_stop`.
+- Safety in code: only the tools in the `tools` whitelist exist (read-only by default); `stop` and
+  `emergency_stop` always; no way to release the e-stop; motion only through the `cmd_vel_mux`
+  input `cmd_vel/agent`, clamped, self-ending, refused while the e-stop is active or the mux is not
+  running; relays limited to `allowed_relays`; rate limit; every call (refused ones included) on
+  `~/audit`. HTTP binds to 127.0.0.1 by default and requires a bearer token off the loopback.
+- New dependency `mcp>=2.3,<3` (locks updated). Launch file `mcp_server.launch.py` (HTTP).
+
 ## 0.3.0 — 2026-11-30
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.3.0`. Safe motion by default, real-time C++ nodes,

@@ -49,6 +49,7 @@ faster-whisper
 # --- LLM
 openai
 google-genai                # Gemini SDK (google-generativeai is deprecated)
+mcp>=2.3,<3                 # mcp_server_node (MCP Python SDK 2.x: MCPServer)
 
 # --- Inputs, comms, UI
 evdev

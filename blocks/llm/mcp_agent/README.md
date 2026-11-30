@@ -2,6 +2,10 @@
 
 The MCP Agent is the "brain" of the robot. It implements the **Model Context Protocol**, serving as a bridge between high-level reasoning (LLM) and low-level hardware (ROS2).
 
+> Using Claude Desktop, Claude Code or another MCP client? Use the standard
+> [**MCP Server**](../mcp_server/README.md) instead: the model stays in the client, the robot
+> exposes whitelisted tools. This agent is for a robot with its own model (e.g. offline, Ollama).
+
 Unlike simple command executors, the MCP Agent is **context-aware**: it continuously monitors sensor data (Resources) and includes this information in every request to the LLM.
 
 ## 🧠 Features

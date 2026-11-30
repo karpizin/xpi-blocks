@@ -18,7 +18,19 @@ Tools are executable functions that the LLM can invoke to change the state of th
 Standardized ways to interact with specific robot configurations.
 *   **Example:** "Security Patrol Prompt" - a system instruction that tells the LLM how to use audio and vision resources to detect intruders.
 
-## 🛰️ Implementation: The MCP Agent Node
+## 🛰️ Two ways to connect a model
+
+| | [`mcp_server_node`](../blocks/llm/mcp_server/README.md) | [`mcp_agent_node`](../blocks/llm/mcp_agent/README.md) |
+| :--- | :--- | :--- |
+| Role in MCP | **Server** (standard protocol, stdio or Streamable HTTP) | Host with its own LLM client |
+| Where the model runs | In the client: Claude Desktop / Code, IDE agents, any MCP SDK | Called by the node (Gemini, Ollama, ...) |
+| Tools | Whitelist (`tools`), `stop` / `emergency_stop` always | Fixed set |
+| Safety | Limits in code, motion via `cmd_vel_mux`, no e-stop release, rate limit, audit (`~/audit`), token on HTTP | Limits in code, motion via `cmd_vel_mux` |
+
+The server exposes the robot state as the resource `robot://state` and the tools listed in its
+README.
+
+## 🛰️ The MCP Agent Node
 
 The `mcp_agent_node` acts as the "Host" in MCP terminology. It:
 1.  **Aggregates Resources:** Collects the latest values from all active sensor topics.
