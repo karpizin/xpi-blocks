@@ -248,14 +248,6 @@ def test_piper_no_config(ros, tmp_path, monkeypatch):
     assert node.sample_rate == mod.DEFAULT_SAMPLE_RATE and '--config' not in node.piper_command()
 
 
-# --- UWB: no silent empty ranges without a driver --------------------------------------------
-
-def test_uwb_requires_simulate(ros):
-    from xpi_navigation.uwb_ranging_node import UWBRangingNode
-    with pytest.raises(RuntimeError, match='simulate'):
-        UWBRangingNode()
-
-
 # --- direct GPIO servo ----------------------------------------------------------------------
 
 def test_direct_servo(ros):

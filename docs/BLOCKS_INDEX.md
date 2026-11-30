@@ -20,7 +20,7 @@ This index provides direct links to the documentation for every implemented bloc
 
 ## 🎙️ Audio & Sound Intelligence
 *   **[Speech-to-Text (Whisper)](../src/xpi_audio/xpi_audio/whisper_stt_node.py)** - Local speech recognition using faster-whisper.
-*   **[Text-to-Speech (Piper)](../src/xpi_audio/xpi_audio/piper_tts_node.py)** - High-quality local neural voice output.
+*   **[Text-to-Speech (Piper)](../blocks/audio/piper_tts/README.md)** - High-quality local neural voice output.
 *   **[Audio Beat Detector](../blocks/sensors/audio/beat_detector/README.md)** - Real-time musical beat tracking and rhythm analysis.
 *   **[ReSpeaker Mic Array v2.0](../blocks/sensors/audio/respeaker/README.md)** - 4-mic array with Direction of Arrival (DOA) and voice detection.
 *   **[Audio Level Monitor](../blocks/sensors/audio/analyzer/README.md)** - Real-time noise level (dB) and RMS monitoring.
@@ -75,7 +75,9 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[MAX44009 Light Sensor](../blocks/sensors/max44009/README.md)** - Ultra-wide dynamic range lux meter.
 *   **[TSL2561 Light Sensor](../blocks/sensors/tsl2561/README.md)** - Dual-diode wide dynamic range light sensor.
 *   **[TSL2591 Light Sensor](../blocks/sensors/tsl2591/README.md)** - High Dynamic Range Light Sensor (I2C).
+*   **[VEML7700 Light Sensor](../blocks/sensors/veml7700/README.md)** - High accuracy ambient light, 0.004 to 120 000 lux with auto range (I2C).
 *   **[VEML6070 UV Sensor](../blocks/sensors/environment/uv_veml6070/README.md)** - Ultraviolet light intensity (I2C).
+*   **[LTR-390 UV Sensor](../blocks/sensors/environment/uv_ltr390/README.md)** - UV index and ambient light (I2C).
 *   **[TCS34725 Color Sensor](../blocks/sensors/tcs34725/README.md)** - RGB color and light sensor with IR filter.
 *   **[TCS3200 Color Sensor](../blocks/sensors/color/tcs3200/README.md)** - Fast color-to-frequency converter (GPIO).
 *   **[AS7341 Spectral Sensor](../blocks/sensors/as7341/README.md)** - 11-Channel spectral color analyzer.
@@ -113,8 +115,8 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[Optical Flow (PMW3901)](../blocks/navigation/optical_flow/README.md)** - 2D ground tracking for precise indoor velocity and displacement (SPI).
 *   **[GPS/GNSS NMEA](../blocks/sensors/gps_nmea/README.md)** - Standard GPS tracking via UART.
 *   **[QMC5883L Compass](../blocks/sensors/magnetometer_qmc5883l/README.md)** - 3-Axis digital magnetometer for heading.
-*   **[UWB Beacon SLAM (Indoor)](../blocks/navigation/uwb_beacons/README.md)** - Indoor SLAM using radio beacons (experimental: simulated ranges only, no DWM1000 driver yet).
-*   **[BLE Beacon SLAM](../blocks/navigation/ble_slam/README.md)** - Indoor localization using Bluetooth Low Energy RSSI trilateration.
+*   **[UWB Beacon SLAM (Indoor)](../blocks/navigation/uwb_beacons/README.md)** - Indoor SLAM using radio beacons: DWM1001 tag (PANS firmware, UART) or simulated anchors.
+*   **[BLE Beacon SLAM](../blocks/navigation/ble_slam/README.md)** - Indoor localization using Bluetooth Low Energy RSSI trilateration, and range-only SLAM (pose graph) for unknown beacons.
 *   **[BLE Beacon Ranging (RSSI)](../blocks/navigation/ble_beacons/README.md)** - Low-cost RSSI-based indoor ranging.
 
 ## 🔋 Power & Energy

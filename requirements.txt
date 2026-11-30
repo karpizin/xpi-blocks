@@ -33,8 +33,8 @@ gpiod>=2                    # libgpiod bindings: Adafruit Blinka's digitalio (DH
 # cv2.aruco functions aruco_tracker uses). Never add opencv-python(-headless) next to it: they
 # install the same cv2 module over each other.
 opencv-contrib-python
-# gesture_control uses the legacy mp.solutions API (removed in 0.10.30); 0.10.18 is the last
-# release with aarch64 (Raspberry Pi) wheels for Python 3.10, so both architectures use it.
+# gesture_control uses the Tasks API (HandLandmarker), present in every 0.10.x. Capped at 0.10.18:
+# the last release with aarch64 (Raspberry Pi) wheels for Python 3.10; both architectures use it.
 mediapipe>=0.10.9,<=0.10.18
 tflite-runtime              # yamnet_node
 transforms3d                # needed by tf_transformations (aruco_tracker)

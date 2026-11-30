@@ -73,6 +73,8 @@ setup(
             'tsl2561_node = xpi_sensors.tsl2561_node:main',
             'tsl2591_node = xpi_sensors.tsl2591_node:main',
             'veml6070_node = xpi_sensors.veml6070_node:main',
+            'veml7700_node = xpi_sensors.veml7700_node:main',
+            'ltr390_node = xpi_sensors.ltr390_node:main',
             'vl53l1x_node = xpi_sensors.vl53l1x_node:main',
             'vl53lxcx_node = xpi_sensors.vl53lxcx_node:main',
             'wind_vane_digital_node = xpi_sensors.wind_vane_digital_node:main',
