@@ -3,6 +3,8 @@ from rclpy.node import Node
 from std_msgs.msg import Float32, String
 import bisect
 
+V_TABLE = 3.3  # supply voltage the mapping below was measured at
+
 class WindVaneNode(Node):
     """
     ROS2 Node for an analog Wind Vane.
@@ -15,11 +17,15 @@ class WindVaneNode(Node):
 
         # Parameters
         self.declare_parameter('input_voltage_topic', '/ads1115/voltage_ch0')
-        self.declare_parameter('v_ref', 3.3) # Supply voltage
-        
-        topic = self.get_parameter('input_voltage_topic').value
+        self.declare_parameter('v_ref', 3.3)  # supply of the vane's pull-up divider, V
 
-        # Mapping: Voltage Threshold -> (Degrees, Name)
+        topic = self.get_parameter('input_voltage_topic').value
+        self.v_ref = float(self.get_parameter('v_ref').value)
+        if self.v_ref <= 0:
+            raise ValueError(f'v_ref must be positive, got {self.v_ref}')
+
+        # Mapping: Voltage Threshold -> (Degrees, Name), for a 3.3 V supply. The divider is
+        # ratiometric, so a reading at another v_ref is scaled to 3.3 V before the lookup.
         # We use mid-points between ideal voltages for robust detection
         self.mapping = [
             (0.24, 112.5, "ESE"),
@@ -53,7 +59,7 @@ class WindVaneNode(Node):
         self.get_logger().info(f"Wind Vane initialized. Subscribing to {topic}")
 
     def voltage_callback(self, msg):
-        v = msg.data
+        v = msg.data * V_TABLE / self.v_ref
         
         # Find the closest mapping
         idx = bisect.bisect_left(self.thresholds, v)

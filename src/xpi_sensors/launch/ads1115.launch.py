@@ -42,11 +42,6 @@ def generate_launch_description():
             description='Data rate in samples per second (8, 16, 32, 64, 128, 250, 475, 860)'
         ),
         DeclareLaunchArgument(
-            'frame_id',
-            default_value='ads1115_link',
-            description='Frame ID for sensor_msgs messages'
-        ),
-        DeclareLaunchArgument(
             'mock_hardware',
             default_value='false',
             description='Run in mock mode without real ADS1115 hardware'
@@ -63,7 +58,6 @@ def generate_launch_description():
                 'channels': channels_list, # Pass as list of integers
                 'pga': LaunchConfiguration('pga'),
                 'data_rate': LaunchConfiguration('data_rate'),
-                'frame_id': LaunchConfiguration('frame_id'),
                 'mock_hardware': LaunchConfiguration('mock_hardware')
             }],
             output='screen'

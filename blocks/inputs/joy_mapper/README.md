@@ -19,13 +19,17 @@ Configuration is done via a YAML file passed to the node.
 
 ```yaml
 enable_drive: true        # Enable cmd_vel publishing
-drive_type: "arcade"      # Currently only 'arcade' is supported
-axis_linear: 1            # Axis index for Forward/Back speed
-axis_angular: 3           # Axis index for Turning
+drive_type: "arcade"      # 'arcade' (one stick drives, one turns) or 'tank' (one stick per track)
+axis_linear: 1            # arcade: axis index for Forward/Back speed
+axis_angular: 3           # arcade: axis index for Turning
+axis_left: 1              # tank: left track (Left Stick Y)
+axis_right: 4             # tank: right track (Right Stick Y)
 scale_linear: 1.0         # Max linear speed (m/s)
 scale_angular: 1.5        # Max angular speed (rad/s)
 deadzone: 0.05            # Ignore small stick movements
 ```
+In `tank` mode both sticks forward drive straight at `scale_linear`, opposite sticks spin in
+place at `scale_angular`.
 
 ### 2. Bindings
 

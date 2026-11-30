@@ -40,6 +40,10 @@ The **PN532** is the most powerful and versatile NFC chip available for hobbyist
 ros2 launch xpi_sensors nfc.launch.py
 ```
 
+Parameters: `polling_rate` (Hz, `2.0`); `reset_pin` / `req_pin` (BCM pins wired to the PN532
+RSTPDN and P32/REQ, `-1` = not wired, the 4-wire hookup above). With `reset_pin` the board gets a
+hardware reset at start, which recovers a PN532 stuck after a brown-out.
+
 ---
 
 ## 🛠 MFRC522 (SPI Mode) - Coming Soon

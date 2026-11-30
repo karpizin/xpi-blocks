@@ -61,7 +61,6 @@ ros2 launch xpi_sensors pms5003.launch.py serial_port:=/dev/ttyUSB0
 *   `serial_port` (string, default: `/dev/ttyAMA0`): The device path.
 *   `baudrate` (int, default: `9600`): Fixed for PMS5003.
 *   `polling_rate` (float, default: `1.0`): Hz.
-*   `frame_id` (string, default: `pms5003_link`): Frame ID for TF.
 *   `mock_hardware` (bool, default: `false`): Simulate data if no sensor attached.
 
 ## ⚠️ Troubleshooting

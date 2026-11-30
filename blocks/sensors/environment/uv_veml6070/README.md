@@ -34,3 +34,9 @@ The VEML6070 is an advanced ultraviolet (UV) light sensor with an I2C interface.
 ## 📊 Published Topics
 *   `~/uv_raw` ([std_msgs/Int32](http://docs.ros.org/en/api/std_msgs/html/msg/Int32.html)): Raw UV intensity value.
 *   `~/uv_index_level` ([std_msgs/String](http://docs.ros.org/en/api/std_msgs/html/msg/String.html)): Risk level description (e.g., "Low", "Moderate", "Very High").
+
+## ⚙️ Parameters
+*   `i2c_bus` (int, default `1`), `publish_rate` (Hz, default `1.0`), `mock_hardware` (default `false`).
+*   `integration_time` (int, default `1`): `0` = ½T, `1` = 1T, `2` = 2T, `3` = 4T (1T ≈ 125 ms with
+    the usual 270 kΩ R_SET). A longer time gives more counts in dim light; `~/uv_raw` grows with it,
+    `~/uv_index_level` is scaled back to 1T.

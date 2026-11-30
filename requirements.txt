@@ -72,6 +72,7 @@ pigpio                      # ppm_receiver (talks to the pigpiod daemon)
 # --- Sensors and displays
 Adafruit-Blinka
 adafruit-circuitpython-24lc32
+adafruit-extended-bus        # Blinka I2C on a bus other than 1 (bno055 i2c_bus)
 adafruit-circuitpython-as7341
 adafruit-circuitpython-bme680
 adafruit-circuitpython-bno055

@@ -1,7 +1,4 @@
 #!/usr/bin/env python3
-import board
-from adafruit_pn532.i2c import PN532_I2C
-
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String, Bool
@@ -16,13 +13,12 @@ class NFCReaderNode(Node):
         
         # Parameters
         self.declare_parameter('polling_rate', 2.0) # Hz
-        self.declare_parameter('reset_pin', 4) # GPIO for Reset (Optional)
-        self.declare_parameter('req_pin', 12)  # GPIO for Request (Optional)
-        self.declare_parameter('frame_id', 'nfc_link')
-        
+        # Optional BCM pins wired to the PN532 RSTPDN (hardware reset at start) and P32/REQ
+        # (wake-up); -1 = not wired, the usual 4-wire I2C hookup.
+        self.declare_parameter('reset_pin', -1)
+        self.declare_parameter('req_pin', -1)
+
         self.polling_rate = self.get_parameter('polling_rate').value
-        # Note: PN532 I2C usually doesn't need explicit Reset/Req pins if wired simply, 
-        # but the library supports them for stability.
         
         # Publishers
         self.uid_pub = self.create_publisher(String, '~/tag_uid', 10)
@@ -32,9 +28,12 @@ class NFCReaderNode(Node):
         self.last_uid = None
 
         try:
+            import board  # Blinka
+            from adafruit_pn532.i2c import PN532_I2C
             i2c = board.I2C()
             # PN532 I2C Address is typically 0x24
-            self.pn532 = PN532_I2C(i2c, debug=False)
+            self.pn532 = PN532_I2C(i2c, debug=False,
+                                   reset=self._pin('reset_pin'), req=self._pin('req_pin'))
             
             # Configure
             ic, ver, rev, support = self.pn532.firmware_version
@@ -47,6 +46,15 @@ class NFCReaderNode(Node):
             self.pn532 = None
 
         self.timer = self.create_timer(1.0 / self.polling_rate, self.timer_callback)
+
+    def _pin(self, name):
+        """digitalio pin for a BCM number parameter, None when it is -1."""
+        bcm = int(self.get_parameter(name).value)
+        if bcm < 0:
+            return None
+        import board
+        from digitalio import DigitalInOut
+        return DigitalInOut(getattr(board, f'D{bcm}'))
 
     def timer_callback(self):
         if not self.pn532:
