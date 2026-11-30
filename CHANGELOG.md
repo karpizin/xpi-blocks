@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### The container no longer runs the nodes as root
+- ⚠️ The image has a user `xpi` (UID 1000, `--build-arg XPI_UID` to change). The entrypoint
+  (`docker/entrypoint.sh`) adds it to the groups of the devices passed to the container, whatever
+  their numbers on the host, and runs the command as `xpi` (setpriv). Devices that belong to root
+  only are reported at start. `XPI_RUN_AS_ROOT=1` keeps root, needed only for WS2812 (`/dev/mem`).
+  `docker exec` is root unless `-u xpi`; the docs use `-u xpi`.
+- `yamnet_node` downloaded its model into the working directory (`/xpi_ws`, not writable by
+  `xpi`); it now uses `~/.cache/xpi/` (`model_path` default `~/.cache/xpi/yamnet.tflite`).
+
 ### New sensors
 - **LTR-390UV-01** (`ltr390_node`, `ltr390.launch.py`): UV index (`~/uv_index`) and lux
   (`~/illuminance`); alternates UV and visible measurements (`mode: both | uv | light`), gain
