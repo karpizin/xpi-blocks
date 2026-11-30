@@ -1,11 +1,16 @@
-mqtt_gateway:
+# ros2 run xpi_comms mqtt_gateway_node --ros-args --params-file <this file>
+# "/**" applies to the node whatever its name (ros2 run: mqtt_gateway_node).
+/**:
   ros__parameters:
     broker_address: "localhost"
     broker_port: 1883
     client_id: "xpi_robot_main"
     mqtt_prefix: "robot/telemetry/"
-    topics_to_mqtt:
-      - "/scd4x/co2"
-      - "/audio_level/db"
-      - "/aht20/temperature"
-      - "/battery/voltage"
+    # Remote broker: TLS, and the password from a file or the XPI_MQTT_PASSWORD variable
+    # tls: true
+    # broker_port: 8883
+    # username: "robot"
+    # password_file: "~/.config/xpi/mqtt_password"
+    topics_to_mqtt:            # std_msgs/String topics
+      - "/vlm/scene_description"
+      - "/mcp_agent_node/response"

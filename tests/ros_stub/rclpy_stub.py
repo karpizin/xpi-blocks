@@ -720,6 +720,10 @@ class Node:
 _context = {'ok': False}
 
 
+class ExternalShutdownException(Exception):
+    """rclpy.executors: raised by spin when the context is shut down from outside (SIGTERM)."""
+
+
 def init(*, args=None, context=None, domain_id=None, signal_handler_options=None):
     _context['ok'] = True
     _context['spins'] = 0
@@ -835,7 +839,8 @@ def install():
                                         'DurabilityPolicy', 'LivelinessPolicy', 'qos_profile_sensor_data',
                                         'qos_profile_system_default', 'qos_profile_services_default',
                                         'qos_profile_parameters')},
-        'rclpy.executors': {k: g[k] for k in ('Executor', 'SingleThreadedExecutor', 'MultiThreadedExecutor')},
+        'rclpy.executors': {k: g[k] for k in ('Executor', 'SingleThreadedExecutor', 'MultiThreadedExecutor',
+                                               'ExternalShutdownException')},
         'rclpy.exceptions': {k: g[k] for k in (
             'ParameterException', 'ParameterNotDeclaredException', 'ParameterAlreadyDeclaredException',
             'InvalidParameterTypeException', 'InvalidParameterValueException',
