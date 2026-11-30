@@ -6,6 +6,31 @@ from sensor_msgs.msg import Temperature
 import os
 import subprocess
 
+HWMON = '/sys/class/hwmon'
+
+
+def find_ds3231_temp(bus_id, hwmon=HWMON):
+    """temp1_input of the DS3231 on I2C bus bus_id (device 1-0068 for bus 1), or None.
+
+    Found by name, not as hwmon0: hwmon0 is usually the CPU (cpu_thermal) on a Pi.
+    """
+    try:
+        entries = sorted(os.listdir(hwmon))
+    except OSError:
+        return None
+    for h in entries:
+        try:
+            with open(os.path.join(hwmon, h, 'name')) as f:
+                if 'ds3231' not in f.read():
+                    continue
+        except OSError:
+            continue
+        device = os.path.basename(os.path.realpath(os.path.join(hwmon, h, 'device')))
+        if device.startswith(f'{bus_id}-'):
+            return os.path.join(hwmon, h, 'temp1_input')
+    return None
+
+
 class RTCMonitorNode(Node):
     """
     ROS2 Node for monitoring Real-Time Clock modules (DS3231).
@@ -37,22 +62,9 @@ class RTCMonitorNode(Node):
         Note: Requires the module to be bound to the kernel driver.
         The temperature is often exposed via sysfs if the driver is loaded.
         """
-        # Path for DS3231 temperature in modern kernels
-        temp_path = "/sys/class/hwmon/hwmon0/temp1_input"
-        # Check if it exists, otherwise scan hwmon
-        if not os.path.exists(temp_path):
-            # Try to find which hwmon is the RTC
-            try:
-                for h in os.listdir("/sys/class/hwmon/"):
-                    name_path = f"/sys/class/hwmon/{h}/name"
-                    if os.path.exists(name_path):
-                        with open(name_path, 'r') as f:
-                            if "ds3231" in f.read():
-                                temp_path = f"/sys/class/hwmon/{h}/temp1_input"
-                                break
-            except OSError:
-                pass
-
+        temp_path = find_ds3231_temp(self.bus_id)
+        if temp_path is None:
+            return None
         if os.path.exists(temp_path):
             try:
                 with open(temp_path, 'r') as f:

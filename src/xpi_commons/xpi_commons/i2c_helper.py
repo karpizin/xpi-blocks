@@ -96,3 +96,16 @@ def get_smbus(bus_id=1, mock=False):
         raise HardwareUnavailableError(f'Cannot open /dev/i2c-{bus_id}: {e}. {MOCK_HINT}') from e
     bus.mock_mode = False
     return bus
+
+
+def blinka_i2c(bus_id=1):
+    """I2C object for Adafruit CircuitPython drivers on /dev/i2c-<bus_id>.
+
+    board.I2C() is always bus 1 on a Pi; any other bus (the second Pi 5 bus, an I2C mux
+    channel, i2c-gpio) needs adafruit_extended_bus.
+    """
+    if int(bus_id) == 1:
+        import board
+        return board.I2C()
+    from adafruit_extended_bus import ExtendedI2C
+    return ExtendedI2C(int(bus_id))

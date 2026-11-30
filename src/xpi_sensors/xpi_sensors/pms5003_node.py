@@ -19,13 +19,11 @@ class PMS5003Node(Node):
         self.declare_parameter('serial_port', '/dev/ttyAMA0')
         self.declare_parameter('baudrate', 9600)
         self.declare_parameter('polling_rate', 1.0)
-        self.declare_parameter('frame_id', 'pms5003_link')
         self.declare_parameter('mock_hardware', False)
 
         self.port_name = self.get_parameter('serial_port').value
         self.baudrate = self.get_parameter('baudrate').value
         self.polling_rate = self.get_parameter('polling_rate').value
-        self.frame_id = self.get_parameter('frame_id').value
         self.mock_mode = self.get_parameter('mock_hardware').value
 
         # Publishers

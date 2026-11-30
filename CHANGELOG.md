@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### Fixed: declared parameters that did nothing
+- `mpu9250_node` `i2c_address` (0x68/0x69) reaches the driver; `bno055_node` `i2c_bus` selects
+  the bus (via `adafruit-extended-bus` for buses other than 1).
+- `ina219_node` `shunt_ohms` / `max_amps` set the PGA range and calibration; the library default
+  (0.1 Ω, 3.2 A) read wrong currents with any other shunt.
+- `nfc_reader_node` `reset_pin` / `req_pin` are passed to the PN532 driver (default now `-1`,
+  not wired, matching the documented wiring); `frame_id` removed (String has no header).
+- `joy_mapper_node` `drive_type: tank` (new `axis_left` / `axis_right`); unknown types are refused.
+- `piper_tts_node` `config_path` is passed to Piper, and aplay plays at the voice's sample rate
+  from that config (16 kHz "low" voices played at 22050 Hz before).
+- `wind_vane_node` `v_ref` scales the reading to the 3.3 V table.
+- `buzzer_node` `is_passive: false` drives an active buzzer on/off; `tm1637_node`
+  `display_digits` pads/cuts the text; `veml6070_node` `integration_time` is written to the sensor
+  (the init command was missing altogether); `rtc_monitor_node` `i2c_bus` picks the DS3231 hwmon
+  (it read `hwmon0`, usually the CPU temperature).
+- Removed parameters that cannot work: `rc_interpreter_node` `ch_yaw`, `ch_pitch`, `drive_type`;
+  `frame_id` of `ads1115_node`, `anemometer_node`, `pms5003_node` (headerless messages);
+  `ble_slam_node` `base_frame`; `uwb_ranging_node` `port`, which now refuses to start without
+  `simulate:=true` instead of publishing empty ranges.
+- `tm1637_node` imports off a Pi (RPi.GPIO's RuntimeError), so mock mode works on a desktop.
+- `tests/test_parameters_used.py`: a declared parameter that is never read, or read into an
+  attribute nobody uses, fails the suite.
+
 ### CI
 - A newer push to the same branch or pull request cancels the older run (`concurrency`).
 - The amd64 image is loaded on the runner and `scripts/check_image_imports.py` imports every node

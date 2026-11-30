@@ -21,13 +21,11 @@ class AnemometerNode(Node):
         self.declare_parameter('gpio_pin', 5) # BCM Pin
         self.declare_parameter('update_interval', 5.0) # Seconds to calculate average
         self.declare_parameter('factor', 0.666) # Conversion factor: 1 Hz = X m/s (0.666 m/s = 2.4 km/h)
-        self.declare_parameter('frame_id', 'anemometer_link')
         self.declare_parameter('mock_hardware', False)
 
         pin_num = self.get_parameter('gpio_pin').value
         self.interval = self.get_parameter('update_interval').value
         self.factor = self.get_parameter('factor').value
-        self.frame_id = self.get_parameter('frame_id').value
         mock_mode = self.get_parameter('mock_hardware').value
 
         # 2. Mock Hardware Setup

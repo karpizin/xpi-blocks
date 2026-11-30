@@ -24,7 +24,6 @@ class BLESLAMNode(Node):
         self.declare_parameter('mode', 'LOCALIZATION') # LOCALIZATION or MAPPING
         self.declare_parameter('beacons_file', '') # Path to YAML
         self.declare_parameter('odom_topic', '/odom')
-        self.declare_parameter('base_frame', 'base_link')
         self.declare_parameter('map_frame', 'map')
 
         self.mode = self.get_parameter('mode').value

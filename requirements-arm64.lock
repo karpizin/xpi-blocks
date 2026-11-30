@@ -27,6 +27,7 @@ adafruit-blinka==10.4.0
     #   adafruit-circuitpython-st7789
     #   adafruit-circuitpython-tsl2591
     #   adafruit-circuitpython-typing
+    #   adafruit-extended-bus
 adafruit-blinka-displayio==2.7.1
     # via
     #   adafruit-circuitpython-bitmap-font
@@ -105,6 +106,8 @@ adafruit-circuitpython-typing==1.13.0
     #   adafruit-circuitpython-busdevice
     #   adafruit-circuitpython-pn532
     #   adafruit-circuitpython-register
+adafruit-extended-bus==1.0.2
+    # via -r requirements.txt
 adafruit-platformdetect==3.91.0
     # via adafruit-blinka
 adafruit-pureio==1.1.13

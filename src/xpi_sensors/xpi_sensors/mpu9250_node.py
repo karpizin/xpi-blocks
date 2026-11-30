@@ -7,7 +7,7 @@ from xpi_commons.hardware import hardware_unavailable
 
 # Try to import the hardware library
 try:
-    from mpu9250_jmdev.registers import AK8963_ADDRESS, MPU9050_ADDRESS_68
+    from mpu9250_jmdev.registers import AK8963_ADDRESS
     from mpu9250_jmdev.mpu_9250 import MPU9250
     HAS_HARDWARE = True
 except ImportError:
@@ -32,6 +32,10 @@ class MPU9250Node(Node):
         self.rate = self.get_parameter('publish_rate').value
         self.frame_id = self.get_parameter('frame_id').value
         self.mock_mode = self.get_parameter('mock_hardware').value
+        # 0x68 with AD0 low, 0x69 with AD0 high; the AK8963 magnetometer stays at 0x0C
+        self.i2c_address = int(self.get_parameter('i2c_address').value)
+        if self.i2c_address not in (0x68, 0x69):
+            raise ValueError(f'MPU9250 i2c_address must be 0x68 or 0x69, got {self.i2c_address:#x}')
 
         # Hardware Setup
         if self.mock_mode:
@@ -46,8 +50,8 @@ class MPU9250Node(Node):
                 # Initialize using the library
                 self.mpu = MPU9250(
                     address_ak=AK8963_ADDRESS, 
-                    address_mpu_master=MPU9050_ADDRESS_68, # 0x68
-                    bus=self.get_parameter('i2c_bus').value, 
+                    address_mpu_master=self.i2c_address,
+                    bus=self.get_parameter('i2c_bus').value,
                     debug=False
                 )
                 self.mpu.configure()

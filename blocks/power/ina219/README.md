@@ -47,7 +47,7 @@ ros2 topic echo /ina219/battery_state
 | `i2c_address` | int | `0x40` | Default address (0x40 - 0x4F configurable). |
 | `polling_rate` | float | `10.0` | Hz. |
 | `shunt_ohms` | float | `0.1` | Value of shunt resistor (default modules use 0.1). |
-| `max_amps` | float | `3.2` | Expected max current for calibration. |
+| `max_amps` | float | `3.2` | Largest expected current. With `shunt_ohms` it sets the PGA range and the calibration register; `max_amps × shunt_ohms` must be ≤ 320 mV (e.g. 0.01 Ω for up to 32 A). |
 
 ## 🧩 Topics Interface
 

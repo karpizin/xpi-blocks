@@ -6,10 +6,10 @@ from std_msgs.msg import String
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.i2c_helper import blinka_i2c
 
 # Try to import the hardware library
 try:
-    import board
     import adafruit_bno055
     HAS_HARDWARE = True
 except ImportError:
@@ -45,8 +45,8 @@ class BNO055Node(Node):
             
             try:
                 # Initialize I2C and sensor
-                i2c = board.I2C()
-                self.sensor = adafruit_bno055.BNO055_I2C(i2c)
+                bus_id = self.get_parameter('i2c_bus').value
+                self.sensor = adafruit_bno055.BNO055_I2C(blinka_i2c(bus_id))
                 self.get_logger().info('BNO055 initialized successfully.')
             except Exception as e:
                 if not self.mock_mode:
