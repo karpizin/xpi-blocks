@@ -13,6 +13,7 @@ adafruit-blinka==10.4.0
     #   adafruit-circuitpython-ccs811
     #   adafruit-circuitpython-connectionmanager
     #   adafruit-circuitpython-dht
+    #   adafruit-circuitpython-ht16k33
     #   adafruit-circuitpython-htu21d
     #   adafruit-circuitpython-ina219
     #   adafruit-circuitpython-max1704x
@@ -51,6 +52,7 @@ adafruit-circuitpython-busdevice==5.2.17
     #   adafruit-circuitpython-bme680
     #   adafruit-circuitpython-bno055
     #   adafruit-circuitpython-ccs811
+    #   adafruit-circuitpython-ht16k33
     #   adafruit-circuitpython-htu21d
     #   adafruit-circuitpython-ina219
     #   adafruit-circuitpython-max1704x
@@ -68,6 +70,8 @@ adafruit-circuitpython-ccs811==1.3.24
 adafruit-circuitpython-connectionmanager==3.1.8
     # via adafruit-circuitpython-requests
 adafruit-circuitpython-dht==4.0.12
+    # via -r requirements.txt
+adafruit-circuitpython-ht16k33==4.6.17
     # via -r requirements.txt
 adafruit-circuitpython-htu21d==0.11.22
     # via -r requirements.txt
@@ -107,6 +111,7 @@ adafruit-circuitpython-typing==1.13.0
     #   adafruit-blinka
     #   adafruit-blinka-displayio
     #   adafruit-circuitpython-busdevice
+    #   adafruit-circuitpython-ht16k33
     #   adafruit-circuitpython-pn532
     #   adafruit-circuitpython-register
 adafruit-extended-bus==1.0.2

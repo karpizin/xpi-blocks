@@ -155,7 +155,8 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[TFT SPI Display (ST7789)](../blocks/actuators/displays/tft_spi/README.md)** - Color IPS/TFT display supporting ROS2 Images and layered JSON drawing.
 *   **[LCD 1602 Display](../blocks/actuators/lcd1602/README.md)** - Character LCD (16x2) via I2C.
 *   **[LED Matrix (MAX7219)](../blocks/actuators/led_displays/README.md)** - 8x8 dot matrix display.
-*   **[7-Segment (TM1637)](../blocks/actuators/led_displays/README.md)** - 4-digit numeric display.
+*   **[7-Segment (TM1637)](../blocks/actuators/led_displays/README.md)** - 4/6-digit display: numbers with a decimal point, clock with a colon, scrolling text.
+*   **[HT16K33 LED Backpacks](../blocks/actuators/led_displays/README.md#ht16k33-led-backpacks-714-segment-matrices-bargraph)** - I2C 7/14-segment displays (chainable), 8x8/16x8/bicolor matrices, 24-bar bargraph.
 *   **[WS2812B Effects](../blocks/actuators/leds/ws2812_effects/README.md)** - Addressable RGB LED strips with 100+ effects.
 *   **[Status Indicator (USIS)](../blocks/actuators/leds/status_indicator/README.md)** - Standardized visual system status manager.
 *   **[LED Bar (MY9221)](../blocks/actuators/leds/README.md)** - 10-segment LED bar graph.

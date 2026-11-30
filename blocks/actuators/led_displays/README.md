@@ -111,7 +111,7 @@ Connect the TM1637 module to any two available GPIO pins on the Raspberry Pi.
 ## 🚀 Quick Start
 1.  **Install `tm1637` library:**
     ```bash
-    pip install tm1637
+    pip install raspberrypi-tm1637 rpi-lgpio   # in the Docker image already
     ```
 2.  **Ensure GPIO access:** Your user needs to be in the `gpio` group.
 3.  **Launch the TM1637 driver:**
@@ -122,8 +122,28 @@ Connect the TM1637 module to any two available GPIO pins on the Raspberry Pi.
 
 ## 📡 Interface
 ### Subscribers
-*   `~/display_text` (`std_msgs/String`): Displays text or numbers on the 7-segment display.
+*   `~/display_text` (`std_msgs/String`): Text, left-aligned. A `.` or `,` lights the decimal
+    point of the digit before it (`98.7` takes 3 digits), a `:` the colon (`12:34`). Text longer than
+    the display scrolls in a loop (`scroll_speed`). Characters a 7-segment digit cannot show are
+    blank (with a warning); letters are approximations (`M`, `W`, `X`, `K` look odd).
+*   `~/display_number` (`std_msgs/Float64`): A number, right-aligned, with as many decimals as fit
+    (`3.142`, `-12.5`, `9999`); `----` when it does not fit. A `clock` display has no decimal points,
+    so numbers are rounded to integers there.
+*   `~/show_clock` (`std_msgs/Bool`): `true` shows the local time (HH:MM, HH.MM.SS on 6 digits) with
+    a blinking separator, until the next text or number; `false` clears it. The container's time
+    zone applies (`TZ` environment variable).
+*   `~/display_raw` (`std_msgs/UInt8MultiArray`): Segment bytes as the module takes them
+    (a=0x01 ... g=0x40, 0x80 = point or colon).
 *   `~/set_brightness` (`std_msgs/UInt8`): Sets the display brightness (0-7, 7 being brightest).
+
+### Two kinds of modules (`display_type`)
+| `display_type` | Module | Bit 0x80 |
+| :--- | :--- | :--- |
+| `clock` (default) | "clock" display with a colon in the middle | colon (2nd digit only); no decimal points |
+| `decimal` | display with a point after each digit | decimal point of each digit; no colon |
+
+Six-digit modules often wire their digits out of order (shown as `321654`): set `digit_map` to the
+module's digit index for each position from the left, commonly `[2, 1, 0, 5, 4, 3]`.
 
 ### Parameters
 *   `clk_pin` (int, default: `23`): BCM GPIO pin for CLK.
@@ -131,6 +151,11 @@ Connect the TM1637 module to any two available GPIO pins on the Raspberry Pi.
 *   `brightness` (int, default: `7`): Initial brightness (0-7).
 *   `mock_hardware` (bool, default: `false`): Run in mock mode.
 *   `display_digits` (int, default: `4`): Number of digits on your display (4 or 6).
+*   `display_type` (string, default: `clock`): `clock` or `decimal` (table above).
+*   `digit_map` (int[], default: `[-1]`): Digit order of 6-digit modules; `[-1]` = as wired.
+*   `scroll_speed` (float, default: `3.0`): Digits per second for text longer than the display.
+*   `clock_24h` (bool, default: `true`): 24-hour clock; `false` = 12-hour.
+*   `clock_at_start` (bool, default: `false`): Show the clock at start instead of `default_text`.
 *   `default_text` (string, default: `----`): Text to show on startup.
 
 ## ✅ Verification
@@ -138,7 +163,12 @@ Connect the TM1637 module to any two available GPIO pins on the Raspberry Pi.
 2.  Send commands:
     *   Display a number:
         ```bash
-        ros2 topic pub --once /tm1637_display/display_text std_msgs/msg/String "{data: '98.7'}"
+        ros2 topic pub --once /tm1637_display/display_number std_msgs/msg/Float64 "{data: 98.7}"
+        ```
+    *   Show the clock / a scrolling text:
+        ```bash
+        ros2 topic pub --once /tm1637_display/show_clock std_msgs/msg/Bool "{data: true}"
+        ros2 topic pub --once /tm1637_display/display_text std_msgs/msg/String "{data: 'HELLO 2026'}"
         ```
     *   Change brightness:
         ```bash
@@ -150,9 +180,78 @@ Connect the TM1637 module to any two available GPIO pins on the Raspberry Pi.
 *   **Display not working / blank?**
     *   Double-check wiring (CLK, DIO, VCC, GND).
     *   Verify GPIO access.
-    *   Ensure `tm1637` library is installed (`pip install tm1637`).
-    *   The `tm1637` library may sometimes require `sudo` to access GPIO directly if `gpiozero` is not used as a backend.
+    *   Ensure the library is installed (`pip install raspberrypi-tm1637`; on the Pi 5 it needs
+        `rpi-lgpio`, which provides `RPi.GPIO` on top of lgpio).
 *   **Garbage on display?**
     *   Check `display_digits` parameter matches your physical display.
-    *   Ensure the published string fits the number of digits.
+    *   Digits in the wrong order on a 6-digit module: set `digit_map`.
+    *   Points where a colon should be (or no points at all): set `display_type`.
 
+
+
+---
+
+# HT16K33 LED Backpacks (7/14-segment, matrices, bargraph)
+
+Driver for the HT16K33 LED controller on I2C, as on Adafruit's "LED backpacks" and many clones:
+one I2C bus for several displays, no GPIO pins, brightness in 16 steps and hardware blinking.
+It uses the `adafruit-circuitpython-ht16k33` library through Blinka.
+
+| `device` | Display | Inputs |
+| :--- | :--- | :--- |
+| `seg7x4` | 0.56" 4-digit 7-segment with colon | text, number, clock |
+| `bigseg7x4` | 1.2" 4-digit 7-segment | text, number, clock |
+| `seg14x4` | 0.54" 4-character 14-segment alphanumeric | text (letters look right), number, clock |
+| `matrix8x8` | 8x8 matrix | bitmap, image |
+| `matrix16x8` | 16x8 matrix | bitmap, image |
+| `matrix8x8x2` | 8x8 bicolor matrix | bitmap (0 off, 1 red, 2 green, 3 yellow), image |
+| `bargraph24` | 24-bar bicolor bargraph | bitmap (24 values, 0-3), level |
+
+## 🔌 Wiring
+| Backpack | Raspberry Pi |
+| :--- | :--- |
+| VCC / + | 5V (3.3V boards: 3V3) |
+| GND / - | GND |
+| SDA / D | GPIO 2 (SDA, pin 3) |
+| SCL / C | GPIO 3 (SCL, pin 5) |
+
+The address is 0x70 by default; the A0-A2 solder jumpers give 0x71-0x77 (check with `i2cdetect -y 1`).
+**Chaining:** segment displays with different addresses form one longer display, left to right
+in the order of `addresses` (e.g. two `seg14x4` = 8 characters).
+
+## 🚀 Usage
+```bash
+ros2 launch xpi_actuators ht16k33.launch.py device:=seg7x4 clock_at_start:=true
+ros2 launch xpi_actuators ht16k33.launch.py device:=seg14x4 addresses:="[112, 113]" default_text:="HELLO"
+ros2 topic pub --once /ht16k33_display/display_number std_msgs/msg/Float64 "{data: 21.5}"
+ros2 topic pub --once /ht16k33_display/display_text std_msgs/msg/String "{data: 'Battery low'}"
+ros2 launch xpi_actuators ht16k33.launch.py device:=bargraph24
+ros2 topic pub --once /ht16k33_display/set_level std_msgs/msg/Float32 "{data: 0.7}"
+```
+
+## 📡 Interface
+### Subscribers
+*   `~/display_text` (`std_msgs/String`, segment displays): as on the TM1637 (`.` and `:` attach to
+    the digit before them; long text scrolls). 14-segment displays have no colon.
+*   `~/display_number` (`std_msgs/Float64`, segment displays): right-aligned, as many decimals as fit.
+*   `~/show_clock` (`std_msgs/Bool`, segment displays): local time HH:MM with a blinking colon
+    (a blinking point on 14-segment displays).
+*   `~/display_bitmap` (`std_msgs/Int8MultiArray`, matrices and bargraph): width x height values
+    row by row (bargraph: 24).
+*   `~/display_image` (`sensor_msgs/Image`, matrices): a `mono8`/`rgb8`/`bgr8` image scaled to the
+    matrix; pixels brighter than half are lit (`on_color` on a bicolor matrix).
+*   `~/set_level` (`std_msgs/Float32`, bargraph): 0.0-1.0, green, then yellow and red near the top.
+*   `~/set_brightness` (`std_msgs/UInt8`): 0-15.
+*   `~/set_blink` (`std_msgs/UInt8`): 0 = steady, 1 = 2 Hz, 2 = 1 Hz, 3 = 0.5 Hz.
+
+### Parameters
+*   `device` (string, default: `seg7x4`): Display type (table above).
+*   `i2c_bus` (int, default: `1`): I2C bus.
+*   `addresses` (int[], default: `[0x70]`): I2C addresses; several = chained segment displays.
+*   `brightness` (int, default: `15`): 0-15.
+*   `scroll_speed` (float, default: `3.0`): Characters per second for long text.
+*   `clock_24h` (bool, default: `true`): 24-hour clock.
+*   `clock_at_start` (bool, default: `false`): Show the clock at start.
+*   `default_text` (string, default: `''`): Text at start (segment displays).
+*   `on_color` (int, default: `2`): Bicolor matrix: color of lit image pixels (1 red, 2 green, 3 yellow).
+*   `mock_hardware` (bool, default: `false`): Run without the display.

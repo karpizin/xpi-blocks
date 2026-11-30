@@ -45,6 +45,7 @@ setup(
             'ssd1306_node = xpi_actuators.ssd1306_node:main',
             'tm1637 = xpi_actuators.tm1637_node:main',
             'tm1637_node = xpi_actuators.tm1637_node:main',
+            'ht16k33_node = xpi_actuators.ht16k33_node:main',
             'ws2812_driver = xpi_actuators.ws2812_driver_node:main',
             'ws2812_driver_node = xpi_actuators.ws2812_driver_node:main',
             'tb6612_driver = xpi_actuators.tb6612_driver_node:main',

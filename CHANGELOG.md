@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Segment and LED boards: TM1637 upgrade, new HT16K33 driver
+- `tm1637_node`: the library's `encode_char` raised on `.` and `:` (the README's own example
+  `98.7` crashed the callback). Formatting is now done in `lib/segment_text.py`: `.`/`,` light the
+  decimal point of the digit before them, `:` the colon; `~/display_number` (Float64, right-aligned,
+  as many decimals as fit, `----` on overflow), `~/show_clock` (blinking separator), `~/display_raw`,
+  and long text scrolls (`scroll_speed`). New parameters `display_type` (`clock` = colon module,
+  `decimal` = points module), `digit_map` (6-digit modules wired out of order), `clock_24h`,
+  `clock_at_start`. ⚠️ Text longer than the display scrolls instead of being cut.
+- New `ht16k33_node`: Adafruit-style HT16K33 backpacks over I2C (`adafruit-circuitpython-ht16k33`,
+  added to the locks): 7-segment (`seg7x4`, `bigseg7x4`) and 14-segment (`seg14x4`) displays,
+  chainable over several addresses, with the same text / number / clock / scrolling behaviour;
+  8x8, 16x8 and bicolor matrices (`~/display_bitmap`, `~/display_image` scaled and thresholded);
+  the 24-bar bargraph (`~/set_level`). Brightness 0-15 and hardware blinking. Launch file
+  `ht16k33.launch.py`.
+
 ### New sensors
 - **LTR-390UV-01** (`ltr390_node`, `ltr390.launch.py`): UV index (`~/uv_index`) and lux
   (`~/illuminance`); alternates UV and visible measurements (`mode: both | uv | light`), gain
