@@ -12,6 +12,12 @@
 - Both use their own register drivers on smbus2 (`xpi_sensors/ltr390.py`, `veml7700.py`), no new
   dependency, with a simulated sensor for `mock_hardware:=true`.
 
+### Piper TTS no longer blocks
+- `piper_tts_node` spoke inside the `~/say` callback: the node was stuck for the whole phrase and
+  nothing could interrupt it. Speech now runs in its own thread with a queue (`queue_size`);
+  new `~/say_now` (interrupt and speak), `~/stop` and `~/speaking` (Bool, to mute a microphone).
+  Block README added.
+
 ## 0.3.0 — 2026-11-30
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.3.0`. Safe motion by default, real-time C++ nodes,
