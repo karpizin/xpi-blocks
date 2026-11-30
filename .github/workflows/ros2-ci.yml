@@ -22,7 +22,7 @@ jobs:
         # Pinned: rules are configured in ruff.toml, a new ruff must not change them silently
         run: pip install ruff==0.16.9
       - name: Run Ruff
-        run: ruff check src/ tests/
+        run: ruff check src/ tests/ projects/
       - name: Python locks match requirements.txt
         run: |
           pip install uv==0.11.32
@@ -76,7 +76,10 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-gpiozero python3-pip
+          sudo apt-get install -y python3-pip
+          # gpiozero at the image's version (2.x; Ubuntu's python3-gpiozero 1.6 has no Pi 5
+          # support and is not used anywhere else any more); the package tests use its mock pins
+          pip install -c requirements-amd64.lock gpiozero
           # Install dependencies from package.xml
           rosdep update
           rosdep install --from-paths src --ignore-src -r -y

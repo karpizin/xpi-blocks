@@ -76,6 +76,12 @@
   and SwarmNet; CONTRIBUTING: the conventions the tests enforce; TESTING, CAPABILITIES,
   NEXT_KEY_TASKS, ROADMAP updated.
 
+### CI
+- `build-and-test` takes gpiozero from the lock, not Ubuntu's python3-gpiozero 1.6.
+- Ruff checks `projects/` too (9 findings fixed in the hexapod nodes).
+- The image's `rosdep install` is retried up to 3 times with `dpkg --configure -a` in between:
+  under QEMU (arm64) dpkg's libc-bin trigger sometimes segfaults (exit 139).
+
 ### Hexapod emergency stop
 - `hexapod_full.launch.py` starts `cmd_vel_mux_node` (inputs rc, gamepad, web, ble, agent and the
   hexapod's own heading, circle, scenario controllers; `estop_gpio` launch argument). The gait

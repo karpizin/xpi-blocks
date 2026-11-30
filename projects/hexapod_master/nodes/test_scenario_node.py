@@ -4,7 +4,6 @@ from rclpy.node import Node
 from geometry_msgs.msg import Twist, Point, Pose
 from std_msgs.msg import Float32, String
 import time
-import math
 
 class TestScenarioNode(Node):
     """

@@ -2,7 +2,7 @@
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Imu
-from geometry_msgs.msg import Pose
+from geometry_msgs.msg import Pose, Quaternion
 import math
 
 class AutoLevelerNode(Node):
@@ -56,8 +56,6 @@ class AutoLevelerNode(Node):
         qz = math.cos(roll/2) * math.cos(pitch/2) * math.sin(yaw/2) - math.sin(roll/2) * math.sin(pitch/2) * math.cos(yaw/2)
         qw = math.cos(roll/2) * math.cos(pitch/2) * math.cos(yaw/2) + math.sin(roll/2) * math.sin(pitch/2) * math.sin(yaw/2)
         return Quaternion(x=qx, y=qy, z=qz, w=qw)
-
-from geometry_msgs.msg import Quaternion
 
 def main(args=None):
     rclpy.init(args=args)

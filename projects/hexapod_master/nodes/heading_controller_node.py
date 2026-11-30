@@ -56,8 +56,7 @@ class HeadingControllerNode(Node):
         error = self.target_yaw - self.current_yaw
         
         # Normalize error to [-pi, pi] to take the shortest path
-        while error > math.pi: error -= 2 * math.pi
-        while error < -math.pi: error += 2 * math.pi
+        error = math.atan2(math.sin(error), math.cos(error))
 
         msg = Twist()
         if abs(error) > self.tolerance:
