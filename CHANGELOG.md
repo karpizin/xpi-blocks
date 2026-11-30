@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed: BNO055 orientation and acceleration
+- `bno055_node` published the quaternion in the wrong order: adafruit_bno055 returns
+  (w, x, y, z), the node wrote it as (x, y, z, w), so every orientation was wrong.
+- `~/imu` acceleration now includes gravity (`sensor.acceleration`), as sensor_msgs/Imu expects
+  (REP-145); it was the gravity-free `linear_acceleration`. Missing readings are marked with
+  covariance[0] = -1 instead of zeros.
+
 ### Documentation revision
 - `tests/test_docs.py` checks every Markdown file against the code: `ros2 run` / `ros2 launch`
   commands name existing executables and launch files, relative links resolve, and in block

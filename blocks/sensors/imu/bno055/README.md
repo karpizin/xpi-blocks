@@ -36,6 +36,6 @@ The BNO055 is a System in Package (SiP), integrating a triaxial 14-bit accelerom
     ```
 
 ## 📊 Published Topics
-*   `~/imu` ([sensor_msgs/Imu](http://docs.ros.org/en/api/sensor_msgs/html/msg/Imu.html)): Orientation, angular velocity, and linear acceleration.
+*   `~/imu` ([sensor_msgs/Imu](http://docs.ros.org/en/api/sensor_msgs/html/msg/Imu.html)): fused orientation (quaternion), angular velocity (rad/s) and acceleration in m/s² **including gravity** (REP-145: about +9.8 on z when level). A value the fusion mode does not provide has covariance[0] = -1.
 *   `~/euler` ([geometry_msgs/Vector3](http://docs.ros.org/en/api/geometry_msgs/html/msg/Vector3.html)): Roll, Pitch, Yaw in degrees.
 *   `~/status` ([std_msgs/String](http://docs.ros.org/en/api/std_msgs/html/msg/String.html)): Calibration status.
