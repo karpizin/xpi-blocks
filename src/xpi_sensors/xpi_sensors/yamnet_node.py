@@ -16,7 +16,7 @@ class YamnetNode(Node):
         # Parameters
         self.declare_parameter('device_index', -1)
         self.declare_parameter('threshold', 0.3)
-        self.declare_parameter('model_path', 'yamnet.tflite')
+        self.declare_parameter('model_path', '~/.cache/xpi/yamnet.tflite')  # downloaded if missing
         
         self.threshold = self.get_parameter('threshold').value
         device = self.get_parameter('device_index').value
@@ -24,8 +24,11 @@ class YamnetNode(Node):
             device = None
         
         # Model setup
-        model_path = self.get_parameter('model_path').value
-        class_map_path = 'yamnet_class_map.csv'
+        # In the user's cache, not the working directory (the container runs as a user that
+        # cannot write the workspace).
+        model_path = os.path.expanduser(self.get_parameter('model_path').value)
+        class_map_path = os.path.join(os.path.dirname(model_path) or '.', 'yamnet_class_map.csv')
+        os.makedirs(os.path.dirname(model_path) or '.', exist_ok=True)
         
         self.ensure_model_exists(model_path, class_map_path)
         

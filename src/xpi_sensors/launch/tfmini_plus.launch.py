@@ -14,7 +14,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='tfmini_plus_node',
             name='tfmini_plus',
-            namespace='tfmini_plus',
             parameters=[{
                 'port': LaunchConfiguration('port'),
                 'baudrate': LaunchConfiguration('baudrate'),

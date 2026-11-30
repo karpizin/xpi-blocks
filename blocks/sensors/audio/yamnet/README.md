@@ -17,7 +17,7 @@ Compatible with any microphone (USB or I2S) supported by `audio_level_node`.
     pip install tflite-runtime numpy resampy sounddevice
     ```
 2.  **Download Model:**
-    The node will automatically download the `.tflite` model and class map on the first run.
+    The node will automatically download the `.tflite` model and class map on the first run, into `~/.cache/xpi/` (parameter `model_path`, default `~/.cache/xpi/yamnet.tflite`; the class map goes next to it).
 3.  **Run the Node:**
     ```bash
     ros2 run xpi_sensors yamnet_node

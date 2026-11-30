@@ -68,24 +68,24 @@ The mode significantly affects range, latency, and power consumption. **Both mod
 ### 1. Check current settings
 ```bash
 # In terminal 1:
-ros2 topic echo /hc12/hc12/at_response
+ros2 topic echo /hc12/at_response
 
 # In terminal 2:
-ros2 topic pub --once /hc12/hc12/cmd_at std_msgs/String "data: 'AT+RX'"
+ros2 topic pub --once /hc12/cmd_at std_msgs/String "data: 'AT+RX'"
 ```
 
 ### 2. Change channel to 005
 ```bash
-ros2 topic pub --once /hc12/hc12/cmd_at std_msgs/String "data: 'AT+C005'"
+ros2 topic pub --once /hc12/cmd_at std_msgs/String "data: 'AT+C005'"
 ```
 
 ### 3. Change baud rate to 115200
 > **Note:** After this command, you must restart the node with the new `baudrate` parameter.
 ```bash
-ros2 topic pub --once /hc12/hc12/cmd_at std_msgs/String "data: 'AT+B115200'"
+ros2 topic pub --once /hc12/cmd_at std_msgs/String "data: 'AT+B115200'"
 ```
 
 ### 4. Set to Long Range mode (FU4)
 ```bash
-ros2 topic pub --once /hc12/hc12/cmd_at std_msgs/String "data: 'AT+FU4'"
+ros2 topic pub --once /hc12/cmd_at std_msgs/String "data: 'AT+FU4'"
 ```
