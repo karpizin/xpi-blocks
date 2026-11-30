@@ -2,12 +2,15 @@
 
 ## Supported Versions
 
-Currently, we support the following versions of XPI-Blocks:
+Security fixes go into the latest minor release only:
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
-| < 0.1   | :x:                |
+| 0.3.x   | :white_check_mark: |
+| < 0.3   | :x:                |
+
+To stay on a supported version, use the newest `0.3.x` release, or the Docker image
+`ghcr.io/karpizin/xpi-blocks:0.3`, which follows it.
 
 ## Reporting a Vulnerability
 
