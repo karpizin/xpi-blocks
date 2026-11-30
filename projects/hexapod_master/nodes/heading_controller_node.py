@@ -27,7 +27,7 @@ class HeadingControllerNode(Node):
         self.active = False
 
         # 3. Pubs & Subs
-        self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
+        self.cmd_pub = self.create_publisher(Twist, 'cmd_vel/heading', 10)  # cmd_vel_mux input: the e-stop and the priorities apply
         self.create_subscription(Imu, '/imu/data', self.imu_callback, 10)
         self.create_subscription(Float32, '/hexapod/target_heading', self.target_callback, 10)
 

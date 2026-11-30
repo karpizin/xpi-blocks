@@ -68,7 +68,7 @@ bash /Users/slava/Documents/xpi-blocks/projects/hexapod_master/scripts/demos/run
 ### Option B: Manual Movement Commands
 ```bash
 # Move forward in the simulator
-ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.1}}"
+ros2 topic pub -r 10 /cmd_vel/web geometry_msgs/msg/Twist "{linear: {x: 0.1}}"   # a cmd_vel_mux input
 
 # Rotate to a specific heading (90 degrees left)
 ros2 topic pub --once /hexapod/target_heading std_msgs/msg/Float32 "{data: 1.57}"

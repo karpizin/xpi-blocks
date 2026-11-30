@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Hexapod emergency stop
+- `hexapod_full.launch.py` starts `cmd_vel_mux_node` (inputs rc, gamepad, web, ble, agent and the
+  hexapod's own heading, circle, scenario controllers; `estop_gpio` launch argument). The gait
+  node walks only on `cmd_vel_safe`.
+- While the stop is active the gait freezes and lowers every foot to the neutral stance at
+  `settle_speed`; the body node holds its pose and arm and drops `body_pose` / `arm_target`.
+  After the release the feet return to the gait's pose before walking resumes.
+- Without a moving command for `cmd_timeout` (0.5 s) the gait stands down as well; it used to
+  keep walking on the last command forever, or freeze with three legs in the air.
+- ⚠️ `heading_controller`, `circular_motion` and `test_scenario` publish to `cmd_vel/heading`,
+  `cmd_vel/circle`, `cmd_vel/scenario` instead of `/cmd_vel` (the first two used to fight over
+  it); publish teleop on a mux input such as `cmd_vel/web`.
+- `EstopMonitor` moved to `xpi_commons.estop` (still importable from `xpi_llm.estop`).
+- Docs: the hexapod launch files are started by path (they are not installed in
+  `xpi_projects`).
+
 ### Fixed: declared parameters that did nothing
 - `mpu9250_node` `i2c_address` (0x68/0x69) reaches the driver; `bno055_node` `i2c_bus` selects
   the bus (via `adafruit-extended-bus` for buses other than 1).

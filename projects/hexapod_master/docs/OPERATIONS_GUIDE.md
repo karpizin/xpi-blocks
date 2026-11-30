@@ -5,7 +5,7 @@ This document describes the architecture of the hexapod control system and instr
 ## 🏗 Control Architecture (Node Hierarchy)
 
 The system is built on a top-down principle:
-1.  **Gait Node** (`/cmd_vel`) -> Generates dynamic leg offsets (walking).
+1.  **Gait Node** (`cmd_vel_safe`, the output of `cmd_vel_mux_node`) -> Generates dynamic leg offsets (walking).
 2.  **Auto-Leveler Node** (`/imu/data`) -> Generates body correction angles (leveling).
 3.  **Body Node** (Hub) -> Aggregates data from Gait and Leveler, calculates final (X,Y,Z) coordinates for each of the 6 legs.
 4.  **IK Bridge** -> Translates (X,Y,Z) for each leg into 3 servo angles (Coxa, Femur, Tibia).
@@ -19,34 +19,55 @@ The system is built on a top-down principle:
 ### 1. Full Launch (Recommended)
 Starts all math, logic, and high-level nodes with a single command:
 ```bash
-ros2 launch xpi_projects hexapod_full.launch.py
+ros2 launch projects/hexapod_master/scripts/hexapod_full.launch.py estop_gpio:=21   # stop button on GPIO 21, optional
 ```
 
 ### 2. Visualization (Rviz2)
 ```bash
-ros2 launch xpi_projects view_hexapod.launch.py
+ros2 launch projects/hexapod_master/scripts/view_hexapod.launch.py
 ```
 
 ### 3. Simulation (Gazebo)
 Launches the robot in a custom **Hilly Terrain World** (`hexapod_terrain.world`) with simulated IMU and contact sensors.
 ```bash
-ros2 launch xpi_projects gazebo.launch.py
+ros2 launch projects/hexapod_master/scripts/gazebo.launch.py
 ```
 
 ## 🎮 Control (Topics)
 
 ### Walking (Velocity Control)
-Use the standard `/cmd_vel` topic. The robot now supports **Omnidirectional movement** (walking sideways and backwards simultaneously) and **Rotation**.
+Velocity goes through `cmd_vel_mux_node` (started by `hexapod_full.launch.py`): publish on a mux
+input, the gait node walks only on the mux output `cmd_vel_safe`. Inputs, highest priority
+first: `cmd_vel/rc`, `cmd_vel/gamepad`, `cmd_vel/web`, `cmd_vel/ble`, `cmd_vel/agent`, then the
+hexapod's own `cmd_vel/heading`, `cmd_vel/circle`, `cmd_vel/scenario`. The robot supports
+**Omnidirectional movement** (walking sideways and backwards simultaneously) and **Rotation**.
 ```bash
-# Move forward at 0.1 m/s
-ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.1}}"
+# Move forward at 0.1 m/s (-r 10: commands must keep coming, see below)
+ros2 topic pub -r 10 /cmd_vel/web geometry_msgs/msg/Twist "{linear: {x: 0.1}}"
 
 # Walk sideways (Right)
-ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {y: -0.05}}"
+ros2 topic pub -r 10 /cmd_vel/web geometry_msgs/msg/Twist "{linear: {y: -0.05}}"
 
 # Rotate while moving
-ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.05}, angular: {z: 0.2}}"
+ros2 topic pub -r 10 /cmd_vel/web geometry_msgs/msg/Twist "{linear: {x: 0.05}, angular: {z: 0.2}}"
 ```
+Without a moving command for `cmd_timeout` (0.5 s) the gait stops and all feet are lowered to
+the neutral stance; it does not stand on three legs mid-step.
+
+### 🛑 Emergency Stop
+```bash
+ros2 topic pub --once /estop std_msgs/msg/Bool "{data: true}"         # or the GPIO button
+ros2 service call /cmd_vel_mux_node/release_estop std_srvs/srv/Trigger  # a person releases it
+```
+While the stop is active:
+* the gait freezes and every foot moves down to the neutral stance at `settle_speed`
+  (0.1 m/s) instead of hanging in the air mid-swing; velocity commands are ignored;
+* the body node holds its current pose and the arm its joints: `/hexapod/body_pose` and
+  `/hexapod/arm_target` are dropped (the auto-leveler and the demo scripts included).
+
+After the release the feet move back to the gait's pose at the same speed before walking
+resumes, so no leg jumps. The stop is latched: it stays on until it is released, also when the
+button is let go. Both nodes read `/cmd_vel_mux_node/estop_active` (parameter `estop_topic`).
 
 ### Turning to a Specific Angle (Heading Control)
 The robot can autonomously turn to a specific compass heading (Yaw) using IMU feedback. In simulation, the **Simulated IMU** provides this data automatically.
