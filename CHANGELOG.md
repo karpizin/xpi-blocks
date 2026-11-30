@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### audio_level_node starts again
+- It read the parameter `sample_rate` without declaring it and stopped at start with
+  ParameterNotDeclaredException; `sample_rate` (default 16000 Hz) is declared now. Without a
+  working audio input the node stops with an error instead of running silently; `mock_hardware`
+  publishes simulated levels.
+- `tests/test_parameters_declared.py` checks every Python node: a parameter read with
+  `get_parameter()` must be declared in the same file (or by a helper it calls). Smoke tests
+  had not seen this node because they skip nodes whose libraries are missing.
+
 ### Raspberry Pi 5: Python GPIO
 - gpiozero 2.x (lgpio pin factory), lgpio, rpi-lgpio (the RPi.GPIO module on lgpio) and gpiod
   (Adafruit Blinka pins) come from the lock; Ubuntu's python3-gpiozero 1.6 and RPi.GPIO 0.7,

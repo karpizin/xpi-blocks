@@ -1,61 +1,76 @@
+"""Microphone level meter: RMS and dBFS of each audio block.
+
+Topics: ~/rms (std_msgs/Float32, 0..1), ~/db (std_msgs/Float32, dB relative to full scale).
+"""
+import math
+import random
+
+import numpy as np
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32
-import sounddevice as sd
-import numpy as np
+
+from xpi_commons.hardware import hardware_unavailable
+
 
 class AudioLevelNode(Node):
     def __init__(self):
         super().__init__('audio_level_node')
-        
-        # Parameters
-        self.declare_parameter('device_index', -1) # Default device
-        self.declare_parameter('block_size', 1600) # 100ms blocks
-        
+
+        self.declare_parameter('device_index', -1)   # -1: the default input device
+        self.declare_parameter('sample_rate', 16000)  # Hz (was read but never declared: the node could not start)
+        self.declare_parameter('block_size', 1600)    # samples per measurement: 100 ms at 16 kHz
+        self.declare_parameter('mock_hardware', False)
+
         device = self.get_parameter('device_index').value
         if device == -1:
             device = None
-        
-        self.fs = self.get_parameter('sample_rate').value
-        self.block_size = self.get_parameter('block_size').value
+        self.fs = int(self.get_parameter('sample_rate').value)
+        self.block_size = int(self.get_parameter('block_size').value)
+        self.mock_mode = bool(self.get_parameter('mock_hardware').value)
+        if self.fs <= 0 or self.block_size <= 0:
+            raise ValueError('sample_rate and block_size must be > 0')
 
-        # Publishers
         self.db_pub = self.create_publisher(Float32, '~/db', 10)
         self.rms_pub = self.create_publisher(Float32, '~/rms', 10)
 
-        # Start Stream
+        self.stream = None
+        if self.mock_mode:
+            self.get_logger().warn('Audio level: MOCK mode, publishing simulated levels')
+            self.create_timer(self.block_size / self.fs, self._mock_block)
+            return
         try:
+            import sounddevice as sd   # needs PortAudio: imported only for real audio
             self.stream = sd.InputStream(
                 device=device,
                 channels=1,
                 samplerate=self.fs,
                 blocksize=self.block_size,
-                callback=self.audio_callback
+                callback=self.audio_callback,
             )
             self.stream.start()
-            self.get_logger().info(f"Audio stream started on device {device if device else 'default'}")
-        except Exception as e:
-            self.get_logger().error(f"Failed to start audio stream: {e}")
+        except Exception as e:  # noqa: BLE001 - no PortAudio, no device, bad rate: all "no microphone"
+            hardware_unavailable(self, f'audio input {device if device is not None else "(default)"}', e)
+        self.get_logger().info(f"Audio stream started on device {device if device is not None else 'default'}")
 
     def audio_callback(self, indata, frames, time, status):
         if status:
             self.get_logger().warn(str(status))
-        
-        # Calculate RMS
-        rms = np.sqrt(np.mean(indata**2))
-        
-        # Calculate dB (relative to 1.0)
-        # We add a tiny epsilon to avoid log10(0)
-        db = 20 * np.log10(max(rms, 1e-6))
+        self._publish(float(np.sqrt(np.mean(np.square(indata)))))
 
-        # Publish
-        msg_rms = Float32()
-        msg_rms.data = float(rms)
-        self.rms_pub.publish(msg_rms)
+    def _mock_block(self):
+        self._publish(0.05 * (1.0 + 0.5 * math.sin(self.get_clock().now().nanoseconds / 1e9)) * random.uniform(0.9, 1.1))
 
-        msg_db = Float32()
-        msg_db.data = float(db)
-        self.db_pub.publish(msg_db)
+    def _publish(self, rms):
+        self.rms_pub.publish(Float32(data=rms))
+        self.db_pub.publish(Float32(data=float(20 * np.log10(max(rms, 1e-6)))))   # 1e-6: no log10(0)
+
+    def destroy_node(self):
+        if self.stream is not None:
+            self.stream.stop()
+            self.stream.close()
+        super().destroy_node()
+
 
 def main(args=None):
     rclpy.init(args=args)
@@ -65,9 +80,9 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
     finally:
-        node.stream.stop()
         node.destroy_node()
         rclpy.shutdown()
+
 
 if __name__ == '__main__':
     main()
