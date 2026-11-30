@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Launch files: no more doubled topic names
+- ⚠️ 22 launch files ran their node with both `name='x'` and `namespace='x'`, so private topics
+  came out as `/x/x/...` (e.g. `/veml6070/veml6070/uv_index_level`, `/scd4x/scd4x/co2`,
+  `/aht20/aht20/temperature`, `/vl53l1x/vl53l1x/range`). The namespace is dropped: topics are now
+  `/x/...`, as the READMEs and the consumers expect. This reconnects `mcp_agent` / `mcp_server`
+  to CO2, temperature, humidity and UV, and `optical_flow` to `/vl53l1x/range`. Affected:
+  aht20, analog_mux_4067, bno055, buzzer, hc12, hx711, lora_raw (was `/lora/lora_raw/...`, now
+  `/lora_raw/...`), mcp23017, mpu9250, optical_flow, pir, rain_gauge, respeaker, scd4x, sht3x,
+  tcs3200, tf_lidar, tfmini_plus, veml6070, vl53l1x, wind_vane, wind_vane_digital.
+- `wind_vane_node` read `/ads1115/voltage_ch0`; the ADS1115 launch file publishes
+  `/ads1115_adc/voltage_ch0`, now the default.
+- `test_topic_wiring` resolves names with the launch file's namespace (and f-string topics such
+  as `~/voltage_ch{ch}`), checks `mcp_server_node`'s inputs and outputs, and refuses a launch
+  namespace that repeats the node name.
+
 ### The container no longer runs the nodes as root
 - ⚠️ The image has a user `xpi` (UID 1000, `--build-arg XPI_UID` to change). The entrypoint
   (`docker/entrypoint.sh`) adds it to the groups of the devices passed to the container, whatever

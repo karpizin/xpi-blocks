@@ -15,7 +15,6 @@ def generate_launch_description():
             package='xpi_comms',
             executable='lora_raw_node',
             name='lora_raw',
-            namespace='lora',
             parameters=[{
                 'frequency': LaunchConfiguration('frequency'),
                 'spreading_factor': LaunchConfiguration('spreading_factor'),
