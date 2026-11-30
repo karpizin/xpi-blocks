@@ -1,3 +1,6 @@
+import threading
+import time
+
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32, Bool
@@ -45,9 +48,16 @@ class BeatDetectorNode(Node):
             self.get_logger().warn("Aubio not found. Falling back to energy-based detection.")
             self.prev_energy = 0
             
-        # Timer for processing
-        self.create_timer(0.001, self.process_audio)
+        # stream.read() blocks for one hop (~6 ms at 44.1 kHz): in a 1 ms timer it held the
+        # executor, so the node could not serve anything else. Audio is read in its own thread.
+        self._running = True
+        self._thread = threading.Thread(target=self._audio_loop, daemon=True)
+        self._thread.start()
         self.get_logger().info("Beat Detector Node started.")
+
+    def _audio_loop(self):
+        while self._running:
+            self.process_audio()
 
     def process_audio(self):
         try:
@@ -79,9 +89,12 @@ class BeatDetectorNode(Node):
                 self.is_beat_pub.publish(bool_msg)
                 
         except Exception as e:
-            self.get_logger().error(f"Audio error: {e}")
+            self.get_logger().error(f"Audio error: {e}", throttle_duration_sec=5.0)
+            time.sleep(0.1)   # a broken stream must not spin the thread
 
     def destroy_node(self):
+        self._running = False
+        self._thread.join(timeout=1.0)
         self.stream.stop_stream()
         self.stream.close()
         self.p.terminate()

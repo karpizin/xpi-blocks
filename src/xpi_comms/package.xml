@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>xpi_comms</name>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <description>Communication bridges and protocols (Serial, MQTT, etc.) for XPI blocks</description>
   <maintainer email="viacheslav.karpizin@gmail.com">Viacheslav Karpizin</maintainer>
   <license>Apache-2.0</license>
@@ -12,6 +12,12 @@
   <exec_depend>xpi_commons</exec_depend>
   <depend>std_msgs</depend>
   <exec_depend>python3-serial</exec_depend>
+
+  <depend>geometry_msgs</depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <depend>rcl_interfaces</depend>
+  <depend>sensor_msgs</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

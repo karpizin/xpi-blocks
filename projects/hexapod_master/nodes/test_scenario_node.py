@@ -4,7 +4,6 @@ from rclpy.node import Node
 from geometry_msgs.msg import Twist, Point, Pose
 from std_msgs.msg import Float32, String
 import time
-import math
 
 class TestScenarioNode(Node):
     """
@@ -15,7 +14,7 @@ class TestScenarioNode(Node):
         super().__init__('test_scenario_node')
 
         # Publishers
-        self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
+        self.cmd_pub = self.create_publisher(Twist, 'cmd_vel/scenario', 10)  # cmd_vel_mux input: the e-stop and the priorities apply
         self.heading_pub = self.create_publisher(Float32, '/hexapod/target_heading', 10)
         self.pose_pub = self.create_publisher(Pose, '/hexapod/body_pose', 10)
         self.terrain_pub = self.create_publisher(Point, '/hexapod/terrain_feedback', 10)

@@ -6,7 +6,7 @@ package_name = 'xpi_actuators'
 
 setup(
     name=package_name,
-    version='0.2.0',
+    version='0.3.0',
     # find_packages: also install subpackages (xpi_actuators.lib, .lib.led_effects)
     packages=find_packages(exclude=['test', 'test.*']),
     data_files=[
@@ -18,15 +18,16 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='XPI Maintainer',
-    maintainer_email='user@example.com',
+    maintainer='Viacheslav Karpizin',
+    maintainer_email='viacheslav.karpizin@gmail.com',
     description='Output device blocks for XPI',
     license='Apache-2.0',
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'a4988_driver_node = xpi_actuators.a4988_driver_node:main',
             'buzzer_node = xpi_actuators.buzzer_node:main',
+            'cmd_vel_mux_node = xpi_actuators.cmd_vel_mux_node:main',
+            'diff_drive_node = xpi_actuators.diff_drive_node:main',
             'esc_driver = xpi_actuators.esc_driver_node:main',
             'esc_driver_node = xpi_actuators.esc_driver_node:main',
             'l298_driver_node = xpi_actuators.l298_driver_node:main',
@@ -40,11 +41,10 @@ setup(
             'pca9685_node = xpi_actuators.pca9685_node:main',
             'pca9685_motor_node = xpi_actuators.pca9685_motor_node:main',
             'relay_node = xpi_actuators.relay_node:main',
+            'direct_servo_node = xpi_actuators.direct_servo_node:main',
             'ssd1306_node = xpi_actuators.ssd1306_node:main',
             'tm1637 = xpi_actuators.tm1637_node:main',
             'tm1637_node = xpi_actuators.tm1637_node:main',
-            'unipolar_stepper = xpi_actuators.unipolar_stepper_node:main',
-            'unipolar_stepper_node = xpi_actuators.unipolar_stepper_node:main',
             'ws2812_driver = xpi_actuators.ws2812_driver_node:main',
             'ws2812_driver_node = xpi_actuators.ws2812_driver_node:main',
             'tb6612_driver = xpi_actuators.tb6612_driver_node:main',

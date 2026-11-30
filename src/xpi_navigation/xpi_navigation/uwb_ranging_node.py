@@ -10,9 +10,13 @@ class UWBRangingNode(Node):
     def __init__(self):
         super().__init__('uwb_ranging_node')
         
-        self.declare_parameter('port', 'SPI0')
         self.declare_parameter('simulate', False)
         self.simulate = self.get_parameter('simulate').value
+        if not self.simulate:
+            # No DWM1000 driver yet: publishing empty ranges forever would look like "no beacons"
+            msg = 'UWB ranging: the DWM1000 SPI driver is not implemented yet, start with simulate:=true'
+            self.get_logger().fatal(msg)
+            raise RuntimeError(msg)
         
         self.pub = self.create_publisher(String, '~/raw_ranges', 10)
         self.timer = self.create_timer(0.5, self.poll_uwb)
@@ -36,9 +40,8 @@ class UWBRangingNode(Node):
             for b_id, b_pos in beacons.items():
                 dist = np.linalg.norm(np.array([0,0]) - np.array(b_pos)) + random.uniform(-0.1, 0.1)
                 ranges[b_id] = dist
-        else:
-            # Placeholder for SPI logic
-            ranges = {} # Fill with real data
+        else:  # unreachable until the SPI driver exists, see __init__
+            ranges = {}
             
         msg = String()
         msg.data = json.dumps(ranges)

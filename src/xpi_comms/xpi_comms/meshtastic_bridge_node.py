@@ -6,15 +6,11 @@ Connects the XPI robot event bus with the LoRa Mesh network.
 import rclpy
 from rclpy.node import Node
 import json
-import os
-import sys
 
-# Add path to our driver and consensus engine
-# Using relative paths based on package structure
-sys.path.append(os.path.join(os.path.dirname(__file__), '../../../blocks/drivers/meshtastic'))
-sys.path.append(os.path.join(os.path.dirname(__file__), '../../../blocks/swarm/consensus'))
-from driver import MeshtasticDriver
-from engine import ConsensusEngine
+# Part of the package: the former sys.path hack pointed into blocks/, which colcon does not
+# install, so the node could not start from an installed workspace or the Docker image.
+from xpi_comms.meshtastic_driver import MeshtasticDriver
+from xpi_comms.consensus_engine import ConsensusEngine
 
 from std_msgs.msg import String
 from sensor_msgs.msg import NavSatFix

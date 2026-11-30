@@ -1,0 +1,19 @@
+# xpi_realtime
+
+C++ nodes for blocks where Python's timing is not good enough:
+
+| Executable | Block | Why C++ |
+|---|---|---|
+| `rotary_encoder_node` | [Rotary encoder](../../blocks/inputs/rotary_encoder/README.md) | edge events with kernel timestamps, decoded in order; no lost counts |
+| `a4988_driver_node` | [A4988 / DRV8825](../../blocks/actuators/steppers/README.md) | real-time step thread, acceleration ramp |
+| `unipolar_stepper_node` | [ULN2003 / 28BYJ-48](../../blocks/actuators/steppers/README.md) | same |
+| `ld19_node` | [LD19 lidar](../../blocks/sensors/lidar/ldrobot_ld19/README.md) | CRC, fixed-size scans, blocking serial reader |
+| `hx711_node` | [HX711 load cell](../../blocks/sensors/weight/hx711/README.md) | bit-banged clock with a 60 us limit: timed, disturbed readings rejected |
+
+GPIO goes through libgpiod (`/dev/gpiochipN`), 1.6 (Ubuntu 22.04, Pi OS bookworm) or 2.x.
+Real-time priority needs `CAP_SYS_NICE`; without it the nodes warn and run on the normal
+scheduler. Every node has `mock_hardware` and refuses to start when the hardware is missing
+otherwise.
+
+The parts without ROS (`quadrature`, `motion_profile`, `ld19_protocol`, `stepper`, `hx711`, `gpio`) are
+tested with gtest (`colcon test --packages-select xpi_realtime`), the nodes with a fake GPIO chip.

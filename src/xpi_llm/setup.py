@@ -6,7 +6,7 @@ package_name = 'xpi_llm'
 
 setup(
     name=package_name,
-    version='0.2.0',
+    version='0.3.0',
     packages=[package_name],
     data_files=[
         ('share/ament_index/resource_index/packages',
@@ -16,8 +16,8 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='XPI Maintainer',
-    maintainer_email='user@example.com',
+    maintainer='Viacheslav Karpizin',
+    maintainer_email='viacheslav.karpizin@gmail.com',
     description='LLM/VLM integration for sensor analysis and smart control',
     license='Apache-2.0',
     tests_require=['pytest'],

@@ -27,7 +27,7 @@ class HeadingControllerNode(Node):
         self.active = False
 
         # 3. Pubs & Subs
-        self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
+        self.cmd_pub = self.create_publisher(Twist, 'cmd_vel/heading', 10)  # cmd_vel_mux input: the e-stop and the priorities apply
         self.create_subscription(Imu, '/imu/data', self.imu_callback, 10)
         self.create_subscription(Float32, '/hexapod/target_heading', self.target_callback, 10)
 
@@ -56,8 +56,7 @@ class HeadingControllerNode(Node):
         error = self.target_yaw - self.current_yaw
         
         # Normalize error to [-pi, pi] to take the shortest path
-        while error > math.pi: error -= 2 * math.pi
-        while error < -math.pi: error += 2 * math.pi
+        error = math.atan2(math.sin(error), math.cos(error))
 
         msg = Twist()
         if abs(error) > self.tolerance:

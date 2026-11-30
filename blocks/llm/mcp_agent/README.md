@@ -14,12 +14,23 @@ Unlike simple command executors, the MCP Agent is **context-aware**: it continuo
 ## 🛰️ Resources (Input Context)
 The agent automatically subscribes to the following topics to build its understanding of the environment:
 
-| Resource | ROS2 Topic | Description |
-| :--- | :--- | :--- |
-| `co2` | `/scd4x/co2` | Carbon Dioxide concentration (ppm). |
-| `noise_db` | `/audio_level/db` | Environmental noise level in decibels. |
-| `temp` | `/aht20/temperature` | Ambient temperature (°C). |
-| `hum` | `/aht20/humidity` | Relative humidity (%). |
+| Resource | Parameter | Default topic | Description |
+| :--- | :--- | :--- | :--- |
+| `co2_ppm` | `co2_topic` | `/scd4x/co2` | CO2 (ppm), `scd4x.launch.py`. |
+| `noise_db` | `noise_topic` | `/audio_level_node/db` | Noise level (dB), `audio_level_node`. |
+| `temp_c` | `temperature_topic` | `/aht20/temperature` | Temperature (°C), `aht20.launch.py`. |
+| `hum_pct` | `humidity_topic` | `/aht20/humidity` | Relative humidity in % (the message carries 0-1). |
+| `light_lux` | `light_topic` | `/bh1750/illuminance` | Light (lux), `bh1750.launch.py`. |
+| `uv_risk` | `uv_topic` | `/veml6070/uv_index_level` | UV level, `veml6070.launch.py`. |
+| `battery` | `battery_topic` | `/ina219/battery_state` | Voltage and current, `ina219.launch.py`. |
+| `eco2_sgp30_ppm`, `tvoc_sgp30_ppb` | `eco2_topic`, `tvoc_topic` | `/sgp30_node/eco2`, `/sgp30_node/tvoc` | SGP30, `sgp30_node`. |
+| `temp_c_precise`, `hum_pct_precise` | `temperature_precise_topic`, `humidity_precise_topic` | `/htu21d_node/temperature`, `/htu21d_node/humidity` | HTU21D, `htu21d_node`. |
+| `scene` | `scene_topic` | `/vlm/scene_description` | Last VLM description. |
+
+The defaults are where the repository's nodes publish when started with their launch files (which
+name the node `aht20`, `scd4x`, ...) or with `ros2 run` (node name `<sensor>_node`). A sensor
+started under another name: set its parameter. `''` turns a resource off. A resource with no
+messages yet is simply absent from the context the model sees.
 
 ---
 
@@ -33,15 +44,17 @@ Turns a physical relay ON or OFF.
 *   Relay `0` is `/relay_node/cmd`, relay `N` is `/relay_node_N/cmd`.
 
 ### 2. `get_visual_update`
-Asks the VLM observer to describe the camera image (`/vlm_observer_node/trigger`).
+Asks the VLM observer to describe the camera image (`vlm_trigger_topic`, default `/vlm_observer_node/trigger`).
 *   **Arguments:** `custom_prompt` (string, optional).
 
 ### 3. `set_led_effect`
-Changes the visual effect of the WS2812B RGB LED strip.
-*   **Arguments:** `effect_id` (integer, 0-100).
+Changes the animation of the WS2812B RGB LED strip (`led_effect_topic`, default
+`/ws2812_strip_driver/set_effect` as started by `ws2812.launch.py`).
+*   **Arguments:** `effect` (effect name, e.g. `rainbow_cycle`, `fire`, `breathe`; see the
+    [effects list](../../actuators/leds/ws2812_effects/README.md)).
 
 ### 4. `set_analog_voltage`
-Sets the MCP4725 DAC output (`/mcp4725/cmd_voltage`).
+Sets the MCP4725 DAC output (`dac_topic`, default `/mcp4725_node/cmd_voltage`).
 *   **Arguments:** `voltage` (number, 0 to `max_dac_voltage`, default 3.3 V).
 
 **Every argument is validated in code** before anything is published: integers must be whole
@@ -50,19 +63,33 @@ finite and in range. A rejected call does nothing; the reason goes to `~/respons
 handled one at a time, in arrival order.
 
 ### 5. `move_robot`
-Drives both motors at the same speed for a limited time.
-*   **Arguments:** `speed` (number, -1.0..1.0; `0` stops), `duration` (seconds, default `1.0`).
+Drives the robot for a limited time, **through `cmd_vel_mux`** like every other source: the
+agent publishes `geometry_msgs/Twist` on `cmd_vel/agent`, the mux input `agent` (priority 50).
+Higher-priority sources (RC, gamepad, web joystick) override it, and the emergency stop stops it.
+*   **Arguments:** `speed` (-1.0..1.0; `0` stops), `turn` (-1.0 right .. 1.0 left, default `0`),
+    `duration` (seconds, default `1.0`).
 *   **Limits are enforced in code**, whatever the model asks for: speed is clamped to
-    `max_move_speed`, duration to `0..max_move_duration`; non-finite numbers are rejected
-    and the robot is stopped. A new `move_robot` call replaces the one in progress.
-*   The agent re-publishes the speed at `move_keepalive_hz` for the whole move and sends
-    `0.0` at the end, so it works with the motor drivers' command watchdog.
+    `max_move_speed`, turn to -1..1, duration to `0..max_move_duration`; non-finite numbers are
+    rejected and the robot is stopped. A new `move_robot` call replaces the one in progress.
+*   `speed` 1.0 = `max_linear_speed` m/s, `turn` 1.0 = `max_angular_speed` rad/s.
+*   The agent re-publishes the command at `move_keepalive_hz` for the whole move and sends a
+    zero Twist at the end; the mux input times out if commands stop arriving.
+*   **Emergency stop:** the agent follows `/cmd_vel_mux_node/estop_active`. While it is active,
+    `move_robot` and `control_relay` ON are refused (OFF still works), a move in progress is
+    stopped, and the state is part of the model's context.
+*   If nothing subscribes to `cmd_vel/agent` (no mux running), the agent does not move and says so.
 
 **Motion parameters:**
-*   `motor_a_topic` / `motor_b_topic` (default: `/motor_driver/motor_a/cmd_vel`, `/motor_driver/motor_b/cmd_vel`): match `tb6612.launch.py`, which names the driver `motor_driver`. If you start the driver with `ros2 run xpi_actuators tb6612_driver_node`, use `/tb6612_driver_node/motor_a/cmd_vel` and `/tb6612_driver_node/motor_b/cmd_vel`.
-*   `max_move_speed` (default: `0.5`)
-*   `max_move_duration` (default: `5.0` s)
-*   `move_keepalive_hz` (default: `10.0`)
+*   `motion_output` (default: `twist`): `twist` = through the mux as above. `motors` = the former
+    behaviour, speed straight to `motor_a_topic` / `motor_b_topic` (turn mixed in); **the mux and
+    its emergency stop do not stop it**, the node warns at start.
+*   `cmd_vel_topic` (default: `cmd_vel/agent`), `estop_topic` (default: `/cmd_vel_mux_node/estop_active`)
+*   `max_linear_speed` (default: `0.2` m/s), `max_angular_speed` (default: `1.0` rad/s)
+*   `max_move_speed` (default: `0.5`), `max_move_duration` (default: `5.0` s), `move_keepalive_hz` (default: `10.0`)
+*   `motor_a_topic` / `motor_b_topic` (only with `motors`; default: `/motor_driver/motor_a/cmd_vel`, `/motor_driver/motor_b/cmd_vel`).
+
+A complete rover with the mux, the e-stop button and diff_drive: `ros2 launch xpi_projects rover_tb6612.launch.py`,
+then start the agent next to it.
 
 ---
 
@@ -70,16 +97,16 @@ Drives both motors at the same speed for a limited time.
 
 ### 1. Launch the Agent
 ```bash
-ros2 launch xpi_llm mcp_agent.launch.py api_key:="YOUR_GEMINI_API_KEY"
+ros2 run xpi_llm mcp_agent_node --ros-args -p api_key:="YOUR_GEMINI_API_KEY"
 ```
 
 ### 2. Send Natural Language Commands
 ```bash
 # General query (Agent will use CO2 resource to answer)
-ros2 topic pub --once /mcp_agent/command std_msgs/String "data: 'How is the air quality here?'"
+ros2 topic pub --once /mcp_agent_node/command std_msgs/String "data: 'How is the air quality here?'"
 
 # Complex command involving tools
-ros2 topic pub --once /mcp_agent/command std_msgs/String "data: 'If it is too loud, show a warning on the screen and turn on the red light (relay 0)'"
+ros2 topic pub --once /mcp_agent_node/command std_msgs/String "data: 'If it is too loud, turn the LED strip to police and switch on the red light (relay 0)'"
 ```
 
 ---
@@ -91,5 +118,4 @@ ros2 topic pub --once /mcp_agent/command std_msgs/String "data: 'If it is too lo
 1. Sees `temp: 28.5`, `hum: 65%`, `co2: 1200`.
 2. Decides that it's too hot and stuffy.
 3. Calls `control_relay(relay_id=1, state=true)` to start ventilation.
-4. Calls `display_text(text="Ventilating...", color="yellow")`.
-5. **Response:** "It's a bit stuffy (CO2 is 1200ppm). I've started the ventilation for you."
+4. **Response:** "It's a bit stuffy (CO2 is 1200ppm). I've started the ventilation for you."

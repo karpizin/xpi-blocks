@@ -6,7 +6,7 @@ package_name = 'xpi_sensors'
 
 setup(
     name=package_name,
-    version='0.2.0',
+    version='0.3.0',
     packages=[package_name],
     data_files=[
         ('share/ament_index/resource_index/packages',
@@ -42,11 +42,10 @@ setup(
             'gpio_digital_input_node = xpi_sensors.gpio_digital_input_node:main',
             'gps_node = xpi_sensors.gps_node:main',
             'gps_rtk_node = xpi_sensors.gps_rtk_node:main',
+            'hdc1080_node = xpi_sensors.hdc1080_node:main',
             'htu21d_node = xpi_sensors.htu21d_node:main',
-            'hx711_node = xpi_sensors.hx711_node:main',
             'ina219_node = xpi_sensors.ina219_node:main',
             'ip5306_node = xpi_sensors.ip5306_node:main',
-            'ld19_node = xpi_sensors.ld19_node:main',
             'lm75a_node = xpi_sensors.lm75a_node:main',
             'max17048_node = xpi_sensors.max17048_node:main',
             'max44009_node = xpi_sensors.max44009_node:main',
@@ -59,6 +58,7 @@ setup(
             'pms5003_node = xpi_sensors.pms5003_node:main',
             'qmc5883l_node = xpi_sensors.qmc5883l_node:main',
             'rain_gauge_node = xpi_sensors.rain_gauge_node:main',
+            'rcwl0516_node = xpi_sensors.rcwl0516_node:main',
             'respeaker_node = xpi_sensors.respeaker_node:main',
             'scd4x_node = xpi_sensors.scd4x_node:main',
             'sgp30_node = xpi_sensors.sgp30_node:main',

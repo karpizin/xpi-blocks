@@ -7,9 +7,10 @@ import time
 
 import rclpy
 from rclpy.node import Node
-from geometry_msgs.msg import Point, Pose, Quaternion
+from geometry_msgs.msg import Point, Pose
 import yaml
 import math
+from xpi_commons.estop import DEFAULT_ESTOP_TOPIC, EstopMonitor
 
 # Add paths
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'scripts'))
@@ -26,12 +27,18 @@ class HexapodBodyNode(Node):
         with open(config_path, 'r') as f:
             self.config = yaml.safe_load(f)
         
+        # While cmd_vel_mux_node's emergency stop is active the body holds its pose and the arm
+        # its joints: new body_pose / arm_target commands are dropped (the gait node lowers the
+        # feet). Released, commands are accepted again; nothing replays the dropped ones.
+        self.declare_parameter('estop_topic', DEFAULT_ESTOP_TOPIC)
+        self.estop = EstopMonitor(self, self.get_parameter('estop_topic').value,
+                                  on_activate=self._on_estop)
+
         self.body_ik = BodyKinematics(self.config)
         self.arm_ik = ManipulatorKinematics(self.config)
         
-        # 2. Interpolator for pose (x, y, z, roll, pitch, yaw)
-        # Initial height is taken from config
-        h = self.config.get('default_height', 0.08)
+        # 2. Interpolator for pose offsets (x, y, z, roll, pitch, yaw) from the neutral pose;
+        # the standing height itself is in the config BodyKinematics reads
         self.pose_interp = Interpolator([0.0, 0.0, 0.0, 0.0, 0.0, 0.0], speed=0.05) 
         
         # 3. Publishers
@@ -62,8 +69,21 @@ class HexapodBodyNode(Node):
         
         self.get_logger().info('Hexapod Body & Arm Kinematics Node initialized.')
 
+    def _on_estop(self):
+        self.get_logger().warning('Emergency stop: holding body pose and arm')
+        self.pose_interp.set_target(self.pose_interp.current)
+
+    def _refused(self, what):
+        if self.estop.active:
+            self.get_logger().warning(f'Emergency stop active: {what} ignored',
+                                   throttle_duration_sec=2.0)
+            return True
+        return False
+
     def arm_callback(self, msg):
         """Calculates arm joints based on (x, y, z) target."""
+        if self._refused('arm_target'):
+            return
         try:
             angles = self.arm_ik.calculate_arm_ik(msg.x, msg.y, msg.z)
             self.arm_joints = list(angles)
@@ -74,6 +94,8 @@ class HexapodBodyNode(Node):
         self.gait_offsets[name] = [msg.x, msg.y, msg.z]
 
     def pose_callback(self, msg):
+        if self._refused('body_pose'):
+            return
         # Convert Quaternion to Euler
         q = msg.orientation
         

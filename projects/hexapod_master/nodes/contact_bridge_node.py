@@ -3,7 +3,6 @@ import rclpy
 from rclpy.node import Node
 from gazebo_msgs.msg import ContactsState
 from geometry_msgs.msg import Point
-import math
 
 class ContactBridgeNode(Node):
     """

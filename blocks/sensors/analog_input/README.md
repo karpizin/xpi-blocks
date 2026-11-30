@@ -66,7 +66,6 @@ You must enable the I2C interface on your Raspberry Pi.
     *   `"8"`: +/-0.512V
     *   `"16"`: +/-0.256V
 *   `data_rate` (int, default: `128`): Samples per second (8, 16, 32, 64, 128, 250, 475, 860).
-*   `frame_id` (string, default: `ads1115_link`): Frame ID for messages.
 *   `mock_hardware` (bool, default: `false`): Run in mock mode without real ADS1115 hardware.
 
 ## ✅ Verification

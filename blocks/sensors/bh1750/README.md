@@ -24,11 +24,10 @@ The **BH1750** is a digital Ambient Light Sensor (ALS) with an I2C interface. It
 ```bash
 ros2 launch xpi_sensors bh1750.launch.py
 ```
-*(Or use the provided `bh1750.launch.py` in this directory if you haven't installed the package globally yet)*
 
 ### 2. Verify Output
 ```bash
-ros2 topic echo /illuminance
+ros2 topic echo /bh1750/illuminance      # ~/illuminance; /bh1750_node/illuminance with ros2 run
 ```
 
 **Output Example:**
@@ -41,6 +40,10 @@ header:
 illuminance: 125.4
 variance: 0.0
 ```
+
+## 📊 Topics
+*   `~/illuminance` (`sensor_msgs/Illuminance`): lux. Each BH1750 node has its own topic, so two
+    sensors (0x23 and 0x5C) do not mix (it used to publish on the global `/illuminance`).
 
 ## ⚙️ Parameters
 

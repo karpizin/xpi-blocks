@@ -97,9 +97,10 @@ HTTP 403. Messages larger than 1 KB close the connection.
 ### Integration
 The node publishes to **two** topics simultaneously:
 
-1.  **`/cmd_vel`** (`geometry_msgs/Twist`)
-    *   Direct control. Scaled by `scale_linear` and `scale_angular`.
-    *   Useful for simple differential drive robots.
+1.  **`cmd_vel/web`** (`geometry_msgs/Twist`)
+    *   The `web` input of `cmd_vel_mux_node` (priority 80): the emergency stop and higher-priority
+        sources apply. Scaled by `scale_linear` and `scale_angular`.
+    *   A complete rover: `ros2 launch xpi_projects rover_tb6612.launch.py web:=true`.
 
 2.  **`/joy`** (`sensor_msgs/Joy`)
     *   Raw normalized input (-1.0 to 1.0).

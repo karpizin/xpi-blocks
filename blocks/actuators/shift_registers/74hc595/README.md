@@ -23,7 +23,7 @@ The 74HC595 is an 8-bit serial-in, parallel-out shift register. It allows you to
 
 1.  **Run the Node:**
     ```bash
-    ros2 launch xpi_actuators shift_register_595.launch.py
+    ros2 run xpi_actuators shift_register_595
     ```
 2.  **Set Output State (Binary Mask):**
     ```bash

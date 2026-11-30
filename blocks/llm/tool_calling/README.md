@@ -59,6 +59,12 @@ The LLM is aware of the following functions it can call:
         *   `duty_cycle`: Normalized PWM duty cycle from `0.0` (off) to `1.0` (full on). For servos, typical values are `0.05` to `0.10`.
     *   Only that channel changes: the other channels are sent as `NaN` ("leave unchanged" for
         `pca9685_node`), so servos and LEDs on other channels keep their position.
+    *   Only channels listed in `pwm_allowed_channels` can be set; by default none, and the tool is
+        not offered. **Never list a channel with an ESC or a motor**: motion has to go through
+        `cmd_vel_mux`, where the emergency stop applies.
+
+**Emergency stop:** the node follows `/cmd_vel_mux_node/estop_active` (`estop_topic`). While it is
+active, `set_pwm_channel` and `set_relay_state` ON are refused; switching a relay OFF still works.
 
 ### Argument validation
 Tool calls are checked in code, not trusted: `relay_id`/`channel_id` must be whole numbers 0-15
@@ -83,6 +89,8 @@ refused with a "Busy" response).
 *   `response_topic` (string, default: `~/response`): ROS2 topic for LLM responses.
 *   `pwm_topic` (string, default: `/pwm_driver/cmd`): PCA9685 driver topic (`/pwm_driver/cmd` with
     `pca9685.launch.py`, `/pca9685_node/cmd` with `ros2 run`).
+*   `pwm_allowed_channels` (list of int, default: none): channels the LLM may set, e.g. `[0, 1]` for two servos. With none, `set_pwm_channel` is not offered to the model at all.
+*   `estop_topic` (string, default: `/cmd_vel_mux_node/estop_active`).
 
 ## ✅ Verification
 1.  Launch the `relay_node` (or `pca9685_node`) and `llm_tool_calling_node`.

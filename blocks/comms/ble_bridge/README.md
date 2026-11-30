@@ -3,7 +3,7 @@
 This block turns your Raspberry Pi into a **BLE Peripheral**, allowing smartphones (iOS/Android) and other devices to connect directly to the robot without Wi-Fi.
 
 It supports:
-1.  **Direct Control:** Sending velocity commands (`/cmd_vel`) from a phone app.
+1.  **Direct Control:** Sending velocity commands (`cmd_vel/ble`, the `ble` input of `cmd_vel_mux_node`) from a phone app.
 2.  **Telemetry:** Streaming robot status (battery, etc.) back to the phone.
 
 ## 🧠 GATT Service Architecture
@@ -21,7 +21,7 @@ The robot exposes a custom GATT Service with the following UUIDs:
     encrypted link, so a phone must pair (bond) with the robot before it can send commands or read
     telemetry. Unpaired devices in range get an "insufficient encryption" error. Set
     `require_encryption:=false` only for bench tests.
-*   **Stop on disconnect:** when the phone disconnects, a zero `/cmd_vel` is published at once.
+*   **Stop on disconnect:** when the phone disconnects, a zero `cmd_vel/ble` is published at once.
 *   **Stop on silence:** a moving robot is stopped if no motion command arrives for `cmd_timeout`
     seconds (default `0.5`). Stream commands while driving (the app should resend every ~100 ms).
 *   **Input is sanitized:** `lx`/`az` are clamped to `[-1, 1]`; `NaN`, `Infinity` and non-numbers
@@ -34,6 +34,7 @@ The robot exposes a custom GATT Service with the following UUIDs:
 | `require_encryption` | `true` | Require a paired, encrypted link for writes and reads. |
 | `cmd_timeout` | `0.5` | Seconds without a motion command before a moving robot is stopped. `0` disables. |
 | `telemetry_period` | `1.0` | Seconds between telemetry notifications. |
+| `battery_topic` | `/ina219/battery_state` | `sensor_msgs/BatteryState` for the telemetry: `bat` = voltage (V), `soc` = charge in % when the monitor reports it (e.g. MAX17048). |
 
 ## 📦 Prerequisites
 *   Raspberry Pi 3B+, 4, 5, or Zero 2W (Built-in Bluetooth).

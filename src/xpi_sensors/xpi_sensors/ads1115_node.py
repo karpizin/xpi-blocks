@@ -71,7 +71,6 @@ class ADS1115Node(Node):
         self.declare_parameter('channels', [0]) # List of single-ended channels to read (0-3)
         self.declare_parameter('pga', '2/3') # Programmable Gain Amplifier setting
         self.declare_parameter('data_rate', 128) # Samples per second (8, 16, 32, 64, 128, 250, 475, 860)
-        self.declare_parameter('frame_id', 'ads1115_link')
         self.declare_parameter('mock_hardware', False)
 
         # 2. Read Parameters
@@ -81,7 +80,6 @@ class ADS1115Node(Node):
         self.channels = self.get_parameter('channels').value
         self.pga_setting = str(self.get_parameter('pga').value)
         self.data_rate = self.get_parameter('data_rate').value
-        self.frame_id = self.get_parameter('frame_id').value
         mock_mode = self.get_parameter('mock_hardware').value
 
         # Validate channels

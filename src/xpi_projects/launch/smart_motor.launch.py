@@ -19,7 +19,7 @@ def generate_launch_description():
         
         # 2. Encoder
         Node(
-            package='xpi_inputs',
+            package='xpi_realtime',
             executable='rotary_encoder_node',
             name='motor_encoder',
             parameters=[{

@@ -19,12 +19,15 @@ Works with any ALSA-compatible microphone. See the [Audio Hardware Guide](../../
     ```
 2.  **Run Noise Level Monitor:**
     ```bash
-    ros2 launch xpi_sensors audio_level.launch.py
+    ros2 run xpi_sensors audio_level_node
     ```
 3.  **Run Pattern Analyzer (LLM-based):**
     ```bash
-    ros2 launch xpi_llm audio_pattern_analyzer.launch.py
+    ros2 run xpi_llm audio_analyzer_node --ros-args -p llm_provider:=gemini
     ```
+    It records `record_duration` s whenever `/audio_level_node/db` (parameter `db_topic`) rises
+    above `db_threshold` (-30 dB), at most every `cooldown` s, and sends the clip to the LLM.
+    Audio input works with the Gemini API only (`GEMINI_API_KEY` or `api_key`).
 
 ## 📊 Topics
 ### Audio Level Monitor

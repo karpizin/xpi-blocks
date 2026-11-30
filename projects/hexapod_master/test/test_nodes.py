@@ -16,11 +16,11 @@ class TestGaitNode(unittest.TestCase):
         rclpy.shutdown()
 
     def test_node_publication(self):
-        """HexapodGaitNode publishes leg offsets after receiving cmd_vel."""
+        """HexapodGaitNode publishes leg offsets after receiving cmd_vel_safe (the mux output)."""
         node = HexapodGaitNode()
         received = []
         node.create_subscription(Point, '/hexapod/rf/gait_offset', received.append, 10)
-        vel_pub = node.create_publisher(Twist, '/cmd_vel', 10)
+        vel_pub = node.create_publisher(Twist, 'cmd_vel_safe', 10)
 
         msg = Twist()
         msg.linear.x = 0.1

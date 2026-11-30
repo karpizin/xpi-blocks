@@ -20,11 +20,6 @@ def generate_launch_description():
             default_value='1.0',
             description='Polling rate in Hz'
         ),
-        DeclareLaunchArgument(
-            'frame_id',
-            default_value='pms5003_link',
-            description='Frame ID for TF'
-        ),
         
         Node(
             package='xpi_sensors',
@@ -34,7 +29,6 @@ def generate_launch_description():
                 'serial_port': LaunchConfiguration('serial_port'),
                 'baudrate': LaunchConfiguration('baudrate'),
                 'polling_rate': LaunchConfiguration('polling_rate'),
-                'frame_id': LaunchConfiguration('frame_id')
             }],
             output='screen'
         )

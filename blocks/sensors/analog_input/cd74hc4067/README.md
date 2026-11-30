@@ -41,9 +41,8 @@ To use this with a Raspberry Pi, you need an ADC (like **ADS1115**) because the 
     ```
 3.  **Switch to Channel 5:**
     ```bash
-    ros2 service call /analog_mux/select_channel std_srvs/srv/SetBool "{data: true}" # (See usage below)
+    ros2 topic pub --once /analog_mux/select std_msgs/msg/Int32 "{data: 5}"
     ```
-    *Note: We use a custom topic or service to select the channel.*
 
 ## 📐 Implementation Logic
 The node sets the GPIO pins S0-S3 based on the selected channel (0-15):
@@ -54,5 +53,5 @@ The node sets the GPIO pins S0-S3 based on the selected channel (0-15):
 ---
 
 ## 📊 Published Topics & Services
-*   **`~/select_channel`** (Service): Select which analog input (0-15) to route to the ADC.
-*   **`~/current_channel`** (Topic): Publishes the currently active channel.
+*   **`~/select`** (`std_msgs/Int32`, subscribed): Select which analog input (0-15) to route to the ADC.
+*   **`~/current_channel`** (`std_msgs/Int32`, published): The currently active channel.

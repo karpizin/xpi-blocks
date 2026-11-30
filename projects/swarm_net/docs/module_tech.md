@@ -10,7 +10,7 @@ The `Meshtastic Swarm` module is designed to provide decentralized communication
 The system consists of three main layers:
 
 1.  **Hardware Layer**: LoRa radio modules flashed with Meshtastic firmware (Heltec, RAK, etc.).
-2.  **Driver Layer (`blocks/drivers/meshtastic`)**: A Python wrapper around the `meshtastic` library, providing an abstraction from the low-level protocol.
+2.  **Driver Layer (`src/xpi_comms/xpi_comms/meshtastic_driver.py`)**: A Python wrapper around the `meshtastic` library, providing an abstraction from the low-level protocol.
 3.  **Communication Layer (`src/xpi_comms`)**: ROS2 nodes integrating the radio channel into the robot's common data bus.
 
 ---

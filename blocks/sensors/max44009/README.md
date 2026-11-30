@@ -38,7 +38,6 @@ ros2 topic echo /max44009/illuminance
 | `i2c_bus` | int | `1` | I2C bus number. |
 | `i2c_address` | int | `0x4A` | Sensor I2C address (0x4A or 0x4B). |
 | `polling_rate` | float | `5.0` | Hz to poll the sensor. |
-| `mode` | string | `auto` | 'auto' (automatic range) or 'manual'. |
 
 ## 🧩 Topics Interface
 

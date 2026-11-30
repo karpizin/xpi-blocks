@@ -23,11 +23,9 @@ class RCInterpreterNode(Node):
         # 2. Channel Mapping (Indices in msg.axes)
         self.declare_parameter('ch_throttle', 2)  # Typically CH3
         self.declare_parameter('ch_steering', 0)  # Typically CH1
-        self.declare_parameter('ch_yaw', 3)       # Typically CH4
-        self.declare_parameter('ch_pitch', 1)     # Typically CH2
-        
-        # 3. Mixing & Scaling
-        self.declare_parameter('drive_type', 'diff') # arcade, diff, independent
+        # (the other sticks can be bound with switch_bindings)
+
+        # 3. Scaling (the Twist is mixed into wheel speeds by diff_drive_node)
         self.declare_parameter('max_linear_speed', 1.0)
         self.declare_parameter('max_angular_speed', 2.0)
         
@@ -45,13 +43,12 @@ class RCInterpreterNode(Node):
 
         # --- Read Config ---
         self.input_topic = self.get_parameter('input_joy_topic').value
-        self.drive_type = self.get_parameter('drive_type').value
         self.max_lin = self.get_parameter('max_linear_speed').value
         self.max_ang = self.get_parameter('max_angular_speed').value
         self.deadzone = self.get_parameter('deadzone').value
         
         # --- Publishers ---
-        self.cmd_vel_pub = self.create_publisher(Twist, 'cmd_vel', 10)
+        self.cmd_vel_pub = self.create_publisher(Twist, 'cmd_vel/rc', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
         
         # Setup Switch Publishers
         self.switches = []

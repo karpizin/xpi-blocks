@@ -3,7 +3,6 @@ import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Float32
-import math
 
 class CircularMotionNode(Node):
     """
@@ -21,7 +20,7 @@ class CircularMotionNode(Node):
         self.active = False
 
         # 2. Pubs & Subs
-        self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
+        self.cmd_pub = self.create_publisher(Twist, 'cmd_vel/circle', 10)  # cmd_vel_mux input: the e-stop and the priorities apply
         self.create_subscription(Float32, '/hexapod/set_circle_radius', self.radius_callback, 10)
         self.create_subscription(Float32, '/hexapod/set_circle_speed', self.speed_callback, 10)
 

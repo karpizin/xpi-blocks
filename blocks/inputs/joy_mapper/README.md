@@ -4,7 +4,7 @@ The `joy_mapper_node` is a universal translator that converts raw joystick input
 
 ## 🎯 Features
 
-*   **Arcade Drive Mixing:** Automatically converts two axes (e.g., Left Stick Y + Right Stick X) into `geometry_msgs/Twist` (`cmd_vel`) for differential drive robots.
+*   **Arcade Drive Mixing:** Automatically converts two axes (e.g., Left Stick Y + Right Stick X) into `geometry_msgs/Twist` on `cmd_vel/gamepad`, the `gamepad` input (priority 90) of `cmd_vel_mux_node`, for differential drive robots.
 *   **Flexible Button Bindings:**
     *   **Toggle:** Press once to turn ON, press again to turn OFF (e.g., Headlights).
     *   **Momentary:** ON while held, OFF when released (e.g., Horn).
@@ -19,13 +19,17 @@ Configuration is done via a YAML file passed to the node.
 
 ```yaml
 enable_drive: true        # Enable cmd_vel publishing
-drive_type: "arcade"      # Currently only 'arcade' is supported
-axis_linear: 1            # Axis index for Forward/Back speed
-axis_angular: 3           # Axis index for Turning
+drive_type: "arcade"      # 'arcade' (one stick drives, one turns) or 'tank' (one stick per track)
+axis_linear: 1            # arcade: axis index for Forward/Back speed
+axis_angular: 3           # arcade: axis index for Turning
+axis_left: 1              # tank: left track (Left Stick Y)
+axis_right: 4             # tank: right track (Right Stick Y)
 scale_linear: 1.0         # Max linear speed (m/s)
 scale_angular: 1.5        # Max angular speed (rad/s)
 deadzone: 0.05            # Ignore small stick movements
 ```
+In `tank` mode both sticks forward drive straight at `scale_linear`, opposite sticks spin in
+place at `scale_angular`.
 
 ### 2. Bindings
 

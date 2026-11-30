@@ -1,5 +1,84 @@
 # Changelog
 
+## 0.3.0 — 2026-11-30
+
+Docker image: `ghcr.io/karpizin/xpi-blocks:0.3.0`. Safe motion by default, real-time C++ nodes,
+Raspberry Pi 5 GPIO, pinned dependencies, and a large audit pass: parameters, topics and docs are
+now checked against the code by tests (1769 tests).
+
+### ⚠️ Upgrading from 0.2
+- **Motion goes through `cmd_vel_mux_node`.** Velocity sources publish to their own input
+  (`cmd_vel/rc`, `cmd_vel/gamepad`, `cmd_vel/web`, `cmd_vel/ble`, `cmd_vel/gesture`,
+  `cmd_vel/agent`, `cmd_vel/swarm`) and `diff_drive_node` listens only to `cmd_vel_safe`.
+  Without the mux nothing moves: start `rover_tb6612.launch.py`, or add `cmd_vel_mux_node`, or
+  remap your own teleop to an input. Bench test without the mux: `cmd_vel_topic:=cmd_vel/web`.
+- **Hexapod:** teleop publishes on a mux input (e.g. `cmd_vel/web`), not `/cmd_vel`; the gait
+  stands down after 0.5 s without a moving command. Launch files are started by path
+  (`ros2 launch projects/hexapod_master/scripts/hexapod_full.launch.py`).
+- **LLM:** `tool_calling_node` allows no PWM channel until `pwm_allowed_channels` lists some;
+  `mcp_agent_node` `set_led_effect` takes an effect name (`effect: rainbow_cycle`) and its sensor
+  inputs are `*_topic` parameters.
+- **Encoder, steppers, LD19, HX711 are C++** (`xpi_realtime`, same executable names). The encoder
+  counts X4 by default (`mode: 1` for the old scale); A4988 ramps speed changes
+  (`acceleration_rpm_per_s: 0` for instant) and `step_delay_s` defaults to 0.0001; LD19 scans have
+  a fixed `num_bins` (450). The container needs `/dev/gpiochip0` (compose passes it and grants
+  `SYS_NICE` / `rtprio`).
+- **Pi 5 GPIO:** Python GPIO uses gpiozero 2.x on lgpio through `/dev/gpiochip0`, not
+  `/dev/gpiomem`; Ubuntu's python3-gpiozero 1.6 and RPi.GPIO are gone.
+- **Topic and parameter renames:** `bh1750_node` publishes `~/illuminance` (was `/illuminance`);
+  `ble_bridge_node` reads `BatteryState` on `battery_topic`; `swarm_controller_node` reads
+  `NavSatFix` on `gps_topic`; `aruco_tracker_node` reads `image_topic` / `camera_info_topic`;
+  `audio_analyzer_node` reads `db_topic`; `diff_drive_odometry` provides `/odom` for the SLAM
+  nodes. Removed parameters that never worked: `rc_interpreter_node` `ch_yaw`, `ch_pitch`,
+  `drive_type`; `frame_id` of `ads1115`, `anemometer`, `pms5003`, `nfc_reader`; `ble_slam`
+  `base_frame`; `uwb_ranging` `port` (it now needs `simulate:=true`, no DWM1000 driver yet);
+  `dht` `publish_rate` was documented, the parameter is `polling_rate`.
+
+### New
+- **`cmd_vel_mux_node`** (#13, #24): priorities, per-input timeouts and a latched emergency stop
+  (topic, normally-closed GPIO button, `~/release_estop`); **`diff_drive_node`** with
+  acceleration limit and timeout; `rover_tb6612.launch.py`.
+- **Emergency stop everywhere it matters**: LLM tools refuse motion, PWM and relays under the stop
+  (#22); the hexapod gait freezes and lowers all feet, the body holds its pose (#28).
+- **`xpi_realtime`** (#17, #21): C++ rotary encoder (kernel-timestamped edges), A4988/DRV8825 and
+  ULN2003 steppers (real-time step thread, trapezoidal ramp), LD19 lidar (CRC, fixed scan),
+  HX711 (timed clock, disturbed readings rejected), all on libgpiod v1/v2.
+- **Wheel odometry** (#31): `diff_drive_odometry_node`, `/odom` + TF from two encoders.
+- **LoRa** (#19): own SX1276/77/78 driver; the old node imported a library that does not exist.
+- `direct_servo_node` (#29), Telegram `~/notify` (#30), joy_mapper `drive_type: tank` (#27).
+
+### Fixed
+- **Nodes that could not start:** every node of `xpi_navigation`, `xpi_vision` and `xpi_tools`
+  (no `setup.cfg`: `ros2 run` did not find them, #31); `audio_level_node` (#23); meshtastic bridge
+  (modules outside the package, #18); `hdc1080_node`, `rcwl0516_node` entry points (#16).
+- **Wrong data:** BNO055 quaternion order and acceleration without gravity (#30); MCP agent
+  subscribed to topics nobody published and gave humidity 0-1 as percent (#30); declared
+  parameters with no effect in 17 nodes, e.g. MPU9250 address, INA219 shunt calibration, VEML6070 that was
+  never initialised, RTC temperature read from the CPU sensor (#27).
+- **Timing** (#21): SBUS IndexError on the first frame; beat detector and TCS3200 no longer block
+  the executor; WS2812 effect switching; PCA9685 writes a channel in one I2C transaction (#16).
+- **Wiring** (#30, #31): BLE battery telemetry, swarm GPS, ArUco camera topics, audio analyzer
+  input, LED and DAC tools of the MCP agent.
+- **Packaging** (#16, #25): missing ROS dependencies in 9 package.xml files.
+
+### Dependencies and CI
+- Python dependencies pinned per architecture: `requirements-amd64.lock` / `-arm64.lock`
+  generated from `requirements.txt` (#18, #20); one OpenCV (`opencv-contrib-python`); mediapipe
+  0.10.18; the ~20 packages nodes imported but the image lacked.
+- CI (#26, #32): superseded runs cancelled; every node module imported inside the built image;
+  ruff on `projects/`; gpiozero from the lock; `rosdep install` retried after QEMU dpkg crashes.
+- Consistency tests: parameters read are declared and declared ones are used; package.xml matches
+  imports and launch targets; `setup.cfg` per package; default topics of the agent, BLE bridge,
+  swarm and SLAM nodes have a peer; docs (`ros2 run` / `ros2 launch`, links, parameters with
+  defaults, topics) match the code (#23, #25, #27, #29, #30, #31).
+
+### Docs (#29)
+- README: Docker quick start with the released image and explicit devices, safety, C++ nodes,
+  tests; Library Index with Motion & Safety; CONTRIBUTING with the conventions the tests enforce.
+
+Not verified on hardware: the test suite runs every node in mock mode and checks the ROS side,
+not the wiring. A bench checklist is the next step.
+
 ## 0.2.0 — 2026-11-28
 
 First tagged release. Docker image: `ghcr.io/karpizin/xpi-blocks:0.2.0`.

@@ -102,7 +102,7 @@ class GestureControlNode(Node):
         self.swipe_cooldown = 1.0 # Seconds
         
         # Pubs
-        self.pub_twist = self.create_publisher(Twist, 'cmd_vel', 10)
+        self.pub_twist = self.create_publisher(Twist, 'cmd_vel/gesture', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
         self.pub_joy = self.create_publisher(Joy, 'joy', 10)
         self.pub_gesture = self.create_publisher(String, '~/detected_gesture', 10)
         self.pub_debug_img = self.create_publisher(Image, '~/debug_image', 10)

@@ -37,6 +37,11 @@ To use this with a Raspberry Pi, connect the Wind Vane to an **ADS1115 ADC** usi
     ros2 topic echo /wind_vane/direction
     ```
 
+## ⚙️ Parameters
+*   `input_voltage_topic` (default `/ads1115/voltage_ch0`): Float32 voltage from the ADC.
+*   `v_ref` (V, default `3.3`): supply of the pull-up. The direction table is for 3.3 V; the
+    divider is ratiometric, so with the pull-up on 5 V set `v_ref:=5.0`.
+
 ## 📊 Published Topics
 *   `~/direction` ([std_msgs/Float32](http://docs.ros.org/en/api/std_msgs/html/msg/Float32.html)): Wind direction in degrees (0 = North).
 *   `~/cardinal` ([std_msgs/String](http://docs.ros.org/en/api/std_msgs/html/msg/String.html)): Wind direction as text (e.g., "NE", "SSW").

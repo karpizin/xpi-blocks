@@ -23,6 +23,8 @@ class VEML6070Node(Node):
     IT_1   = 0x01 # 1T
     IT_2   = 0x02 # 2T
     IT_4   = 0x03 # 4T
+    # Counts grow with the integration time; the UV level table is for 1T
+    IT_SCALE = {IT_1_2: 0.5, IT_1: 1.0, IT_2: 2.0, IT_4: 4.0}
 
     def __init__(self):
         super().__init__('veml6070_node')
@@ -35,7 +37,10 @@ class VEML6070Node(Node):
 
         bus_id = self.get_parameter('i2c_bus').value
         self.publish_rate = self.get_parameter('publish_rate').value
-        self.it_setting = self.get_parameter('integration_time').value
+        self.it_setting = int(self.get_parameter('integration_time').value)
+        if self.it_setting not in self.IT_SCALE:
+            raise ValueError(f'integration_time must be 0 (1/2T), 1 (1T), 2 (2T) or 3 (4T), '
+                             f'got {self.it_setting}')
         mock_mode = self.get_parameter('mock_hardware').value
 
         # Init I2C
@@ -61,11 +66,14 @@ class VEML6070Node(Node):
     def init_sensor(self):
         if self.bus.mock_mode:
             return
-        # Command byte: bit 1 is Reserved (1), bit 0 is SD (Shutdown)
-# ... (intermediate code)
+        # Command byte: bits 3:2 integration time, bit 1 reserved (1), bit 0 SD (0 = running)
+        self.bus.write_byte(self.ADDR_COMMAND, (self.it_setting << 2) | 0x02)
+        time.sleep(0.2)  # first conversion at 1T with the usual 270k R_SET takes ~125 ms
+
     def get_uv_level(self, raw_value):
-        # Based on Vishay's application note for 1T integration time
-        # Values vary significantly based on integration time and external R_SET
+        # Based on Vishay's application note for 1T integration time (and R_SET 270k);
+        # scaled to 1T first
+        raw_value = raw_value / self.IT_SCALE[self.it_setting]
         if raw_value < 560:
             return "Low"
         if raw_value < 1120:

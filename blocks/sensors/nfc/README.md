@@ -71,8 +71,12 @@ Requires `spidev` and `mfrc522` python library.
 *   `~/tag_detected` (`std_msgs/Bool`): Stays `True` as long as the tag is within range.
 
 ### Parameters
-*   `polling_rate` (float, default: `5.0`): How often to scan for tags.
-*   `i2c_address` (int, default: `0x24`): The I2C address of the PN532.
+*   `polling_rate` (float, default: `2.0`): How often to scan for tags (Hz).
+*   `reset_pin` (int, default: `-1`): BCM pin wired to the PN532 RSTPDN, `-1` = not wired. With
+    it the board gets a hardware reset at start, which recovers a PN532 stuck after a brown-out.
+*   `req_pin` (int, default: `-1`): BCM pin wired to P32/REQ (wake-up), `-1` = not wired.
+
+The PN532 answers at the fixed I2C address 0x24 on bus 1.
 
 ## 💡 Practical Use Cases
 1.  **Charging Station:** Place an NFC tag on the dock. The robot identifies the dock UID to confirm it has reached the correct charging point.
