@@ -89,6 +89,7 @@ adafruit-circuitpython-sgp30
 adafruit-circuitpython-st7735
 adafruit-circuitpython-st7789
 adafruit-circuitpython-tsl2591
+circuitpython-vl53lxcx       # VL53L5CX / VL53L8CX (MIT driver, ships the ST sensor firmware)
 apds9960
 RPLCD
 luma.oled                   # ssd1306

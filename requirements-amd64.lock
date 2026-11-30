@@ -28,6 +28,7 @@ adafruit-blinka==10.4.0
     #   adafruit-circuitpython-tsl2591
     #   adafruit-circuitpython-typing
     #   adafruit-extended-bus
+    #   circuitpython-vl53lxcx
 adafruit-blinka-displayio==2.7.1
     # via
     #   adafruit-circuitpython-bitmap-font
@@ -61,6 +62,7 @@ adafruit-circuitpython-busdevice==5.2.17
     #   adafruit-circuitpython-sgp30
     #   adafruit-circuitpython-tsl2591
     #   adafruit-circuitpython-typing
+    #   circuitpython-vl53lxcx
 adafruit-circuitpython-ccs811==1.3.24
     # via -r requirements.txt
 adafruit-circuitpython-connectionmanager==3.1.8
@@ -87,6 +89,7 @@ adafruit-circuitpython-register==1.13.0
     #   adafruit-circuitpython-ccs811
     #   adafruit-circuitpython-ina219
     #   adafruit-circuitpython-max1704x
+    #   circuitpython-vl53lxcx
 adafruit-circuitpython-requests==4.1.18
     # via adafruit-circuitpython-typing
 adafruit-circuitpython-rgb-display==3.14.6
@@ -156,6 +159,8 @@ cffi==2.1.1
     #   sounddevice
 charset-normalizer==3.5.3
     # via requests
+circuitpython-vl53lxcx==0.0.5
+    # via -r requirements.txt
 click==8.5.1
     # via
     #   huggingface-hub
