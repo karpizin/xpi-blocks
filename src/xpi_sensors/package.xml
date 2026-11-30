@@ -16,6 +16,11 @@
   <depend>std_msgs</depend>
   <!-- gpiozero 2.x comes from requirements.txt (pip): Ubuntu's python3-gpiozero 1.6 has no Pi 5 support -->
 
+  <depend>geometry_msgs</depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>xpi_comms</exec_depend>
+
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
   <test_depend>ament_pep257</test_depend>

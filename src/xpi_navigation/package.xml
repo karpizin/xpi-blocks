@@ -10,6 +10,15 @@
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>xpi_commons</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <depend>geometry_msgs</depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <exec_depend>tf2_ros</exec_depend>
+
   <export>
     <build_type>ament_python</build_type>
   </export>
