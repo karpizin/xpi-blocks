@@ -7,7 +7,7 @@ import time
 
 import rclpy
 from rclpy.node import Node
-from geometry_msgs.msg import Point, Pose, Quaternion
+from geometry_msgs.msg import Point, Pose
 import yaml
 import math
 from xpi_commons.estop import DEFAULT_ESTOP_TOPIC, EstopMonitor
@@ -37,9 +37,8 @@ class HexapodBodyNode(Node):
         self.body_ik = BodyKinematics(self.config)
         self.arm_ik = ManipulatorKinematics(self.config)
         
-        # 2. Interpolator for pose (x, y, z, roll, pitch, yaw)
-        # Initial height is taken from config
-        h = self.config.get('default_height', 0.08)
+        # 2. Interpolator for pose offsets (x, y, z, roll, pitch, yaw) from the neutral pose;
+        # the standing height itself is in the config BodyKinematics reads
         self.pose_interp = Interpolator([0.0, 0.0, 0.0, 0.0, 0.0, 0.0], speed=0.05) 
         
         # 3. Publishers

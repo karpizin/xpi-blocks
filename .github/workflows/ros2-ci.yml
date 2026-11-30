@@ -22,7 +22,7 @@ jobs:
         # Pinned: rules are configured in ruff.toml, a new ruff must not change them silently
         run: pip install ruff==0.16.9
       - name: Run Ruff
-        run: ruff check src/ tests/
+        run: ruff check src/ tests/ projects/
       - name: Python locks match requirements.txt
         run: |
           pip install uv==0.11.32
