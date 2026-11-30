@@ -14,7 +14,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='sht3x_node',
             name='sht3x',
-            namespace='sht3x',
             parameters=[{
                 'i2c_bus': LaunchConfiguration('i2c_bus'),
                 'i2c_address': LaunchConfiguration('i2c_address'),

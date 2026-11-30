@@ -18,7 +18,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='tcs3200_node',
             name='tcs3200',
-            namespace='tcs3200',
             parameters=[{
                 'frequency_scaling': LaunchConfiguration('frequency_scaling'),
                 's0_pin': LaunchConfiguration('s0_pin'),

@@ -15,7 +15,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='analog_mux_4067_node',
             name='analog_mux',
-            namespace='analog_mux',
             parameters=[{
                 's0_pin': LaunchConfiguration('s0_pin'),
                 's1_pin': LaunchConfiguration('s1_pin'),
