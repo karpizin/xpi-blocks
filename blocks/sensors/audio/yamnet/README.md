@@ -20,7 +20,7 @@ Compatible with any microphone (USB or I2S) supported by `audio_level_node`.
     The node will automatically download the `.tflite` model and class map on the first run.
 3.  **Run the Node:**
     ```bash
-    ros2 launch xpi_sensors yamnet.launch.py
+    ros2 run xpi_sensors yamnet_node
     ```
 4.  **Listen for Events:**
     ```bash

@@ -24,24 +24,37 @@ We recommend using [Conventional Commits](https://www.conventionalcommits.org/):
 ## 💻 Code Standards
 
 ### Python (ROS2 Nodes)
-*   Follow **PEP 8** style guide.
+*   Follow **PEP 8**; `ruff check src/ tests/` must pass (rules in `ruff.toml`).
 *   Use `rclpy` best practices.
-*   Avoid hardcoded values; use ROS2 parameters.
+*   Avoid hardcoded values; use ROS2 parameters, and declare every parameter you read. A declared
+    parameter must have an effect (`tests/test_parameters_used.py`).
+*   Hardware nodes take `mock_hardware`; without it a missing device is an error
+    (`xpi_commons.hardware.hardware_unavailable`), never silent simulated data.
+*   Anything that moves the robot publishes `geometry_msgs/Twist` on its own `cmd_vel/<name>`
+    input of `cmd_vel_mux`, never straight to a motor driver.
+*   Timing-critical GPIO (pulse trains, bit-banging, edge counting) belongs in `src/xpi_realtime` (C++).
+*   New Python dependencies go into `requirements.txt`; regenerate the locks with
+    `scripts/update-requirements-lock.sh`. ROS dependencies go into the package's `package.xml`.
 *   Always include clear logging (`self.get_logger().info(...)`).
 
 ### Documentation (The "Block" Standard)
 Every new device driver must include a documentation folder in `blocks/<category>/<device_name>/` containing:
-1.  **README.md**: Overview, wiring table, parameters, and topic interface.
+1.  **README.md**: Overview, wiring table, parameters, and topic interface. Use a parameter table
+    (`| Parameter | Type | Default | Description |`) or `* \`name\` (type, default: \`value\`)`
+    bullets under a "Parameters" heading: `tests/test_docs.py` checks them, the topics and the
+    `ros2 run` / `ros2 launch` commands against the code.
 2.  **Visuals**: Wiring diagrams or photos (if possible).
 
 ## 🚀 Pull Request Process
 
 1.  **Fork the repository** and create your branch from `develop`.
-2.  **Verify on Hardware**: If you are adding a driver, you *must* test it on a physical Raspberry Pi with the actual device.
-3.  **Update Roadmap**: If adding a new device, move it from "Backlog" to "Implemented" in `ROADMAP.md`.
-4.  **Submit PR**: Target your PR to the **develop** branch. Describe what you've added, provide a log of the node running successfully, and link any related issues.
-5.  **Code Review**: At least one maintainer must review and approve your PR before merging into `develop`.
-6.  **Release**: Periodically, `develop` will be merged into `main` for stable releases.
+2.  **Test**: `python -m pytest tests/ projects/hexapod_master/test` (no ROS needed) must pass.
+3.  **Verify on Hardware**: If you are adding a driver, you *must* test it on a physical Raspberry Pi with the actual device.
+4.  **Update Roadmap**: If adding a new device, move it from "Backlog" to "Implemented" in `ROADMAP.md`.
+5.  **Submit PR**: Target your PR to the **develop** branch. Describe what you've added, provide a log of the node running successfully, and link any related issues.
+6.  **Code Review**: At least one maintainer must review and approve your PR before merging into `develop`.
+7.  **Changelog**: Add a line under "Unreleased" in `CHANGELOG.md`; mark changes in behaviour with ⚠️.
+8.  **Release**: Periodically, `develop` will be merged into `main` for stable releases.
 
 ## 🛠 Development Environment
 

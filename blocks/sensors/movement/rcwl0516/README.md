@@ -24,4 +24,4 @@ ros2 run xpi_sensors rcwl0516_node --ros-args -p gpio_pin:=17
 
 ### Parameters
 *   `gpio_pin` (int, default: `17`): GPIO pin connected to OUT.
-*   `active_state` (bool, default: `True`): Logical level for motion.
+*   `pull_up` (bool, default: `False`): internal pull-up on the input. The RCWL-0516 drives OUT high on motion, so leave it off.

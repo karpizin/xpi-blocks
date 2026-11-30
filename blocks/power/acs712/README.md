@@ -36,9 +36,9 @@ ros2 launch xpi_sensors acs712.launch.py
 
 ### 2. Verify Data
 ```bash
-ros2 topic echo /acs712/current
+ros2 topic echo /acs712_interpreter/current_ch0
 ```
-*Output: `sensor_msgs/BatteryState` (current field).*
+*Output: `std_msgs/Float32` in amperes on `~/current_ch<N>` (N = ADC channel).*
 
 ## ⚙️ Logic (How it works)
 The interpreter node uses a linear mapping formula:
@@ -50,4 +50,4 @@ The interpreter node uses a linear mapping formula:
 ## 🧩 Topics Interface
 
 ### Publishers
-*   `~/current` (`sensor_msgs/msg/BatteryState`) - Reports Current in Amps.
+*   `~/current_ch<N>` (`std_msgs/msg/Float32`) - Current in amperes, one topic per configured channel.

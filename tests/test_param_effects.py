@@ -254,3 +254,27 @@ def test_uwb_requires_simulate(ros):
     from xpi_navigation.uwb_ranging_node import UWBRangingNode
     with pytest.raises(RuntimeError, match='simulate'):
         UWBRangingNode()
+
+
+# --- direct GPIO servo ----------------------------------------------------------------------
+
+def test_direct_servo(ros):
+    import math as _m
+    from xpi_actuators.direct_servo_node import DirectServoNode
+    ros.OVERRIDES.update(mock_hardware=True, pin=18, initial_value=0.5)
+    node = DirectServoNode()
+    try:
+        assert node.servo.value == pytest.approx(0.5)
+        node.cmd_callback(Float32(data=3.0))
+        assert node.servo.value == pytest.approx(1.0)              # clamped
+        node.cmd_callback(Float32(data=_m.nan))
+        assert node.servo.value is None                            # detached
+    finally:
+        node.destroy_node()
+
+
+def test_direct_servo_bad_pulses(ros):
+    from xpi_actuators.direct_servo_node import DirectServoNode
+    ros.OVERRIDES.update(mock_hardware=True, min_pulse=0.002, max_pulse=0.001)
+    with pytest.raises(ValueError):
+        DirectServoNode()

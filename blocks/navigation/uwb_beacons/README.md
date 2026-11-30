@@ -30,13 +30,20 @@ ros2 launch xpi_navigation beacon_slam.launch.py
 
 ### 2. Monitor Map
 ```bash
-ros2 topic echo /navigation/beacon_map
+ros2 topic echo /beacon_slam/beacon_map
 ```
 *Output: List of Beacon IDs and their calculated [X, Y] coordinates.*
 
 ## 🧩 Topics Interface
 
+> ⚠️ **Experimental:** there is no DWM1000 driver yet. `uwb_ranging_node` only runs with
+> `simulate:=true` (the launch file sets it) and publishes simulated ranges.
+
 ### Publishers
-*   `~/ranges` (`xpi_interfaces/msg/BeaconRangeArray`) - Raw distances to all visible beacons.
-*   `~/pose` (`geometry_msgs/msg/PoseWithCovarianceStamped`) - Estimated robot position.
-*   `~/map` (`visualization_msgs/msg/MarkerArray`) - Positions of discovered beacons for RViz.
+*   `uwb_ranging_node` `~/raw_ranges` (`std_msgs/msg/String`) - JSON `{"beacon_id": distance_m}`.
+*   `beacon_slam_node` `~/beacon_map` (`std_msgs/msg/String`) - JSON of the beacon IDs and their
+    estimated `[x, y]`.
+
+### Subscribers
+*   `beacon_slam_node` `~/raw_ranges` (remapped to `/uwb_ranging/raw_ranges` by the launch file)
+    and `/odom`.

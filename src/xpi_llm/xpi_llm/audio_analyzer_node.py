@@ -21,6 +21,8 @@ class AudioPatternAnalyzer(Node):
         self.declare_parameter('record_duration', 4.0) # Increased for better context
         self.declare_parameter('cooldown', 5.0) 
         self.declare_parameter('sample_rate', 16000)
+        # Sound level that triggers a recording: audio_level_node publishes it on ~/db
+        self.declare_parameter('db_topic', '/audio_level_node/db')
 
         provider = self.get_parameter('llm_provider').value
         model = self.get_parameter('llm_model').value
@@ -43,7 +45,9 @@ class AudioPatternAnalyzer(Node):
         self.summary_pub = self.create_publisher(String, '~/summary', 10)
 
         # Subscriber to real-time dB level
-        self.db_sub = self.create_subscription(Float32, 'audio_level/db', self.db_callback, 10)
+        # It used to listen to 'audio_level/db', which no node publishes
+        self.db_sub = self.create_subscription(Float32, self.get_parameter('db_topic').value,
+                                               self.db_callback, 10)
 
         self.get_logger().info(f"Audio Pattern Analyzer initialized using {provider}:{self.llm.get_model_name()}")
 

@@ -1,0 +1,20 @@
+"""One servo straight on a GPIO pin: ros2 launch xpi_actuators direct_servo.launch.py pin:=18"""
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        DeclareLaunchArgument('pin', default_value='18', description='BCM pin of the signal wire'),
+        DeclareLaunchArgument('min_pulse', default_value='0.001', description='s at -1.0'),
+        DeclareLaunchArgument('max_pulse', default_value='0.002', description='s at +1.0'),
+        DeclareLaunchArgument('mock_hardware', default_value='false'),
+        Node(package='xpi_actuators', executable='direct_servo_node', name='direct_servo',
+             output='screen',
+             parameters=[{'pin': LaunchConfiguration('pin'),
+                          'min_pulse': LaunchConfiguration('min_pulse'),
+                          'max_pulse': LaunchConfiguration('max_pulse'),
+                          'mock_hardware': LaunchConfiguration('mock_hardware')}]),
+    ])

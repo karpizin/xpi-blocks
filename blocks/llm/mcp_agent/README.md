@@ -84,7 +84,7 @@ then start the agent next to it.
 
 ### 1. Launch the Agent
 ```bash
-ros2 launch xpi_llm mcp_agent.launch.py api_key:="YOUR_GEMINI_API_KEY"
+ros2 run xpi_llm mcp_agent_node --ros-args -p api_key:="YOUR_GEMINI_API_KEY"
 ```
 
 ### 2. Send Natural Language Commands

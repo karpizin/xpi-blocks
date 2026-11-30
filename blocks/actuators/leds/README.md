@@ -46,10 +46,14 @@ Connect the data input of your WS2812 strip to a suitable GPIO pin on the Raspbe
 
 ## 📡 Interface
 ### Subscribers
-*   `~/pixel_<ID>/set_color` (`std_msgs/ColorRGBA`): Sets the color of a specific pixel (ID from 0 to `led_count-1`).
-    *   `r, g, b` values (0.0 to 1.0) for Red, Green, Blue.
-    *   `a` (alpha) value (0.0 to 1.0) is used for White component for RGBW strips (or acts as brightness).
-*   `~/strip/set_color` (`std_msgs/ColorRGBA`): Sets all pixels on the strip to the given color.
+*   `~/set_color` (`std_msgs/ColorRGBA`): base color of the current effect (`r, g, b` 0.0 to 1.0;
+    `a` is ignored). With the default effect `solid` the whole strip takes that color.
+*   `~/set_effect` (`std_msgs/String`): animation by name (`solid`, `blink`, `rainbow_cycle`,
+    `fire`, `meteor_rain`, ...; the full list is in [WS2812 effects](ws2812_effects/README.md)).
+*   `~/set_speed` (`std_msgs/Float32`): animation speed factor.
+*   `/audio/beat` (`std_msgs/Float32`): beat intensity for the music-reactive effects.
+
+Single pixels are not addressable over ROS: the node renders effects.
 
 ### Parameters
 *   `led_count` (int, default: `30`): Number of LEDs in your strip.
@@ -61,17 +65,19 @@ Connect the data input of your WS2812 strip to a suitable GPIO pin on the Raspbe
 *   `led_channel` (int, default: `0`): PWM channel (0 or 1).
 *   `mock_hardware` (bool, default: `false`): Run in mock mode.
 *   `update_rate` (float, default: `30.0`): Internal update rate for `strip.show()`.
+*   `initial_effect` (string, default: `solid`), `initial_speed` (float, default: `1.0`),
+    `initial_color` (int list, default: `[0, 0, 0]`, 0-255): state at start.
 
 ## ✅ Verification
 1.  Launch the driver with your WS2812 strip connected and powered.
 2.  Send commands:
-    *   Set pixel 0 to red:
-        ```bash
-        ros2 topic pub --once /ws2812_strip_driver/pixel_0/set_color std_msgs/msg/ColorRGBA "{r: 1.0, g: 0.0, b: 0.0, a: 0.0}"
-        ```
     *   Set the whole strip to blue:
         ```bash
-        ros2 topic pub --once /ws2812_strip_driver/strip/set_color std_msgs/msg/ColorRGBA "{r: 0.0, g: 0.0, b: 1.0, a: 0.0}"
+        ros2 topic pub --once /ws2812_strip_driver/set_color std_msgs/msg/ColorRGBA "{r: 0.0, g: 0.0, b: 1.0, a: 0.0}"
+        ```
+    *   Start an animation:
+        ```bash
+        ros2 topic pub --once /ws2812_strip_driver/set_effect std_msgs/msg/String "{data: rainbow_cycle}"
         ```
     You should see the LEDs change color.
 

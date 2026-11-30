@@ -65,7 +65,7 @@ ros2 launch xpi_sensors dht.launch.py sensor_type:=DHT11 gpio_pin:=17
 ### Parameters
 *   `sensor_type` (string, default: `DHT22`): `DHT11` or `DHT22`.
 *   `gpio_pin` (int, default: `4`): BCM GPIO pin number.
-*   `publish_rate` (float, default: `0.5`): **Important!** 
+*   `polling_rate` (float, default: `0.5`, Hz): **Important!** 
     *   DHT22 requires at least 2 seconds between reads (Max 0.5Hz).
     *   DHT11 requires at least 1 second (Max 1.0Hz).
     *   Setting this higher will cause read failures.

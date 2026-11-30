@@ -49,9 +49,9 @@ If you are strictly using a Pi Camera on a new OS and want the best performance,
 
 ### 1. Launch the Camera
 ```bash
-ros2 launch camera.launch.py
+ros2 launch xpi_sensors camera.launch.py
 ```
-*(Copy `camera.launch.py` from this folder to your workspace or run it directly)*
+*(`v4l2_camera` is not in the Docker image: `sudo apt install ros-humble-v4l2-camera`.)*
 
 ### 2. Verify Output
 List the topics. You should see raw images and compressed streams.

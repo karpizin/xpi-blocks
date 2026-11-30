@@ -2,7 +2,7 @@
 
 This block allows you to control a single servo motor directly from a Raspberry Pi GPIO pin, without needing an external driver board (like PCA9685).
 
-It uses software PWM (via `gpiozero`), which is perfect for non-critical applications like moving a camera mount, a latch, or a flag.
+It uses software PWM (gpiozero `Servo` on lgpio, `direct_servo_node`), which is perfect for non-critical applications like moving a camera mount, a latch, or a flag.
 
 ## 📦 Bill of Materials
 *   Raspberry Pi
@@ -19,7 +19,7 @@ Connect the Servo directly to the Pi headers:
 *Warning: For large servos (like MG996R) or under heavy load, POWER THE SERVO EXTERNALLY. The Pi's 5V rail has limited current.*
 
 ## 🚀 Quick Start
-1.  **Build the workspace:**
+1.  **Build the workspace** (not needed in the Docker image):
     ```bash
     colcon build --packages-select xpi_actuators
     source install/setup.bash
@@ -45,15 +45,16 @@ Connect the Servo directly to the Pi headers:
 ### Topics
 | Topic | Type | Direction | Description |
 | :--- | :--- | :--- | :--- |
-| `~/cmd` | `std_msgs/Float32` | Input | Target position. Range: `[-1.0, 1.0]`. |
+| `~/cmd` | `std_msgs/Float32` | Input | Target position. Range: `[-1.0, 1.0]` (clamped); `NaN` stops the pulses (servo limp). |
 
 ### Parameters
 *   `pin` (int, default: `18`): GPIO pin connected to signal.
 *   `min_pulse` (float, default: `0.001`): Min pulse width (1ms).
 *   `max_pulse` (float, default: `0.002`): Max pulse width (2ms).
 *   `initial_value` (float, default: `0.0`): Startup position.
+*   `mock_hardware` (bool, default: `false`): simulated GPIO.
 
 ## ⚠️ Troubleshooting
 *   **Jitter:** The servo twitches or shakes.
     *   *Cause:* Software PWM on Linux is not real-time. System load affects timing.
-    *   *Fix:* Use the `pigpio` pin factory for better stability (requires `pigpiod` daemon running), or switch to the [PCA9685 Hardware Driver](../README.md).
+    *   *Fix:* switch to the [PCA9685 Hardware Driver](../README.md), which makes the pulses in hardware.
