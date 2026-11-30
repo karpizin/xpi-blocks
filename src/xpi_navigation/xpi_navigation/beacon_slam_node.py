@@ -3,7 +3,7 @@ import rclpy
 from rclpy.node import Node
 import numpy as np
 from scipy.optimize import minimize
-from geometry_msgs.msg import PoseWithCovarianceStamped
+from nav_msgs.msg import Odometry
 from std_msgs.msg import String # For simplified map output in v1
 import json
 
@@ -22,7 +22,10 @@ class BeaconSLAMNode(Node):
         # Sub/Pub
         self.create_subscription(String, '~/raw_ranges', self.cb_ranges, 10)
         # We also need odom to know how robot moves between pings
-        self.create_subscription(PoseWithCovarianceStamped, '/odom', self.cb_odom, 10)
+        # nav_msgs/Odometry, e.g. from diff_drive_odometry_node (it was PoseWithCovarianceStamped,
+        # which nothing publishes on /odom)
+        self.declare_parameter('odom_topic', '/odom')
+        self.create_subscription(Odometry, self.get_parameter('odom_topic').value, self.cb_odom, 10)
         
         self.map_pub = self.create_publisher(String, '~/beacon_map', 10)
         

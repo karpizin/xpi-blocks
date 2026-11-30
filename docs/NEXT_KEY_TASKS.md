@@ -30,7 +30,7 @@ This document outlines important tasks that require further attention or clarifi
 (priorities, emergency stop), hexapod IK and gaits, encoder and stepper nodes in C++.
 
 **Open:**
-*   Odometry (`nav_msgs/Odometry` + TF) for diff-drive from the encoder counts; omni-drive bases.
+*   Omni-drive bases (diff-drive wheel odometry: `diff_drive_odometry_node`).
 *   Inverse kinematics for simple manipulators outside the hexapod.
 
 ## 4. Hardware Verification

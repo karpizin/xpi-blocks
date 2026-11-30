@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed: xpi_navigation, xpi_vision and xpi_tools nodes could not be started
+- Their packages had no `setup.cfg`, so colcon installed the executables in `bin/` instead of
+  `lib/<package>`, where `ros2 run` and `ros2 launch` look: every node of the three packages was
+  "not found" (beacon/BLE SLAM, BLE ranging, optical flow, UWB, ArUco, xpi-top).
+  `tests/test_package_manifests.py` checks the `setup.cfg` of every Python package.
+
 ### Fixed: topics nobody published
 - `ble_bridge_node` battery telemetry read a Float32 on `/battery/voltage`, which no node
   publishes. It reads `sensor_msgs/BatteryState` on `battery_topic` (default
@@ -15,6 +21,10 @@
   without a remap. `image_topic` / `camera_info_topic` default to `camera.launch.py`'s
   `/camera/image_raw` and `/camera/camera_info`; an uncalibrated camera (K = 0) no longer replaces
   the default intrinsics with zeros.
+- New `diff_drive_odometry_node` + `diff_drive_odometry.launch.py` (xpi_navigation): `/odom`
+  (`nav_msgs/Odometry`) and TF `odom` → `base_link` from two wheel encoders. Nothing in the
+  repository published `/odom` before. `beacon_slam_node` reads it as `nav_msgs/Odometry` on
+  `odom_topic` (it expected PoseWithCovarianceStamped).
 
 ### Fixed: Telegram notifications
 - `telegram_bot_node` `~/notify` did nothing (empty callback with a TODO). The text is now sent to

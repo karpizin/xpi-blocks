@@ -12,6 +12,7 @@ This index provides direct links to the documentation for every implemented bloc
 ## 🛑 Motion & Safety
 *   **[cmd_vel Mux & Emergency Stop](../blocks/actuators/cmd_vel_mux/README.md)** - Priorities between velocity sources, timeouts, latched e-stop (topic / GPIO button / release service).
 *   **[Differential Drive](../blocks/actuators/diff_drive/README.md)** - Twist from the mux to two wheel speeds, with acceleration limit and command timeout.
+*   **[Wheel Odometry](../blocks/navigation/wheel_odometry/README.md)** - `/odom` and TF from two wheel encoders.
 *   **[Real-time C++ nodes (`xpi_realtime`)](../src/xpi_realtime/README.md)** - Encoder, steppers, HX711, LD19 with libgpiod and real-time threads.
 
 ## 🛠 Developer Tools
