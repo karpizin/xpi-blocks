@@ -12,7 +12,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='mpu9250_node',
             name='mpu9250',
-            namespace='mpu9250',
             parameters=[{
                 'publish_rate': LaunchConfiguration('publish_rate'),
                 'mock_hardware': LaunchConfiguration('mock_hardware'),

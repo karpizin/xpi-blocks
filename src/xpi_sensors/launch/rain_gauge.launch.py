@@ -13,7 +13,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='rain_gauge_node',
             name='rain_gauge',
-            namespace='rain_gauge',
             parameters=[{
                 'gpio_pin': LaunchConfiguration('gpio_pin'),
                 'mm_per_pulse': LaunchConfiguration('mm_per_pulse'),

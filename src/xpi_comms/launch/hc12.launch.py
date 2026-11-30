@@ -14,7 +14,6 @@ def generate_launch_description():
             package='xpi_comms',
             executable='hc12_node',
             name='hc12',
-            namespace='hc12',
             parameters=[{
                 'port': LaunchConfiguration('port'),
                 'baudrate': LaunchConfiguration('baudrate'),

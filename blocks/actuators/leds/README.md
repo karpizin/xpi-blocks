@@ -1,6 +1,24 @@
-# WS2812 / NeoPixel Addressable RGB LED Strip Driver
+# Addressable LED Strip Driver (WS2812, SK6812 RGBW, APA102, SK9822)
 
-This block provides a ROS2 driver for controlling WS2812B (also known as NeoPixel) addressable RGB LED strips. It uses the `rpi_ws281x` library for efficient low-level control.
+This block provides a ROS2 driver for addressable LED strips, with the [effect library](ws2812_effects/README.md):
+
+| `strip_type` | Chips | Wires | Library | Default `color_order` |
+| :--- | :--- | :--- | :--- | :--- |
+| `ws2812` (default) | WS2812/WS2812B (NeoPixel), WS2811, SK6812 RGB | data | `rpi_ws281x` | `GRB` |
+| `sk6812_rgbw` | SK6812 RGBW (an extra white LED per pixel) | data | `rpi_ws281x` | `GRB` (+W) |
+| `apa102` | APA102 / APA102C (DotStar), HD107S | data + clock (SPI) | `spidev` | `BGR` |
+| `sk9822` | SK9822 (APA102 clone) | data + clock (SPI) | `spidev` | `BGR` |
+
+*   **Color order:** strips are sold with the channels in different orders. If red shows as green,
+    set `color_order` (e.g. `RGB`, `GRB`, `BGR`, `BRG`, `RBG`, `GBR`).
+*   **RGBW:** effects produce RGB; with `white_mode: extract` the grey part of each color goes to
+    the white LED (pure white uses only the white LED: brighter and less current), with `off` the
+    white LED stays dark.
+*   **APA102 / SK9822** need no precise timing (they have a clock line), so they run on any Pi,
+    the Pi 5 included, without root: only the `spi` group. They also have a 5-bit global
+    brightness: `led_brightness` sets it, which keeps the full 8-bit color resolution when dim.
+    The frame works for both chips (the SK9822 needs an extra zero "reset" frame to show the data;
+    the APA102 ignores it).
 
 ## ⚠️ Important Considerations ⚠️
 *   **Real-time Requirements:** `rpi_ws281x` library requires precise timing provided by the Raspberry Pi's PWM or PCM peripheral. It often needs to be run with root privileges or specific user permissions.
@@ -21,7 +39,21 @@ This block provides a ROS2 driver for controlling WS2812B (also known as NeoPixe
 *   **Optional:** Logic Level Shifter (e.g., 74AHCT125 or 74HCT245)
 
 ## 🔌 Wiring
-Connect the data input of your WS2812 strip to a suitable GPIO pin on the Raspberry Pi.
+**APA102 / SK9822** (SPI, enable it with `raspi-config` → Interface Options → SPI):
+
+| Strip pin | Raspberry Pi | Note |
+|---|---|---|
+| VCC (5V) | **Separate 5V PSU +** | |
+| GND | PSU − and Pi GND | Common ground |
+| DI / SDI (data) | GPIO 10 (MOSI, pin 19) | Through a 5 V level shifter (74AHCT125) for reliable long runs |
+| CI / CKI (clock) | GPIO 11 (SCLK, pin 23) | Same level shifter |
+
+```bash
+ros2 launch xpi_actuators ws2812.launch.py strip_type:=apa102 led_count:=60
+```
+In Docker add `/dev/spidev0.0` to `devices:`.
+
+**WS2812 / SK6812:** connect the data input of your strip to a suitable GPIO pin on the Raspberry Pi.
 
 | WS2812 Strip Pin | Raspberry Pi GPIO (BCM) | Note                                      |
 |------------------|-------------------------|-------------------------------------------|
@@ -49,13 +81,19 @@ Connect the data input of your WS2812 strip to a suitable GPIO pin on the Raspbe
 *   `~/set_color` (`std_msgs/ColorRGBA`): base color of the current effect (`r, g, b` 0.0 to 1.0;
     `a` is ignored). With the default effect `solid` the whole strip takes that color.
 *   `~/set_effect` (`std_msgs/String`): animation by name (`solid`, `blink`, `rainbow_cycle`,
-    `fire`, `meteor_rain`, ...; the full list is in [WS2812 effects](ws2812_effects/README.md)).
+    `fire`, `meteor_rain`, ...; the full list is in [WS2812 effects](ws2812_effects/README.md),
+    and on the latched topic `~/available_effects`). An unknown name is refused with a warning.
 *   `~/set_speed` (`std_msgs/Float32`): animation speed factor.
-*   `/audio/beat` (`std_msgs/Float32`): beat intensity for the music-reactive effects.
+*   `/audio/beat` (`std_msgs/Float32`, parameter `beat_topic`): beat intensity for the music-reactive effects.
 
 Single pixels are not addressable over ROS: the node renders effects.
 
 ### Parameters
+*   `strip_type` (string, default: `ws2812`): `ws2812`, `sk6812_rgbw`, `apa102` or `sk9822` (table above).
+*   `color_order` (string, default: `''`): Channel order of the chip; `''` = the usual one for the type.
+*   `white_mode` (string, default: `extract`): RGBW only: `extract` or `off`.
+*   `spi_bus` (int, default: `0`), `spi_device` (int, default: `0`): APA102/SK9822: `/dev/spidev<bus>.<device>`.
+*   `spi_speed_hz` (int, default: `4000000`): APA102/SK9822 clock. Lower it (1–2 MHz) for long strips or long wires.
 *   `led_count` (int, default: `30`): Number of LEDs in your strip.
 *   `led_pin` (int, default: `18`): BCM GPIO pin. Recommended: `18` (PWM0) or `10` (PCM).
 *   `led_freq_hz` (int, default: `800000`): Signal frequency (800kHz is standard).

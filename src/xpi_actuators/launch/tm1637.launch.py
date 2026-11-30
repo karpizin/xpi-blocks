@@ -5,6 +5,9 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument('display_type', default_value='clock',
+                              description='clock (colon after the 2nd digit) or decimal (decimal points)'),
+        DeclareLaunchArgument('clock_at_start', default_value='false', description='Show the time at start'),
         DeclareLaunchArgument(
             'clk_pin',
             default_value='23', # BCM GPIO pin for CLK
@@ -46,7 +49,9 @@ def generate_launch_description():
                 'brightness': LaunchConfiguration('brightness'),
                 'mock_hardware': LaunchConfiguration('mock_hardware'),
                 'display_digits': LaunchConfiguration('display_digits'),
-                'default_text': LaunchConfiguration('default_text')
+                'default_text': LaunchConfiguration('default_text'),
+                'display_type': LaunchConfiguration('display_type'),
+                'clock_at_start': LaunchConfiguration('clock_at_start'),
             }],
             output='screen'
         )

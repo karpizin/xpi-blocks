@@ -74,7 +74,7 @@ class LEDBarNode(Node):
         count = min(max(0, msg.data), len(self.pins))
         # LEDBarGraph value property expects a float from 0.0 to 1.0
         self.led_bar.value = count / len(self.pins)
-        self.get_logger().info(f'LEDBar: Set {count} LEDs ON. Normalized value: {self.led_bar.value:.2f}')
+        self.get_logger().debug(f'LEDBar: Set {count} LEDs ON. Normalized value: {self.led_bar.value:.2f}')
 
     def set_individual_callback(self, msg: Int8MultiArray):
         """Sets the state of individual LEDs based on an array."""
@@ -89,7 +89,7 @@ class LEDBarNode(Node):
                 self.led_bar.leds[i].on()
             else:
                 self.led_bar.leds[i].off()
-        self.get_logger().info(f'LEDBar: Set individual LED states: {msg.data}')
+        self.get_logger().debug(f'LEDBar: Set individual LED states: {msg.data}')
 
     def destroy_node(self):
         if self.led_bar:
