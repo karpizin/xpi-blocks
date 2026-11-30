@@ -13,7 +13,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='tf_lidar_node',
             name='tf_lidar',
-            namespace='tf_lidar',
             parameters=[{
                 'port': LaunchConfiguration('port'),
                 'model': LaunchConfiguration('model'),

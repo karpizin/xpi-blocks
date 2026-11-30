@@ -13,7 +13,6 @@ def generate_launch_description():
             package='xpi_actuators',
             executable='mcp23017',
             name='mcp23017',
-            namespace='mcp23017',
             parameters=[{
                 'i2c_address': LaunchConfiguration('i2c_address'),
                 'publish_rate': LaunchConfiguration('publish_rate'),

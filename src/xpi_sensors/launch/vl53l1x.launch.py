@@ -14,7 +14,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='vl53l1x_node',
             name='vl53l1x',
-            namespace='vl53l1x',
             parameters=[{
                 'i2c_bus': LaunchConfiguration('i2c_bus'),
                 'publish_rate': LaunchConfiguration('publish_rate'),

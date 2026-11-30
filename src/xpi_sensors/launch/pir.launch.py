@@ -13,7 +13,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='pir_node',
             name='pir',
-            namespace='pir',
             parameters=[{
                 'gpio_pin': LaunchConfiguration('gpio_pin'),
                 'publish_rate': LaunchConfiguration('publish_rate'),
