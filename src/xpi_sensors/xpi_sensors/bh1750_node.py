@@ -48,7 +48,7 @@ class BH1750Node(Node):
             self.mode = self.CONTINUOUS_HIGH_RES_MODE
 
         # Publisher
-        self.pub = self.create_publisher(Illuminance, 'illuminance', 10)
+        self.pub = self.create_publisher(Illuminance, '~/illuminance', 10)
         
         # Initialize I2C
         try:
