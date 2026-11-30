@@ -14,8 +14,15 @@
   <exec_depend>xpi_commons</exec_depend>
   <depend>sensor_msgs</depend>
   <exec_depend>joy</exec_depend>
-  <exec_depend>joy_linux</exec_depend> # For Linux-specific joy node
+  <exec_depend>joy_linux</exec_depend>  <!-- Linux-specific joy node -->
   <exec_depend>python3-serial</exec_depend>
+
+  <exec_depend>ament_index_python</exec_depend>
+  <depend>geometry_msgs</depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <depend>rcl_interfaces</depend>
+  <depend>std_msgs</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

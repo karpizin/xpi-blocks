@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+- Missing ROS dependencies in 9 package.xml files (`std_msgs`, `geometry_msgs`, `sensor_msgs`,
+  `nav_msgs`, `rcl_interfaces`, `cv_bridge`, `ament_index_python`, `tf2_ros`, `launch`,
+  `launch_ros`, `xpi_comms` for the EPEver launch file): rosdep on a clean machine did not install
+  them. `tests/test_package_manifests.py` now checks package.xml against the imports and the
+  launch-file targets. `slam_toolbox` and `rviz2` (only `slam.launch.py`) stay optional.
+
 ### ⚠️ Motion goes through cmd_vel_mux by default
 - Velocity sources publish to their mux input instead of `cmd_vel`: `rc_interpreter` →
   `cmd_vel/rc`, `joy_mapper` → `cmd_vel/gamepad`, `web_joystick` → `cmd_vel/web`,
