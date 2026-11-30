@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### New sensors
+- **LTR-390UV-01** (`ltr390_node`, `ltr390.launch.py`): UV index (`~/uv_index`) and lux
+  (`~/illuminance`); alternates UV and visible measurements (`mode: both | uv | light`), gain
+  ×1–×18, 13–20 bit, cover `window_factor`; part ID checked at start.
+- **VEML7700** (`veml7700_node`, `veml7700.launch.py`): lux (`~/illuminance`) and white channel,
+  auto range over gain and integration time (about 0.004–120 000 lux), Vishay's non-linearity
+  correction above 1000 lux.
+- Both use their own register drivers on smbus2 (`xpi_sensors/ltr390.py`, `veml7700.py`), no new
+  dependency, with a simulated sensor for `mock_hardware:=true`.
+
+### Piper TTS no longer blocks
+- `piper_tts_node` spoke inside the `~/say` callback: the node was stuck for the whole phrase and
+  nothing could interrupt it. Speech now runs in its own thread with a queue (`queue_size`);
+  new `~/say_now` (interrupt and speak), `~/stop` and `~/speaking` (Bool, to mute a microphone).
+  Block README added.
+
+### ADS1115 reads in its own thread
+- `ads1115_node` waited for every conversion (1/data_rate, ~8 ms at 128 SPS) inside its timer
+  callback, holding the executor for channels × that each period. A reader thread now does the
+  sweeps. A channel that fails to read is no longer published as 0 V (skipped; NaN in
+  `~/all_voltages`).
+- ⚠️ Invalid `channels`, `pga` or `data_rate`, or a sweep longer than the publish period, now stop
+  the node with an error instead of falling back to defaults.
+
 ### Gesture control on the MediaPipe Tasks API
 - `gesture_control_node` used `mp.solutions.hands`, removed in MediaPipe 0.10.30. It now uses
   `HandLandmarker` (Tasks API, VIDEO mode), which works on the pinned 0.10.18 and newer releases.
