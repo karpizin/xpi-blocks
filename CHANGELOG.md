@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### BLE SLAM: mapping mode on a pose graph
+- `ble_slam_node` MAPPING was a placeholder (it only stored the odometry, without limit). It now
+  runs range-only SLAM on a sliding-window pose graph (`range_pose_graph.py`): keyframe positions
+  and beacon positions from odometry and RSSI range constraints, solved with `least_squares`
+  (Huber loss). New beacons are added once heard from 4 keyframes off a straight line; beacons in
+  `beacons_file` stay fixed; `save_beacons_file` writes the map for LOCALIZATION on shutdown.
+  `~/pose` carries the solver's covariance (it was a constant 0.5) and, in MAPPING, the odometry
+  heading; `~/mapped_beacons` is published.
+- New parameters: `ranges_topic` (was hard-coded), `window_size`, `keyframe_distance`, `odom_noise`,
+  `range_sigma`, `range_sigma_rel`, `init_spread`, `save_beacons_file`. LOCALIZATION weights ranges
+  by distance and uses a Huber loss.
+- ⚠️ LOCALIZATION without a `beacons_file` of 3+ beacons, a missing file, or an unknown `mode` now
+  stop the node with an error (it used to run without ever publishing).
+
 ## 0.3.0 — 2026-11-30
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.3.0`. Safe motion by default, real-time C++ nodes,
