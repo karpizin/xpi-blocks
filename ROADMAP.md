@@ -42,6 +42,8 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **Sensirion SGP30 Gas/eCO2 (I2C)** -> `xpi_sensors/sgp30_node`
 *   **PMS5003 Dust Sensor (PM1.0/2.5/10)** -> `xpi_sensors/pms5003_node`
 *   **VEML6070 (UV Light)** -> `xpi_sensors/veml6070_node`
+*   **LTR-390 (UV Index + Light)** -> `xpi_sensors/ltr390_node`
+*   **VEML7700 (High Accuracy Ambient Light)** -> `xpi_sensors/veml7700_node`
 *   **Analog Sensor Interpreter (via ADS1115)** -> `xpi_sensors/analog_sensor_interpreter`
 
 ### Sensors (Motion, Distance & Lidar)
