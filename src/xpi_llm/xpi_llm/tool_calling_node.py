@@ -30,9 +30,10 @@ class ToolCallingNode(Node):
         # Topic of the PCA9685 driver: /pwm_driver/cmd with pca9685.launch.py,
         # /pca9685_node/cmd with `ros2 run`.
         self.declare_parameter('pwm_topic', '/pwm_driver/cmd')
-        # PCA9685 channels the LLM may set. Leave out channels with an ESC or a drive motor:
-        # those must be commanded through cmd_vel_mux, which the e-stop stops.
-        self.declare_parameter('pwm_allowed_channels', list(range(16)),
+        # PCA9685 channels the LLM may set: none until listed (e.g. [0, 1] for two servos).
+        # Never list a channel with an ESC or a drive motor: motion goes through cmd_vel_mux,
+        # which the e-stop stops.
+        self.declare_parameter('pwm_allowed_channels', [],
                                ParameterDescriptor(dynamic_typing=True))
         # While cmd_vel_mux reports an emergency stop, PWM changes and relays ON are refused.
         self.declare_parameter('estop_topic', DEFAULT_ESTOP_TOPIC)
@@ -44,6 +45,8 @@ class ToolCallingNode(Node):
         self.response_topic = self.get_parameter('response_topic').value
         allowed = self.get_parameter('pwm_allowed_channels').value or []
         self.pwm_allowed = {int(c) for c in allowed if 0 <= int(c) <= 15}
+        if not self.pwm_allowed:
+            self.get_logger().info('set_pwm_channel is off: no PCA9685 channel in pwm_allowed_channels')
         self.estop = EstopMonitor(self, self.get_parameter('estop_topic').value)
 
         # 3. Initialize LLM Client
@@ -116,13 +119,17 @@ class ToolCallingNode(Node):
             }
         )
 
-        # Tool 2: Set PCA9685 PWM Channel (e.g., for Servos or LED brightness)
+        # Tool 2: Set PCA9685 PWM Channel (e.g., for Servos or LED brightness).
+        # Offered only when channels are allowed: the model is not shown a tool it may not use.
+        if not self.pwm_allowed:
+            return tools_list
         tools_list.append(
             {
                 "type": "function",
                 "function": {
                     "name": "set_pwm_channel",
-                    "description": "Sets the PWM duty cycle for a specific channel on the PCA9685 driver. Used for controlling servos or LED brightness.",
+                    "description": ("Sets the PWM duty cycle for a specific channel on the PCA9685 driver. Used for controlling servos or LED brightness. "
+                                    f"Allowed channels: {sorted(self.pwm_allowed)}."),
                     "parameters": {
                         "type": "object",
                         "properties": {

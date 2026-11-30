@@ -71,7 +71,7 @@ def diff(ros):
         node = DiffDriveNode()
         left = next(p for p in node.publishers_ if p.topic == node.get_parameter('left_topic').value)
         right = next(p for p in node.publishers_ if p.topic == node.get_parameter('right_topic').value)
-        cmd = next(s for s in node.subscriptions_ if s.topic == 'cmd_vel').callback
+        cmd = next(s for s in node.subscriptions_ if s.topic == 'cmd_vel_safe').callback
         return node, cmd, left, right
     return make
 

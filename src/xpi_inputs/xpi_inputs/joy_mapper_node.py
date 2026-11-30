@@ -42,7 +42,7 @@ class JoyMapperNode(Node):
 
         # --- Setup Drive Publisher ---
         if self.drive_enabled:
-            self.pub_cmd_vel = self.create_publisher(Twist, 'cmd_vel', 10)
+            self.pub_cmd_vel = self.create_publisher(Twist, 'cmd_vel/gamepad', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
             self.get_logger().info("Drive mixing enabled (cmd_vel)")
 
         # --- Subscribe to Joy input ---
