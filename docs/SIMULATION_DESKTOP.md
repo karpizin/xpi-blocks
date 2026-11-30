@@ -37,7 +37,7 @@ docker compose -f docker-compose.sim.yml up -d
 
 ### Enter the Container
 ```bash
-docker exec -it xpi_sim bash
+docker exec -it -u xpi xpi_sim bash
 ```
 
 ---
@@ -90,5 +90,5 @@ ros2 topic pub --once /hexapod/target_heading std_msgs/msg/Float32 "{data: 1.57}
 ## 🎯 Summary of Commands
 1.  **Host:** `xhost +local:docker`
 2.  **Start:** `docker compose -f docker-compose.sim.yml up -d`
-3.  **Simulate:** `docker exec -it xpi_sim ros2 launch projects/hexapod_master/scripts/gazebo.launch.py`
-4.  **Test:** `docker exec -it xpi_sim bash projects/hexapod_master/scripts/demos/run_all_tests.sh`
+3.  **Simulate:** `docker exec -it -u xpi xpi_sim /entrypoint.sh ros2 launch projects/hexapod_master/scripts/gazebo.launch.py`
+4.  **Test:** `docker exec -it -u xpi xpi_sim /entrypoint.sh bash projects/hexapod_master/scripts/demos/run_all_tests.sh`
