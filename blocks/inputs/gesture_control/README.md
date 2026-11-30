@@ -1,6 +1,6 @@
 # Gesture Control (MediaPipe)
 
-This block enables you to control your robot using hand gestures captured by a camera. It uses Google's MediaPipe Hands for robust, real-time skeleton tracking (CPU-optimized).
+This block enables you to control your robot using hand gestures captured by a camera. It uses Google's MediaPipe Hand Landmarker (Tasks API) for robust, real-time skeleton tracking (CPU-optimized).
 
 ![Hand Gestures](https://mediapipe.dev/images/mobile/hand_tracking_3d_android_gpu.gif)
 
@@ -16,11 +16,16 @@ This block enables you to control your robot using hand gestures captured by a c
 
 ### 1. Requirements
 *   **Camera:** USB Webcam or CSI Camera running a ROS2 node (e.g., `v4l2_camera`, `usb_cam`).
-*   **Dependencies:** `mediapipe` (`>=0.10.9,<0.10.30`), `opencv-python`.
-    *   The node uses the legacy `mp.solutions.hands` API, which MediaPipe removed in 0.10.30. On a Raspberry Pi (aarch64, Python 3.10) pip resolves this to 0.10.18, the last release with Pi wheels:
-        ```bash
-        pip install "mediapipe>=0.10.9,<0.10.30"
-        ```
+*   **Dependencies:** `mediapipe` 0.10.9 or newer (the project pins 0.10.18, the last release with Raspberry Pi wheels for Python 3.10). The node uses the Tasks API (`HandLandmarker`), so it also works with MediaPipe 0.10.30+, which removed the legacy `mp.solutions` API.
+*   **Model:** `hand_landmarker.task` (7.8 MB). The Docker image has it at `/opt/xpi/models/hand_landmarker.task` (the default `model_path`). Elsewhere, download it and pass the path:
+    ```bash
+    mkdir -p ~/models
+    curl -fL -o ~/models/hand_landmarker.task \
+      https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+    ros2 run xpi_inputs gesture_control_node --ros-args -p model_path:=$HOME/models/hand_landmarker.task
+    ```
+    Without the model the node exits with this download command in the error.
+*   **Image:** `rgb8` or `bgr8` (other encodings are logged and ignored).
 
 ### 2. Launch
 ```bash
@@ -38,6 +43,8 @@ ros2 launch xpi_inputs gesture.launch.py
 4.  Move **LEFT/RIGHT** to Turn.
 5.  Open your hand ✋ to **STOP** immediately.
 
+Velocity goes to `cmd_vel/gesture`, an input of [cmd_vel_mux](../../actuators/cmd_vel_mux/README.md) (the e-stop and priorities apply). When the hand leaves the frame the node publishes one stop and then nothing, so the mux falls back to lower-priority inputs.
+
 ## ⚙️ Configuration
 
 | Parameter | Default | Description |
@@ -46,9 +53,15 @@ ros2 launch xpi_inputs gesture.launch.py
 | `image_topic` | `/image_raw` | Topic to subscribe to. |
 | `activation_gesture` | `FIST` | Gesture required to move in proportional mode. |
 | `scale_linear` | `0.5` | Max speed (m/s). |
+| `scale_angular` | `1.0` | Max turn rate (rad/s). |
+| `model_path` | `/opt/xpi/models/hand_landmarker.task` | MediaPipe hand landmark model (see Setup). |
+| `min_detection_confidence` | `0.7` | Minimum score to detect a hand. |
+| `min_tracking_confidence` | `0.5` | Minimum score to keep tracking it between frames. |
+
+Topics: `~/detected_gesture` (String: gesture name or `NONE`), `~/joy` (joy mode), `cmd_vel/gesture` (proportional and discrete modes).
 
 ## 🛠 Joy Mode Mapping
-In `joy` mode, the node publishes to `/gesture_ctl/joy`:
+In `joy` mode, the node publishes to `~/joy` (`/gesture_ctl/joy` with the launch file):
 *   **Axis 0:** Hand X (-1.0 Left ... 1.0 Right)
 *   **Axis 1:** Hand Y (-1.0 Bottom ... 1.0 Top)
 *   **Button 0:** FIST detected
@@ -58,7 +71,7 @@ In `joy` mode, the node publishes to `/gesture_ctl/joy`:
 *   **Button 4:** SWIPE_LEFT detected
 *   **Button 5:** SWIPE_RIGHT detected
 
-You can use this with `joy_mapper_node` to map gestures to arbitrary robot actions (e.g., Thumb Up -> Turn on Lights).
+You can use this with `joy_mapper_node` (`input_topic:=/gesture_ctl/joy`) to map gestures to arbitrary robot actions (e.g., Thumb Up -> Turn on Lights).
 
 ## 💡 Troubleshooting & Best Practices
 
