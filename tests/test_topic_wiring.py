@@ -81,6 +81,10 @@ CHECKED = {
          'eco2_topic', 'tvoc_topic', 'temperature_precise_topic', 'humidity_precise_topic',
          'battery_topic'],
         ['led_effect_topic', 'dac_topic', 'vlm_trigger_topic']),
+    'ble_bridge_node': (['battery_topic'], []),
+    'swarm_controller_node': (['gps_topic', 'neighbors_topic'], []),
+    'beacon_slam_node': (['odom_topic'], []),
+    'ble_slam_node': (['odom_topic'], []),
 }
 
 CASES = [(mod, p, 'publisher') for mod, (subs, _) in CHECKED.items() for p in subs] + \

@@ -90,6 +90,9 @@ class INA219Node(Node):
             msg.current = -1.0 * (float(current_ma) / 1000.0) 
             
             msg.present = True
+            # unknown to a current monitor: NaN as BatteryState specifies (not 0 %)
+            msg.percentage = float('nan')
+            msg.charge = msg.capacity = msg.design_capacity = float('nan')
             msg.power_supply_technology = BatteryState.POWER_SUPPLY_TECHNOLOGY_LION
             msg.location = "main_battery"
             

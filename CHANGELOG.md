@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Fixed: xpi_navigation, xpi_vision and xpi_tools nodes could not be started
+- Their packages had no `setup.cfg`, so colcon installed the executables in `bin/` instead of
+  `lib/<package>`, where `ros2 run` and `ros2 launch` look: every node of the three packages was
+  "not found" (beacon/BLE SLAM, BLE ranging, optical flow, UWB, ArUco, xpi-top).
+  `tests/test_package_manifests.py` checks the `setup.cfg` of every Python package.
+
+### Fixed: topics nobody published
+- `ble_bridge_node` battery telemetry read a Float32 on `/battery/voltage`, which no node
+  publishes. It reads `sensor_msgs/BatteryState` on `battery_topic` (default
+  `/ina219/battery_state`) and sends `bat` (V) plus `soc` (%) when the monitor knows it.
+  `ina219_node` reports the charge as NaN (unknown), not 0 %.
+- `swarm_controller_node` read its own position as a JSON String on `/gps/state`, which no node
+  publishes, so collision avoidance never ran. It reads `sensor_msgs/NavSatFix` on `gps_topic`
+  (default `/gps/fix`, from `gps.launch.py`) and forgets the position when the fix is lost;
+  `neighbors_topic` is a parameter too.
+- `aruco_tracker_node` subscribed to `~/image_raw` / `~/camera_info`, where nothing publishes
+  without a remap. `image_topic` / `camera_info_topic` default to `camera.launch.py`'s
+  `/camera/image_raw` and `/camera/camera_info`; an uncalibrated camera (K = 0) no longer replaces
+  the default intrinsics with zeros.
+- New `diff_drive_odometry_node` + `diff_drive_odometry.launch.py` (xpi_navigation): `/odom`
+  (`nav_msgs/Odometry`) and TF `odom` → `base_link` from two wheel encoders. Nothing in the
+  repository published `/odom` before. `beacon_slam_node` reads it as `nav_msgs/Odometry` on
+  `odom_topic` (it expected PoseWithCovarianceStamped).
+
 ### Fixed: Telegram notifications
 - `telegram_bot_node` `~/notify` did nothing (empty callback with a TODO). The text is now sent to
   every user in `allowed_users`, scheduled on the bot's asyncio loop from the ROS callback; a failed

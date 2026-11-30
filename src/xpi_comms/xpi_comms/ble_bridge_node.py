@@ -6,7 +6,10 @@ import time
 import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
-from std_msgs.msg import String, Float32
+import math
+
+from sensor_msgs.msg import BatteryState
+from std_msgs.msg import String
 
 from bless import (
     BlessServer,
@@ -29,7 +32,7 @@ class BLEBridgeNode(Node):
     """
     ROS2 Node that acts as a BLE Peripheral (Server), built on bless.
     - Accepts commands via 'Command' Characteristic -> /cmd_vel, ~/incoming_command
-    - Sends telemetry via 'Telemetry' Characteristic (read + notify) <- /battery/voltage
+    - Sends telemetry via 'Telemetry' Characteristic (read + notify) <- battery_topic (BatteryState)
 
     Safety: with require_encryption (default) the phone must pair before it can write or
     read; motion stops when the phone disconnects or stops sending for cmd_timeout seconds.
@@ -48,6 +51,8 @@ class BLEBridgeNode(Node):
         # Stop if a moving robot receives no motion command for this long (0 = off)
         self.declare_parameter('cmd_timeout', 0.5)
         self.declare_parameter('telemetry_period', 1.0)
+        # sensor_msgs/BatteryState of the power monitor; ina219.launch.py names the node ina219
+        self.declare_parameter('battery_topic', '/ina219/battery_state')
         self.device_name = self.get_parameter('device_name').value
         self.require_encryption = self.get_parameter('require_encryption').value
         self.cmd_timeout = float(self.get_parameter('cmd_timeout').value)
@@ -57,7 +62,9 @@ class BLEBridgeNode(Node):
         self.command_pub = self.create_publisher(String, '~/incoming_command', 10)
 
         # Subscribers (Telemetry sources)
-        self.create_subscription(Float32, '/battery/voltage', self._battery_callback, 10)
+        # It used to read a Float32 on /battery/voltage, which no node publishes
+        self.create_subscription(BatteryState, self.get_parameter('battery_topic').value,
+                                 self._battery_callback, 10)
 
         # State
         self.server = None
@@ -83,7 +90,10 @@ class BLEBridgeNode(Node):
 
     # ------------------------------------------------------------------ ROS side
     def _battery_callback(self, msg):
-        self.telemetry_data["bat"] = round(msg.data, 2)
+        self.telemetry_data["bat"] = round(msg.voltage, 2)
+        # percentage is 0..1 in BatteryState and NaN when the monitor does not know it
+        if math.isfinite(msg.percentage):
+            self.telemetry_data["soc"] = round(msg.percentage * 100.0)
 
     def _push_telemetry_timer(self):
         """Send the telemetry JSON to subscribed phones (runs on the BLE loop)."""
