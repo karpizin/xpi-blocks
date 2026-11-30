@@ -31,6 +31,12 @@ COPY requirements-*.lock ./
 RUN pip3 install --no-cache-dir pip==26.3 wheel==0.48.0 setuptools==79.0.1 && \
     pip3 install --no-cache-dir -r requirements-${TARGETARCH:-amd64}.lock
 
+# MediaPipe hand landmark model for gesture_control_node (Tasks API), checked by SHA-256.
+ARG HAND_LANDMARKER_URL=https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+RUN mkdir -p /opt/xpi/models && \
+    curl -fsSL -o /opt/xpi/models/hand_landmarker.task "$HAND_LANDMARKER_URL" && \
+    echo "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  /opt/xpi/models/hand_landmarker.task" | sha256sum -c -
+
 # Setup workspace
 WORKDIR /xpi_ws
 

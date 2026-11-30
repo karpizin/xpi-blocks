@@ -1,257 +1,241 @@
 #!/usr/bin/env python3
+"""Hand-gesture control from a camera, with MediaPipe Hand Landmarker (Tasks API).
+
+The legacy ``mp.solutions.hands`` API was removed in MediaPipe 0.10.30; the Tasks API exists
+in every release this project supports (0.10.9 and later) and needs a model file
+(``hand_landmarker.task``, built into the Docker image at /opt/xpi/models).
+"""
+import os
+import time
+from collections import deque
+
+import numpy as np
 import rclpy
+from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from sensor_msgs.msg import Image, Joy
-from geometry_msgs.msg import Twist
 from std_msgs.msg import String
-import cv2
-import numpy as np
-import mediapipe as mp
-from collections import deque
-import time
 
-class GestureClassifier:
-    def __init__(self):
-        self.mp_hands = mp.solutions.hands
-        self.mp_draw = mp.solutions.drawing_utils
-        self.hands = self.mp_hands.Hands(
-            static_image_mode=False,
-            max_num_hands=2, # Support 2 hands
-            min_detection_confidence=0.7,
-            min_tracking_confidence=0.5
-        )
-        
-        # Landmark Indices
-        self.WRIST = 0
-        self.THUMB_CMC = 1
-        self.THUMB_MCP = 2
-        self.THUMB_IP = 3
-        self.THUMB_TIP = 4
-        self.INDEX_MCP = 5
-        self.INDEX_TIP = 8
-        self.MIDDLE_MCP = 9
-        self.MIDDLE_TIP = 12
-        self.RING_MCP = 13
-        self.RING_TIP = 16
-        self.PINKY_MCP = 17
-        self.PINKY_TIP = 20
+MODEL_URL = ('https://storage.googleapis.com/mediapipe-models/hand_landmarker/'
+             'hand_landmarker/float16/1/hand_landmarker.task')
+DEFAULT_MODEL = '/opt/xpi/models/hand_landmarker.task'
 
-    def process(self, image):
-        # Convert BGR to RGB
-        image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        results = self.hands.process(image_rgb)
-        return results
+# Landmark indices (MediaPipe hand model)
+WRIST, THUMB_MCP, THUMB_TIP = 0, 2, 4
+INDEX_MCP, INDEX_TIP, MIDDLE_MCP, MIDDLE_TIP = 5, 8, 9, 12
+RING_MCP, RING_TIP, PINKY_MCP, PINKY_TIP = 13, 16, 17, 20
 
-    def is_finger_up(self, lm, tip_idx, mcp_idx, is_thumb=False):
-        wrist = lm[0]
-        tip = lm[tip_idx]
-        mcp = lm[mcp_idx]
-        
-        # Euclidean distance squared
-        dist_tip = (tip.x - wrist.x)**2 + (tip.y - wrist.y)**2
-        dist_mcp = (mcp.x - wrist.x)**2 + (mcp.y - wrist.y)**2
-        
-        return dist_tip > dist_mcp
+# Joy buttons, in this order (README: Joy Mode Mapping)
+JOY_BUTTONS = ['FIST', 'OPEN', 'POINTING', 'THUMB_UP', 'SWIPE_LEFT', 'SWIPE_RIGHT']
 
-    def classify(self, landmarks):
-        lm = landmarks.landmark
-        
-        # Check Fingers
-        thumb = self.is_finger_up(lm, 4, 2, is_thumb=True) # Tip vs MCP
-        index = self.is_finger_up(lm, 8, 5)
-        middle = self.is_finger_up(lm, 12, 9)
-        ring = self.is_finger_up(lm, 16, 13)
-        pinky = self.is_finger_up(lm, 20, 17)
-        
-        fingers = [thumb, index, middle, ring, pinky]
-        count = sum(fingers)
-        
-        # Logic
-        if count == 0:
-            return "FIST"
-        if count == 5:
-            return "OPEN"
-        if index and not middle and not ring and not pinky:
-            return "POINTING"
-        if thumb and not index and not middle:
-            return "THUMB_UP" 
-        
-        return "UNKNOWN"
+
+def is_finger_up(lm, tip, mcp):
+    """Tip farther from the wrist than the knuckle (2D, normalized image coordinates)."""
+    w = lm[WRIST]
+    d_tip = (lm[tip].x - w.x) ** 2 + (lm[tip].y - w.y) ** 2
+    d_mcp = (lm[mcp].x - w.x) ** 2 + (lm[mcp].y - w.y) ** 2
+    return d_tip > d_mcp
+
+
+def classify(lm):
+    """Static gesture of one hand: a list of 21 landmarks with .x and .y."""
+    thumb = is_finger_up(lm, THUMB_TIP, THUMB_MCP)
+    index = is_finger_up(lm, INDEX_TIP, INDEX_MCP)
+    middle = is_finger_up(lm, MIDDLE_TIP, MIDDLE_MCP)
+    ring = is_finger_up(lm, RING_TIP, RING_MCP)
+    pinky = is_finger_up(lm, PINKY_TIP, PINKY_MCP)
+    count = sum((thumb, index, middle, ring, pinky))
+    if count == 0:
+        return 'FIST'
+    if count == 5:
+        return 'OPEN'
+    if index and not (middle or ring or pinky):
+        return 'POINTING'
+    if thumb and not (index or middle):
+        return 'THUMB_UP'
+    return 'UNKNOWN'
+
+
+class HandDetector:
+    """MediaPipe HandLandmarker in VIDEO mode (tracks between frames)."""
+
+    def __init__(self, model_path, num_hands=2, min_detection_confidence=0.7,
+                 min_tracking_confidence=0.5):
+        import mediapipe as mp
+        from mediapipe.tasks.python import BaseOptions
+        from mediapipe.tasks.python import vision
+        self._mp = mp
+        options = vision.HandLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=model_path),
+            running_mode=vision.RunningMode.VIDEO,
+            num_hands=num_hands,
+            min_hand_detection_confidence=min_detection_confidence,
+            min_tracking_confidence=min_tracking_confidence)
+        self._landmarker = vision.HandLandmarker.create_from_options(options)
+        self._last_ts = -1
+
+    def detect(self, rgb):
+        """Landmark lists of the detected hands (most prominent first) for an RGB uint8 image."""
+        # VIDEO mode needs strictly increasing timestamps
+        ts = max(int(time.monotonic() * 1000), self._last_ts + 1)
+        self._last_ts = ts
+        image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB,
+                               data=np.ascontiguousarray(rgb))
+        return self._landmarker.detect_for_video(image, ts).hand_landmarks
+
+    def close(self):
+        self._landmarker.close()
+
+
+def to_rgb(msg):
+    """RGB array of a sensor_msgs/Image (rgb8 or bgr8); ValueError for other encodings."""
+    if msg.encoding not in ('rgb8', 'bgr8'):
+        raise ValueError(f"unsupported image encoding '{msg.encoding}' (need rgb8 or bgr8)")
+    img = np.frombuffer(bytes(msg.data), dtype=np.uint8)
+    img = img.reshape((msg.height, msg.step))[:, :msg.width * 3].reshape((msg.height, msg.width, 3))
+    return img if msg.encoding == 'rgb8' else img[:, :, ::-1]
+
 
 class GestureControlNode(Node):
-    def __init__(self):
+    def __init__(self, detector=None):
         super().__init__('gesture_control_node')
 
-        # Parameters
-        self.declare_parameter('mode', 'proportional') # discrete, proportional, joy
+        self.declare_parameter('mode', 'proportional')  # discrete, proportional, joy
         self.declare_parameter('scale_linear', 0.5)
         self.declare_parameter('scale_angular', 1.0)
-        self.declare_parameter('activation_gesture', 'FIST') # For proportional mode
+        self.declare_parameter('activation_gesture', 'FIST')  # for proportional mode
         self.declare_parameter('image_topic', '/image_raw')
+        self.declare_parameter('model_path', DEFAULT_MODEL)
+        self.declare_parameter('min_detection_confidence', 0.7)
+        self.declare_parameter('min_tracking_confidence', 0.5)
 
         self.mode = self.get_parameter('mode').value
+        if self.mode not in ('proportional', 'discrete', 'joy'):
+            raise ValueError(f"mode must be proportional, discrete or joy, not '{self.mode}'")
         self.scale_lin = self.get_parameter('scale_linear').value
         self.scale_ang = self.get_parameter('scale_angular').value
         self.activation_gesture = self.get_parameter('activation_gesture').value
         img_topic = self.get_parameter('image_topic').value
 
-        # Logic
-        self.classifier = GestureClassifier()
-        self.history_x = deque(maxlen=10) # For dynamic gestures (approx 0.5-1s history depending on FPS)
-        self.last_swipe_time = 0.0
-        self.swipe_cooldown = 1.0 # Seconds
-        
-        # Pubs
-        self.pub_twist = self.create_publisher(Twist, 'cmd_vel/gesture', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
-        self.pub_joy = self.create_publisher(Joy, 'joy', 10)
-        self.pub_gesture = self.create_publisher(String, '~/detected_gesture', 10)
-        self.pub_debug_img = self.create_publisher(Image, '~/debug_image', 10)
+        if detector is None:
+            model_path = os.path.expanduser(self.get_parameter('model_path').value)
+            if not os.path.isfile(model_path):
+                raise FileNotFoundError(
+                    f'hand landmark model not found: {model_path}. Download it with\n'
+                    f'  curl -fL -o {model_path} {MODEL_URL}\n'
+                    'or set model_path.')
+            detector = HandDetector(
+                model_path,
+                min_detection_confidence=self.get_parameter('min_detection_confidence').value,
+                min_tracking_confidence=self.get_parameter('min_tracking_confidence').value)
+        self.detector = detector
 
-        # Subs
-        self.sub_img = self.create_subscription(Image, img_topic, self.img_callback, 10)
-        
-        self.get_logger().info(f"Gesture Control Started. Mode: {self.mode}")
+        self.history_x = deque(maxlen=10)  # hand X over the last frames, for swipes
+        self.last_swipe_time = 0.0
+        self.swipe_cooldown = 1.0  # s
+        self.hand_visible = False
+        self.last_error = 0.0
+
+        # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
+        self.pub_twist = self.create_publisher(Twist, 'cmd_vel/gesture', 10)
+        self.pub_joy = self.create_publisher(Joy, '~/joy', 10)
+        self.pub_gesture = self.create_publisher(String, '~/detected_gesture', 10)
+        self.create_subscription(Image, img_topic, self.img_callback, 10)
+
+        self.get_logger().info(f'Gesture control started. Mode: {self.mode}')
 
     def detect_dynamic_gesture(self):
         if len(self.history_x) < 5:
             return None
-        
-        # Simple delta check
-        # history holds normalized X (-1.0 to 1.0)
-        start = self.history_x[0]
-        end = self.history_x[-1]
-        delta = end - start
-        
-        now = time.time()
+        now = time.monotonic()
         if now - self.last_swipe_time < self.swipe_cooldown:
             return None
-
-        # Threshold for Swipe (e.g. moved 30% of screen width quickly)
-        threshold = 0.6 # Since range is 2.0 (-1 to 1), 0.6 is 30% of screen
-        
-        if delta > threshold:
-            self.last_swipe_time = now
-            self.history_x.clear() # Reset
-            return "SWIPE_RIGHT"
-        elif delta < -threshold:
+        delta = self.history_x[-1] - self.history_x[0]
+        threshold = 0.6  # 30 % of the frame width (X spans -1..1)
+        if abs(delta) > threshold:
             self.last_swipe_time = now
             self.history_x.clear()
-            return "SWIPE_LEFT"
-            
+            return 'SWIPE_RIGHT' if delta > 0 else 'SWIPE_LEFT'
         return None
 
     def img_callback(self, msg):
         try:
-            # Convert ROS Image to OpenCV
-            h, w = msg.height, msg.width
-            np_img = np.frombuffer(msg.data, dtype=np.uint8).reshape((h, w, 3))
-            
-            # Process
-            results = self.classifier.process(np_img)
-            
-            gesture_name = "NONE"
-            dynamic_gesture = None
-            
-            cmd = Twist()
+            hands = self.detector.detect(to_rgb(msg))
+        except Exception as e:  # bad frame or detector failure: stop, do not crash
+            now = time.monotonic()
+            if now - self.last_error > 5.0:
+                self.last_error = now
+                self.get_logger().error(f'Gesture processing error: {e}')
+            hands = []
+        self.process(hands)
+
+    def process(self, hands):
+        """Act on the landmarks of the detected hands (the first one controls)."""
+        if not hands:
+            self.history_x.clear()
+            if self.hand_visible and self.mode != 'joy':
+                self.pub_twist.publish(Twist())  # hand lost: stop once, then leave the mux input idle
+            self.hand_visible = False
+            self.pub_gesture.publish(String(data='NONE'))
+            return
+        self.hand_visible = True
+
+        lm = hands[0]
+        gesture = classify(lm)
+        norm_x = (lm[MIDDLE_MCP].x - 0.5) * 2.0  # -1 (left) .. 1 (right)
+        norm_y = (0.5 - lm[MIDDLE_MCP].y) * 2.0  # -1 (bottom) .. 1 (top)
+
+        self.history_x.append(norm_x)
+        swipe = self.detect_dynamic_gesture()
+        if swipe:
+            gesture = swipe
+            self.get_logger().info(f'Dynamic gesture: {swipe}')
+
+        if self.mode == 'joy':
             joy = Joy()
-            joy.axes = [0.0]*4
-            joy.buttons = [0]*5
-            
-            if results.multi_hand_landmarks:
-                # Use PRIMARY hand (first detected) for control
-                # TODO: Logic to pick "Right" hand for control if both present?
-                # For now, index 0 is usually the most prominent/first detected.
-                hand_landmarks = results.multi_hand_landmarks[0]
-                
-                # 1. Classify Static
-                gesture_name = self.classifier.classify(hand_landmarks)
-                
-                # 2. Extract Center Position
-                raw_x = hand_landmarks.landmark[9].x 
-                raw_y = hand_landmarks.landmark[9].y
-                
-                norm_x = (raw_x - 0.5) * 2.0  # -1..1 
-                norm_y = (0.5 - raw_y) * 2.0  # -1..1
-                
-                # 3. Dynamic Analysis
-                self.history_x.append(norm_x)
-                dynamic_gesture = self.detect_dynamic_gesture()
-                if dynamic_gesture:
-                    gesture_name = dynamic_gesture # Override for display/pub
-                    self.get_logger().info(f"Dynamic Gesture: {dynamic_gesture}")
+            joy.header.stamp = self.get_clock().now().to_msg()
+            joy.axes = [float(norm_x), float(norm_y), 0.0, 0.0]
+            joy.buttons = [int(gesture == name) for name in JOY_BUTTONS]
+            self.pub_joy.publish(joy)
+        else:
+            cmd = Twist()
+            if self.mode == 'proportional':
+                if gesture == self.activation_gesture:  # deadman: move only while held
+                    cmd.linear.x = norm_y * self.scale_lin
+                    cmd.angular.z = -norm_x * self.scale_ang
+            elif gesture == 'POINTING':
+                cmd.linear.x = self.scale_lin
+            elif gesture == 'FIST':
+                cmd.linear.x = -self.scale_lin
+            elif gesture == 'THUMB_UP':
+                cmd.angular.z = self.scale_ang
+            self.pub_twist.publish(cmd)
 
-                # --- Mode Logic ---
-                
-                if self.mode == 'joy':
-                    # Publish Raw
-                    joy.axes[0] = norm_x
-                    joy.axes[1] = norm_y
-                    
-                    # Buttons map to gestures
-                    if gesture_name == 'FIST':
-                        joy.buttons[0] = 1
-                    elif gesture_name == 'OPEN':
-                        joy.buttons[1] = 1
-                    elif gesture_name == 'POINTING':
-                        joy.buttons[2] = 1
-                    elif gesture_name == 'THUMB_UP':
-                        joy.buttons[3] = 1
-                    
-                    # Map swipes to buttons 
-                    if dynamic_gesture == 'SWIPE_LEFT':
-                        joy.buttons[4] = 1 
-                    elif dynamic_gesture == 'SWIPE_RIGHT':
-                        joy.buttons[5] = 1
-                    
-                    self.pub_joy.publish(joy)
+        self.pub_gesture.publish(String(data=gesture))
 
-                elif self.mode == 'proportional':
-                    # Virtual Joystick
-                    if gesture_name == self.activation_gesture:
-                        cmd.linear.x = norm_y * self.scale_lin
-                        cmd.angular.z = -norm_x * self.scale_ang # Invert X for turn
-                    else:
-                        cmd.linear.x = 0.0
-                        cmd.angular.z = 0.0
-                    self.pub_twist.publish(cmd)
+    def destroy_node(self):
+        close = getattr(self.detector, 'close', None)
+        if close:
+            close()
+        super().destroy_node()
 
-                elif self.mode == 'discrete':
-                    # Commands
-                    if gesture_name == 'OPEN': 
-                        pass 
-                    elif gesture_name == 'POINTING': 
-                        cmd.linear.x = self.scale_lin
-                    elif gesture_name == 'FIST': 
-                        cmd.linear.x = -self.scale_lin
-                    elif gesture_name == 'THUMB_UP': 
-                        cmd.angular.z = self.scale_ang
-                    
-                    self.pub_twist.publish(cmd)
-
-            else:
-                # No hand -> Stop and Clear History
-                self.history_x.clear()
-                if self.mode != 'joy':
-                    self.pub_twist.publish(Twist())
-
-            # Pub Status
-            s = String()
-            s.data = gesture_name
-            self.pub_gesture.publish(s)
-
-        except Exception as e:
-            self.get_logger().error(f"Processing error: {e}")
 
 def main(args=None):
     rclpy.init(args=args)
-    node = GestureControlNode()
+    try:
+        node = GestureControlNode()
+    except FileNotFoundError as e:
+        rclpy.logging.get_logger('gesture_control_node').error(str(e))
+        rclpy.try_shutdown()
+        return
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
+
 
 if __name__ == '__main__':
     main()

@@ -11,7 +11,8 @@ def generate_launch_description():
             parameters=[{
                 'mode': 'proportional', # proportional, discrete, joy
                 'activation_gesture': 'FIST',
-                'image_topic': '/image_raw'
+                'image_topic': '/image_raw',
+                'model_path': '/opt/xpi/models/hand_landmarker.task',  # in the Docker image
             }]
         )
     ])
