@@ -1,7 +1,7 @@
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, String
-from gpiozero import TonalBuzzer, Device
+from gpiozero import Buzzer, TonalBuzzer, Device
 from gpiozero.tones import Tone
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 import time
@@ -24,6 +24,8 @@ class BuzzerNode(Node):
 
         # Parameters
         self.declare_parameter('gpio_pin', 18)
+        # True: passive piezo, driven with PWM at the note's pitch (TonalBuzzer).
+        # False: active buzzer with its own oscillator, only switched on and off (Buzzer).
         self.declare_parameter('is_passive', True)
         self.declare_parameter('mock_hardware', False)
 
@@ -37,8 +39,9 @@ class BuzzerNode(Node):
 
         # Hardware Setup
         try:
-            self.buzzer = TonalBuzzer(pin_num)
-            self.get_logger().info(f"Buzzer initialized on GPIO {pin_num}")
+            self.buzzer = TonalBuzzer(pin_num) if self.is_passive else Buzzer(pin_num)
+            kind = 'passive' if self.is_passive else 'active'
+            self.get_logger().info(f"{kind} buzzer initialized on GPIO {pin_num}")
         except Exception as e:
             self.get_logger().error(f"Failed to initialize Buzzer: {e}")
             raise e
@@ -50,11 +53,24 @@ class BuzzerNode(Node):
         self.play_thread = None
         self.stop_requested = False
 
+    def _sound(self, freq):
+        """A passive buzzer plays freq; an active one sounds at its own pitch."""
+        if self.is_passive:
+            self.buzzer.play(Tone(freq))
+        else:
+            self.buzzer.on()
+
+    def _silence(self):
+        if self.is_passive:
+            self.buzzer.stop()
+        else:
+            self.buzzer.off()
+
     def beep_callback(self, msg):
         if msg.data:
-            self.buzzer.play(Tone(440)) # A4
+            self._sound(440)  # A4
         else:
-            self.buzzer.stop()
+            self._silence()
 
     def melody_callback(self, msg):
         """Starts a background thread to play the RTTTL melody."""
@@ -136,18 +152,18 @@ class BuzzerNode(Node):
                     play_time *= 1.5
 
                 if freq > 0:
-                    self.buzzer.play(Tone(freq))
+                    self._sound(freq)
                 else:
-                    self.buzzer.stop()
-                
+                    self._silence()
+
                 time.sleep(play_time * 0.9) # Note duration
-                self.buzzer.stop()
+                self._silence()
                 time.sleep(play_time * 0.1) # Pause between notes
 
         except Exception as e:
             self.get_logger().error(f"Error playing RTTTL: {e}")
         finally:
-            self.buzzer.stop()
+            self._silence()
 
 def main(args=None):
     rclpy.init(args=args)

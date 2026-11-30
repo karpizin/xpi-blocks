@@ -7,8 +7,9 @@ from xpi_commons.hardware import hardware_unavailable
 
 try:
     import tm1637
-except ImportError:
-    tm1637 = None  # real driver not installed; mock mode still works
+except (ImportError, RuntimeError):
+    # not installed, or RPi.GPIO refusing to load off a Pi: mock mode still works
+    tm1637 = None
 
 
 class MockTM1637:
@@ -73,7 +74,9 @@ class TM1637Node(Node):
         self.dio_pin = self.get_parameter('dio_pin').value
         self.brightness = self.get_parameter('brightness').value
         self.mock_mode = self.get_parameter('mock_hardware').value
-        self.display_digits = self.get_parameter('display_digits').value
+        self.display_digits = int(self.get_parameter('display_digits').value)
+        if self.display_digits not in (4, 6):
+            raise ValueError(f'display_digits must be 4 or 6, got {self.display_digits}')
         self.default_text = self.get_parameter('default_text').value
 
         self.display = None
@@ -124,10 +127,10 @@ class TM1637Node(Node):
 
     def display_text_callback(self, msg: String):
         """Displays text/numbers on the TM1637 display."""
-        text = str(msg.data)
+        # Exactly display_digits characters: a shorter text clears the rest of the display
+        # (no digits left over from the previous one), a longer one is cut.
+        text = str(msg.data)[:self.display_digits].ljust(self.display_digits)
         if self.display:
-            # The tm1637 library handles converting string to segments
-            # for 4 or 6 digits.
             self.display.show(text)
             self.get_logger().debug(f"TM1637: Displayed text: '{text}'")
 

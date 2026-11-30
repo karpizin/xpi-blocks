@@ -13,9 +13,13 @@ class JoyMapperNode(Node):
         # --- Parameters ---
         # 1. Drive Configuration
         self.declare_parameter('enable_drive', True)
-        self.declare_parameter('drive_type', 'arcade') # arcade, tank (TODO)
+        # arcade: axis_linear drives forward, axis_angular turns.
+        # tank: axis_left / axis_right are the left and right track, mixed into a Twist.
+        self.declare_parameter('drive_type', 'arcade')
         self.declare_parameter('axis_linear', 1)       # Left Stick Y
         self.declare_parameter('axis_angular', 3)      # Right Stick X (standard usually)
+        self.declare_parameter('axis_left', 1)         # tank: Left Stick Y
+        self.declare_parameter('axis_right', 4)        # tank: Right Stick Y (PS4/Xbox on Linux)
         self.declare_parameter('scale_linear', 1.0)
         self.declare_parameter('scale_angular', 1.0)
         self.declare_parameter('deadzone', 0.05)
@@ -34,6 +38,9 @@ class JoyMapperNode(Node):
 
         # --- State ---
         self.drive_enabled = self.get_parameter('enable_drive').value
+        self.drive_type = self.get_parameter('drive_type').value
+        if self.drive_type not in ('arcade', 'tank'):
+            raise ValueError(f"drive_type must be 'arcade' or 'tank', got {self.drive_type!r}")
         self.bindings_config = self.get_parameter('bindings').value
         self.publishers_map = {}
         self.toggle_states = {} # Keep track of toggle button states (False/True)
@@ -103,22 +110,21 @@ class JoyMapperNode(Node):
             twist = Twist()
             
             # Read Axes
-            linear_axis = self.get_parameter('axis_linear').value
-            angular_axis = self.get_parameter('axis_angular').value
-            if linear_axis >= len(msg.axes) or angular_axis >= len(msg.axes):
+            names = ('axis_left', 'axis_right') if self.drive_type == 'tank' else ('axis_linear', 'axis_angular')
+            first, second = (self.get_parameter(n).value for n in names)
+            if first >= len(msg.axes) or second >= len(msg.axes):
                 self.get_logger().warning('Configured drive axis index is out of range for incoming Joy message.')
                 self.prev_buttons = list(msg.buttons)
                 return
 
-            lin_val = msg.axes[linear_axis]
-            ang_val = msg.axes[angular_axis]
-
             # Deadzone
             dz = self.get_parameter('deadzone').value
-            if abs(lin_val) < dz:
-                lin_val = 0.0
-            if abs(ang_val) < dz:
-                ang_val = 0.0
+            a, b = (0.0 if abs(v) < dz else v for v in (msg.axes[first], msg.axes[second]))
+            if self.drive_type == 'tank':
+                # Left/right track speeds -> forward speed and turn rate (left turn positive)
+                lin_val, ang_val = (a + b) / 2.0, (b - a) / 2.0
+            else:
+                lin_val, ang_val = a, b
 
             # Scale
             twist.linear.x = lin_val * self.get_parameter('scale_linear').value
