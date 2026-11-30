@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### CI
+- A newer push to the same branch or pull request cancels the older run (`concurrency`).
+- The amd64 image is loaded on the runner and `scripts/check_image_imports.py` imports every node
+  module in it before the multi-platform build.
+
 ### Raspberry Pi 5: Python GPIO
 - gpiozero 2.x (lgpio pin factory), lgpio, rpi-lgpio (the RPi.GPIO module on lgpio) and gpiod
   (Adafruit Blinka pins) come from the lock; Ubuntu's python3-gpiozero 1.6 and RPi.GPIO 0.7,
