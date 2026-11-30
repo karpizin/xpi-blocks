@@ -45,11 +45,16 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **LTR-390 (UV Index + Light)** -> `xpi_sensors/ltr390_node`
 *   **VEML7700 (High Accuracy Ambient Light)** -> `xpi_sensors/veml7700_node`
 *   **Analog Sensor Interpreter (via ADS1115)** -> `xpi_sensors/analog_sensor_interpreter`
+*   **Sensirion STCC4 (Miniature CO2)** -> `xpi_sensors/stcc4_node`
+*   **Bosch BMV080 (Fanless PM, DFRobot Gravity module)** -> `xpi_sensors/bmv080_node`
 
 ### Sensors (Motion, Distance & Lidar)
 *   **Ultrasonic HC-SR04 / JSN-SR04T (GPIO)** -> `xpi_sensors/sonar_node`
 *   **MPU6050 / MPU9250 (6/9-DOF IMU)** -> `xpi_sensors/mpu6050`
 *   **Bosch BNO055 Absolute Orientation** -> `xpi_sensors/bno055_node`
+*   **Bosch BMI323 IMU + BMM350 Magnetometer** -> `xpi_sensors/bmi323_node`
+*   **Waveshare 80x62 Thermal Camera (MI48)** -> `xpi_sensors/thermal_mi48_node`
+*   **UWB Ranging (Qorvo DWM1001, PANS firmware)** -> `xpi_navigation/uwb_ranging_node`
 *   **ST VL53L1X Time-of-Flight (ToF)** -> `xpi_sensors/vl53l1x_node`
 *   **ST VL53L5CX / VL53L8CX Multizone ToF (8x8)** -> `xpi_sensors/vl53lxcx_node`
 *   **TF-Luna / TFmini Plus (Lidar Range)** -> `xpi_sensors/tfmini_plus_node`
@@ -79,15 +84,17 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 
 ### Actuators & HCI
 *   **PCA9685 (16-Ch PWM I2C)** -> `xpi_actuators/pca9685_node`
-*   **WS2812B (NeoPixel) Effects Library** -> `xpi_actuators/ws2812_driver`
+*   **Addressable LED Strips (WS2812B, SK6812 RGBW, APA102 / SK9822)** -> `xpi_actuators/ws2812_driver`
 *   **Status Indicator (USIS Standard)** -> `xpi_actuators/status_indicator_node`
 *   **LCD 1602 / OLED SSD1306 (I2C)** -> `xpi_actuators/lcd1602_node`
+*   **LED Displays: TM1637, HT16K33 backpacks, MAX7219 matrix** -> `xpi_actuators/tm1637_node`, `ht16k33_node`, `led_matrix_node`
 *   **Stepper Drivers (A4988 / DRV8825)** -> `xpi_realtime/a4988_driver_node` (C++)
 *   **L298/L293 DC Motor Drivers** -> `xpi_actuators/l298_driver_node`
 *   **Servo Controller (PCA9685)** -> `xpi_actuators/pca9685_node`
 *   **Buzzer / RTTTL Melodies** -> `xpi_actuators/buzzer_node`
 
 ### AI & LLM
+*   **MCP Server (Claude and other MCP clients, with safety rules)** -> `xpi_llm/mcp_server_node`
 *   **Tool Calling / Function Calling** -> `xpi_llm/tool_calling`
 *   **Audio Pattern Analyzer (LLM)** -> `xpi_llm/audio_analyzer_node`
 *   **Voice Output (Piper TTS)** -> `xpi_audio/piper_tts_node`
@@ -96,16 +103,27 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **Facial Expressions (Procedural HCI)** -> `xpi_hci/expression_engine_node`
 
 ## 🚧 High Priority (Next Up)
+New modules from the 2025–2026 market survey (AliExpress, DFRobot, Waveshare, Hi-Link, Seeed):
+*   **mmWave radars (Hi-Link LD2450 / LD2461 24 GHz, LD6004 60 GHz 3D)** - People positions
+    through fabric and in the dark, over UART; a natural input for the emergency stop.
+*   **Feetech STS / SCS bus servos (STS3215, SO-101 / LeRobot arm)** - Position, load and
+    temperature of each servo on one half-duplex UART bus.
+*   **DFRobot SEN0682 64x8 dToF solid-state LiDAR** - 120°x20° point cloud up to 5 m over UART/USB,
+    built like the VL53L5CX node (PointCloud2 + nearest obstacle).
+*   **HUSKYLENS 2 (Kendryte K230)** - On-camera detection (YOLO, faces, tags) over UART/I2C into
+    ROS topics; its own MCP service fits next to `mcp_server_node`.
+*   **Quectel LG290P quad-band RTK** - Check and extend `gps_rtk_node` for the low-cost Waveshare
+    board (L1/L2/L5/E6, RTCM 3 base mode).
 *   **Victron VE.Direct Driver** - Support for high-end solar controllers.
-*   **MLX90640 Thermal Camera** - 32x24 pixel IR array.
+*   **MLX90640 Thermal Camera** - 32x24 pixel IR array (cheaper than the 80x62 MI48).
 *   **3D / Depth Perception Expansion** - Next step after the current RTK and 2D LiDAR baseline.
 
 ## 📋 Backlog (Future Supported Sensors)
-*   **LTR-390** - UV Light Sensor.
-*   **VEML7700** - High Accuracy Ambient Light.
 *   **DPS310** - High-Precision Barometric Pressure.
 *   **SPS30** - Industrial-grade PM sensor.
 *   **AS5600 Magnetic Encoder** - 12-bit joint positioning.
 *   **TMC2209 Silent Steppers** - UART control.
 *   **Smart Gripper logic** - Force/position feedback.
-*   **UWB Indoor Positioning**.
+*   **Bare BMV080 chip** - Needs Bosch's closed SDK (only the DFRobot Gravity module is supported).
+*   **Bosch BMP581** - Barometer on the DFRobot SEN0697 board.
+*   **Wi-Fi HaLow (802.11ah) links** - Kilometre-range IP link for robots (Heltec, Seeed modules).

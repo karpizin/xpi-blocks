@@ -39,7 +39,7 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[Sonar Pattern Analysis](../blocks/llm/sonar_pattern_analysis/README.md)** - Identifying movement patterns.
 
 ## 📡 Communication & Interfaces
-*   **[MQTT Bridge](../blocks/comms/mqtt_bridge/README.md)** - Bidirectional gateway to Home Assistant / IoT (Smart Gateway with JSON support).
+*   **[MQTT Bridge](../blocks/comms/mqtt_bridge/README.md)** - Bidirectional gateway to Home Assistant / IoT (Smart Gateway with JSON support), TLS and password from a file or the environment.
 *   **[Raw LoRa (SX1276/SX1278)](../blocks/comms/lora_raw/README.md)** - Low-level long-range SPI radio communication.
 *   **[HC-12 Wireless Serial](../blocks/comms/hc12/README.md)** - Long-range 433MHz wireless UART bridge.
 *   **[Universal Serial Bridge](../blocks/comms/serial_bridge/README.md)** - Bidirectional UART communication (Arduino/ESP32).
@@ -161,7 +161,7 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[LED Matrix (MAX7219)](../blocks/actuators/led_displays/README.md)** - 8x8 dot matrix display.
 *   **[7-Segment (TM1637)](../blocks/actuators/led_displays/README.md)** - 4/6-digit display: numbers with a decimal point, clock with a colon, scrolling text.
 *   **[HT16K33 LED Backpacks](../blocks/actuators/led_displays/README.md#ht16k33-led-backpacks-714-segment-matrices-bargraph)** - I2C 7/14-segment displays (chainable), 8x8/16x8/bicolor matrices, 24-bar bargraph.
-*   **[WS2812B Effects](../blocks/actuators/leds/ws2812_effects/README.md)** - Addressable RGB LED strips with 100+ effects.
+*   **[Addressable LED Strips](../blocks/actuators/leds/ws2812_effects/README.md)** - WS2812B/NeoPixel, SK6812 RGBW and APA102/SK9822 (SPI) strips, any color order, 100+ effects.
 *   **[Status Indicator (USIS)](../blocks/actuators/leds/status_indicator/README.md)** - Standardized visual system status manager.
 *   **[LED Bar (MY9221)](../blocks/actuators/leds/README.md)** - 10-segment LED bar graph.
 
