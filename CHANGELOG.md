@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### LED blocks: fixes from an audit
+- `status_indicator_node` published on `/ws2812/set_*`, which no node listens to: statuses never
+  reached the strip. It now uses `/ws2812_strip_driver/set_*` (parameters `effect_topic`,
+  `color_topic`, `speed_topic`), checked by `test_topic_wiring`; its README lists the real statuses.
+- `ws2812_driver.launch.py` named the node `ws2812_driver`, `ws2812.launch.py` `ws2812_strip_driver`:
+  both now use `ws2812_strip_driver`.
+- Effects: `bounce`, `larson_scanner`, `kitt_scanner`, `dual_scan` and `double_rainbow` crashed on a
+  single LED (division by zero); `aurora_borealis` produced negative colors. Fixed, every effect's
+  output is clamped to integers 0–255, and a test runs all 117 effects on 1, 2, 7 and 60 LEDs.
+- ⚠️ `ws2812_driver_node`: an unknown effect name is refused with a warning (it silently became
+  `solid`), and a wrong `initial_effect` stops the node. The names are published on the latched
+  `~/available_effects`. The beat input is the `beat_topic` parameter (`''` = none).
+- `led_matrix_node` (MAX7219): `~/display_bitmap` called `device.set_pixel`, which luma does not
+  have (failed on real hardware); `brightness` was not applied. Frames are now drawn as images;
+  text uses luma's 8-pixel font and scrolls when longer than the display (`scroll_speed`), as the
+  README promised. Invalid `block_orientation` / `rotate` / `cascaded_devices` are errors.
+- `led_bar_node` no longer logs every command at INFO. Removed the unused `lib/led_effects.py`.
+
 ### New sensors
 - **LTR-390UV-01** (`ltr390_node`, `ltr390.launch.py`): UV index (`~/uv_index`) and lux
   (`~/illuminance`); alternates UV and visible measurements (`mode: both | uv | light`), gain
