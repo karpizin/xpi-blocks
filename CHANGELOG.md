@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### New sensors
+- **LTR-390UV-01** (`ltr390_node`, `ltr390.launch.py`): UV index (`~/uv_index`) and lux
+  (`~/illuminance`); alternates UV and visible measurements (`mode: both | uv | light`), gain
+  ×1–×18, 13–20 bit, cover `window_factor`; part ID checked at start.
+- **VEML7700** (`veml7700_node`, `veml7700.launch.py`): lux (`~/illuminance`) and white channel,
+  auto range over gain and integration time (about 0.004–120 000 lux), Vishay's non-linearity
+  correction above 1000 lux.
+- Both use their own register drivers on smbus2 (`xpi_sensors/ltr390.py`, `veml7700.py`), no new
+  dependency, with a simulated sensor for `mock_hardware:=true`.
+
 ## 0.3.0 — 2026-11-30
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.3.0`. Safe motion by default, real-time C++ nodes,
