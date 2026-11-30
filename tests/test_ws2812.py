@@ -15,21 +15,25 @@ def _make(ros, **params):
     return WS2812DriverNode()
 
 
-def test_mock_mode_starts_without_strip(ros):
+def test_mock_mode_uses_a_mock_strip(ros):
+    from xpi_actuators.lib.led_strips import MockStrip
     node = _make(ros, mock_hardware=True)
-    assert node.strip is None
+    assert isinstance(node.strip, MockStrip)
 
 
 def test_missing_library_is_reported(ros, monkeypatch):
     import xpi_actuators.ws2812_driver_node as mod
     from xpi_commons.hardware import HardwareUnavailableError
-    monkeypatch.setattr(mod, 'PixelStrip', None)
+    monkeypatch.setattr(mod, 'rpi_ws281x', None)
     with pytest.raises(HardwareUnavailableError, match='rpi_ws281x'):
         _make(ros, mock_hardware=False)
 
 
 def test_failed_begin_is_reported_and_strip_discarded(ros, monkeypatch):
+    import types
+
     import xpi_actuators.ws2812_driver_node as mod
+    from xpi_actuators.lib import led_strips
     from xpi_commons.hardware import HardwareUnavailableError
     discarded = []
 
@@ -39,8 +43,8 @@ def test_failed_begin_is_reported_and_strip_discarded(ros, monkeypatch):
 
         def begin(self):
             raise RuntimeError('ws2811_init failed with code -3 (Hardware revision is not supported)')
-    monkeypatch.setattr(mod, 'PixelStrip', FailingStrip)
-    monkeypatch.setattr(mod, 'discard_strip', discarded.append)
+    monkeypatch.setattr(mod, 'rpi_ws281x', types.SimpleNamespace(PixelStrip=FailingStrip, WS2811_STRIP_GRB=1))
+    monkeypatch.setattr(led_strips, 'discard_strip', discarded.append)
     with pytest.raises(HardwareUnavailableError, match='Hardware revision is not supported'):
         _make(ros, mock_hardware=False)
     assert len(discarded) == 1
