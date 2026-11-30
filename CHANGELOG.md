@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+## 0.4.0 — 2026-11-30
+
+Docker image: `ghcr.io/karpizin/xpi-blocks:0.4.0`. An MCP server for Claude and other MCP
+clients, new sensors (VL53L5CX/L8CX multizone ToF, STCC4, BMV080, BMI323 + BMM350, an 80×62
+thermal camera, LTR-390, VEML7700), UWB on a real DWM1001, BLE SLAM mapping, more LED strips and
+displays, an unprivileged container and MQTT over TLS (2676 tests).
+
+### ⚠️ Upgrading from 0.3
+- **Topic names of 22 launch files lost the doubled namespace**: `/scd4x/scd4x/co2` is now
+  `/scd4x/co2`, `/vl53l1x/vl53l1x/range` is `/vl53l1x/range`, `/lora/lora_raw/...` is
+  `/lora_raw/...` and so on (list below). Update your remaps, bag filters and dashboards.
+- **The container runs the nodes as user `xpi`** (UID 1000), with the groups of the devices you
+  pass in. WS2812 over `/dev/mem` needs `XPI_RUN_AS_ROOT=1`; `docker exec` is root unless
+  `-u xpi`. `yamnet_node` keeps its model in `~/.cache/xpi/`.
+- **MQTT**: `mqtt_bridge_node` has no `password` parameter any more (use `password_file` or
+  `XPI_MQTT_PASSWORD`); a password is not sent without TLS to a broker on another machine
+  (`allow_insecure_password:=true` on a trusted network).
+- **WS2812**: an unknown effect name is refused instead of becoming `solid`; a wrong
+  `initial_effect` stops the node. `status_indicator_node` now really reaches the strip
+  (`/ws2812_strip_driver/set_*`); both strip launch files name the node `ws2812_strip_driver`.
+- **TM1637**: text longer than the display scrolls instead of being cut.
+- **UWB**: `uwb_ranging_node`'s `simulate` is renamed `mock_hardware`.
+- **BLE SLAM**: LOCALIZATION needs a `beacons_file` with 3+ beacons; a bad `mode` or a missing file
+  stops the node.
+- **ADS1115**: invalid `channels`, `pga`, `data_rate` or a sweep longer than the publish period
+  stop the node; a failed channel is skipped (NaN in `~/all_voltages`), not 0 V.
+- **Gesture control** needs the MediaPipe hand model (`model_path`; the Docker image has it).
+- **New dependencies**: `mcp>=2.3,<3`, `circuitpython-vl53lxcx`, `adafruit-circuitpython-ht16k33`
+  (in the locks and the image).
+
 ### Launch files: no more doubled topic names
 - ⚠️ 22 launch files ran their node with both `name='x'` and `namespace='x'`, so private topics
   came out as `/x/x/...` (e.g. `/veml6070/veml6070/uv_index_level`, `/scd4x/scd4x/co2`,
