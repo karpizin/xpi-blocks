@@ -36,9 +36,16 @@ WORKDIR /xpi_ws
 
 # Install ROS2 dependencies using rosdep (from the package manifests only, see above)
 COPY --from=manifests /src ./src
+# Retried: under QEMU (the arm64 build in CI) dpkg's libc-bin trigger sometimes segfaults
+# (exit 139) and leaves packages half-configured; dpkg --configure -a finishes them first.
 RUN apt-get update && \
     rosdep update && \
-    rosdep install --from-paths src --ignore-src -r -y && \
+    for attempt in 1 2 3; do \
+        rosdep install --from-paths src --ignore-src -r -y && ok=1 && break; \
+        echo "rosdep install failed (attempt $attempt of 3), retrying" >&2; \
+        dpkg --configure -a || true; sleep 5; \
+    done && \
+    [ "$ok" = 1 ] && \
     rm -rf /var/lib/apt/lists/*
 
 # Copy the entire project
