@@ -99,3 +99,16 @@ def test_ros_dependencies_declared(pkg):
     missing = {name: where for name, where in used.items()
                if name not in _declared(pkg) and name not in OPTIONAL_LAUNCH_DEPS.get(pkg.name, ())}
     assert not missing, f'add to package.xml: {missing}'
+
+
+@pytest.mark.parametrize('pkg', PACKAGES, ids=lambda p: p.name)
+def test_python_executables_land_in_libexec(pkg):
+    """ros2 run / ros2 launch look in lib/<package>; without setup.cfg the scripts go to bin/
+    and every node of the package is 'not found'."""
+    if not (pkg / 'setup.py').exists():
+        pytest.skip('ament_cmake package')
+    cfg = pkg / 'setup.cfg'
+    assert cfg.exists(), 'setup.cfg missing: the nodes cannot be started with ros2 run'
+    text = cfg.read_text()
+    assert f'install_scripts=$base/lib/{pkg.name}' in text.replace(' ', '')
+    assert f'script_dir=$base/lib/{pkg.name}' in text.replace(' ', '')
