@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Gesture control on the MediaPipe Tasks API
+- `gesture_control_node` used `mp.solutions.hands`, removed in MediaPipe 0.10.30. It now uses
+  `HandLandmarker` (Tasks API, VIDEO mode), which works on the pinned 0.10.18 and newer releases.
+  New parameters: `model_path` (default `/opt/xpi/models/hand_landmarker.task`; the Docker image
+  downloads the model and checks its SHA-256), `min_detection_confidence`, `min_tracking_confidence`.
+- Fixed: a swipe in joy mode raised IndexError (5 buttons, button 5 set); the joy message was
+  published on `/joy` instead of the documented `~/joy`; frames were decoded as BGR regardless of
+  `encoding` and row padding (`rgb8`/`bgr8` handled, others refused); with no hand in view the node
+  published a zero Twist every frame, which kept the `cmd_vel/gesture` mux input active (now one stop,
+  then idle). The unused `~/debug_image` publisher is removed; an invalid `mode` is an error.
+
 ## 0.3.0 — 2026-11-30
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.3.0`. Safe motion by default, real-time C++ nodes,
