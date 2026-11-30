@@ -49,6 +49,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **MPU6050 / MPU9250 (6/9-DOF IMU)** -> `xpi_sensors/mpu6050`
 *   **Bosch BNO055 Absolute Orientation** -> `xpi_sensors/bno055_node`
 *   **ST VL53L1X Time-of-Flight (ToF)** -> `xpi_sensors/vl53l1x_node`
+*   **ST VL53L5CX / VL53L8CX Multizone ToF (8x8)** -> `xpi_sensors/vl53lxcx_node`
 *   **TF-Luna / TFmini Plus (Lidar Range)** -> `xpi_sensors/tfmini_plus_node`
 *   **LDROBOT LD19 / D300 (360 Lidar)** -> `xpi_realtime/ld19_node` (C++)
 *   **RCWL-0516 Doppler Radar** -> `xpi_sensors/rcwl0516_node`
@@ -102,7 +103,6 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **VEML7700** - High Accuracy Ambient Light.
 *   **DPS310** - High-Precision Barometric Pressure.
 *   **SPS30** - Industrial-grade PM sensor.
-*   **VL53L5CX Multi-zone ToF** - 8x8 distance grid.
 *   **AS5600 Magnetic Encoder** - 12-bit joint positioning.
 *   **TMC2209 Silent Steppers** - UART control.
 *   **Smart Gripper logic** - Force/position feedback.

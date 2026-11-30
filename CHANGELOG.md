@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### VL53L5CX / VL53L8CX multizone ToF
+- New `vl53lxcx_node` (xpi_sensors): ST's 8×8 / 4×4 zone ToF sensors over I2C, as a small depth
+  camera. Publishes an organized `~/points` (PointCloud2 with x, y, z, intensity), a `32FC1`
+  `~/depth` image and `~/nearest` (Range: the closest valid zone, `+inf` when clear, optionally
+  limited to a height band to ignore the floor). Zones are mirrored from the sensor's order
+  (lens flip) into image order; invalid zones (target status, range limits) are NaN. Reads run
+  in a thread; mock mode simulates a scene. Launch file `vl53lxcx.launch.py`.
+- Driver: `circuitpython-vl53lxcx` (MIT, ships the ST firmware), added to the requirements and
+  locks. Its 0.0.5 does not find its firmware file on CPython; the node fixes the lookup.
+
 ## 0.3.0 — 2026-11-30
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.3.0`. Safe motion by default, real-time C++ nodes,
