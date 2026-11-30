@@ -7,6 +7,7 @@ import rclpy
 from rclpy.node import Node
 import json
 import math
+from sensor_msgs.msg import NavSatFix, NavSatStatus
 from std_msgs.msg import String
 from geometry_msgs.msg import Twist # For velocity/heading control
 
@@ -17,10 +18,17 @@ class SwarmControllerNode(Node):
         # 1. Parameters
         self.declare_parameter('safe_distance', 5.0) # meters
         self.safe_distance = self.get_parameter('safe_distance').value
+        # Own position: sensor_msgs/NavSatFix (gps.launch.py and gps_rtk publish one); neighbors:
+        # meshtastic_bridge ~/neighbors (meshtastic_swarm.launch.py)
+        self.declare_parameter('gps_topic', '/gps/fix')
+        self.declare_parameter('neighbors_topic', '/meshtastic_bridge/neighbors')
 
         # 2. Subscriptions
-        self.sub_neighbors = self.create_subscription(String, '/meshtastic_bridge/neighbors', self._neighbors_callback, 10)
-        self.sub_local_gps = self.create_subscription(String, '/gps/state', self._local_gps_callback, 10) # Simplified
+        self.sub_neighbors = self.create_subscription(
+            String, self.get_parameter('neighbors_topic').value, self._neighbors_callback, 10)
+        # It used to read a JSON String on /gps/state, which no node publishes
+        self.sub_local_gps = self.create_subscription(
+            NavSatFix, self.get_parameter('gps_topic').value, self._local_gps_callback, 10)
 
         # 3. Control Publication
         self.pub_cmd_vel = self.create_publisher(Twist, 'cmd_vel/swarm', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
@@ -29,7 +37,12 @@ class SwarmControllerNode(Node):
         self.get_logger().info("Swarm Controller started. Monitoring neighbors for safety...")
 
     def _local_gps_callback(self, msg):
-        self.local_pos = json.loads(msg.data)
+        """Keep the last valid fix; without a fix the old position is dropped, not kept."""
+        if msg.status.status < NavSatStatus.STATUS_FIX or not (
+                math.isfinite(msg.latitude) and math.isfinite(msg.longitude)):
+            self.local_pos = None
+            return
+        self.local_pos = {'lat': msg.latitude, 'lon': msg.longitude}
 
     def _neighbors_callback(self, msg):
         if not self.local_pos:

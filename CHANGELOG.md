@@ -7,6 +7,10 @@
   publishes. It reads `sensor_msgs/BatteryState` on `battery_topic` (default
   `/ina219/battery_state`) and sends `bat` (V) plus `soc` (%) when the monitor knows it.
   `ina219_node` reports the charge as NaN (unknown), not 0 %.
+- `swarm_controller_node` read its own position as a JSON String on `/gps/state`, which no node
+  publishes, so collision avoidance never ran. It reads `sensor_msgs/NavSatFix` on `gps_topic`
+  (default `/gps/fix`, from `gps.launch.py`) and forgets the position when the fix is lost;
+  `neighbors_topic` is a parameter too.
 
 ### Fixed: Telegram notifications
 - `telegram_bot_node` `~/notify` did nothing (empty callback with a TODO). The text is now sent to
