@@ -22,7 +22,7 @@ The 74HC165 is an 8-bit parallel-in, serial-out shift register. It allows you to
 
 1.  **Run the Node:**
     ```bash
-    ros2 launch xpi_sensors shift_register_165.launch.py
+    ros2 run xpi_sensors shift_register_165_node
     ```
 2.  **Read Input State:**
     ```bash

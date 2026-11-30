@@ -12,10 +12,8 @@ def generate_launch_description():
             parameters=[{
                 'marker_size': 0.1,
                 'dictionary_name': 'DICT_4X4_50'
+                # image_topic / camera_info_topic default to camera.launch.py's
+                # /camera/image_raw and /camera/camera_info
             }],
-            remappings=[
-                ('~/image_raw', '/camera/image_raw'),
-                ('~/camera_info', '/camera/camera_info')
-            ]
         )
     ])

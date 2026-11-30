@@ -2,6 +2,80 @@
 
 ## Unreleased
 
+### Fixed: xpi_navigation, xpi_vision and xpi_tools nodes could not be started
+- Their packages had no `setup.cfg`, so colcon installed the executables in `bin/` instead of
+  `lib/<package>`, where `ros2 run` and `ros2 launch` look: every node of the three packages was
+  "not found" (beacon/BLE SLAM, BLE ranging, optical flow, UWB, ArUco, xpi-top).
+  `tests/test_package_manifests.py` checks the `setup.cfg` of every Python package.
+
+### Fixed: topics nobody published
+- `ble_bridge_node` battery telemetry read a Float32 on `/battery/voltage`, which no node
+  publishes. It reads `sensor_msgs/BatteryState` on `battery_topic` (default
+  `/ina219/battery_state`) and sends `bat` (V) plus `soc` (%) when the monitor knows it.
+  `ina219_node` reports the charge as NaN (unknown), not 0 %.
+- `swarm_controller_node` read its own position as a JSON String on `/gps/state`, which no node
+  publishes, so collision avoidance never ran. It reads `sensor_msgs/NavSatFix` on `gps_topic`
+  (default `/gps/fix`, from `gps.launch.py`) and forgets the position when the fix is lost;
+  `neighbors_topic` is a parameter too.
+- `aruco_tracker_node` subscribed to `~/image_raw` / `~/camera_info`, where nothing publishes
+  without a remap. `image_topic` / `camera_info_topic` default to `camera.launch.py`'s
+  `/camera/image_raw` and `/camera/camera_info`; an uncalibrated camera (K = 0) no longer replaces
+  the default intrinsics with zeros.
+- New `diff_drive_odometry_node` + `diff_drive_odometry.launch.py` (xpi_navigation): `/odom`
+  (`nav_msgs/Odometry`) and TF `odom` → `base_link` from two wheel encoders. Nothing in the
+  repository published `/odom` before. `beacon_slam_node` reads it as `nav_msgs/Odometry` on
+  `odom_topic` (it expected PoseWithCovarianceStamped).
+
+### Fixed: Telegram notifications
+- `telegram_bot_node` `~/notify` did nothing (empty callback with a TODO). The text is now sent to
+  every user in `allowed_users`, scheduled on the bot's asyncio loop from the ROS callback; a failed
+  send is logged; before the bot is connected the message is dropped with a warning.
+
+### Fixed: MCP agent sees its sensors
+- `mcp_agent_node` subscribed to fixed topics that nothing published (`/bh1750/illuminance`,
+  `/audio_level/db`, `/htu21d/...`, `/sgp30/...`). Every input is now a parameter (`co2_topic`,
+  `noise_topic`, `temperature_topic`, `humidity_topic`, `light_topic`, `uv_topic`, `eco2_topic`,
+  `tvoc_topic`, `temperature_precise_topic`, `humidity_precise_topic`, `battery_topic`,
+  `scene_topic`; `''` = off) whose default is where the repository's node publishes.
+- AHT20 humidity reached the model as `hum_pct: 0.45`; it is converted to percent now.
+- Tools: ⚠️ `set_led_effect` takes an effect name (`effect: "rainbow_cycle"`) and publishes it on
+  `led_effect_topic` (`/ws2812_strip_driver/set_effect`); it sent an integer to `/ws2812/effect`,
+  which no node reads. `set_analog_voltage` → `dac_topic` (`/mcp4725_node/cmd_voltage`, was
+  `/mcp4725/cmd_voltage`), `vlm_trigger_topic`. The unused display publisher is gone.
+- ⚠️ `bh1750_node` publishes on `~/illuminance` (was the global `/illuminance`), so several light
+  sensors do not mix; with `bh1750.launch.py` that is `/bh1750/illuminance`.
+- `tests/test_topic_wiring.py`: the agent's default topics have a publisher (or, for tools, a
+  subscriber) among the repository's nodes, under their own or their launch-file name.
+
+### Fixed: BNO055 orientation and acceleration
+- `bno055_node` published the quaternion in the wrong order: adafruit_bno055 returns
+  (w, x, y, z), the node wrote it as (x, y, z, w), so every orientation was wrong.
+- `~/imu` acceleration now includes gravity (`sensor.acceleration`), as sensor_msgs/Imu expects
+  (REP-145); it was the gravity-free `linear_acceleration`. Missing readings are marked with
+  covariance[0] = -1 instead of zeros.
+
+### Documentation revision
+- `tests/test_docs.py` checks every Markdown file against the code: `ros2 run` / `ros2 launch`
+  commands name existing executables and launch files, relative links resolve, and in block
+  READMEs the documented parameters (and their defaults) and topics exist in the nodes started.
+- Fixed what it found: 9 commands for launch files that did not exist, parameters that do not exist
+  (`dht` `publish_rate` → `polling_rate`, `max44009` `mode`, `rcwl0516` `active_state` →
+  `pull_up`, `nfc` `i2c_address`), wrong defaults, and wrong topics (WS2812 per-pixel topics,
+  EPEver `~/status` → `~/data`, ACS712 `~/current` → `~/current_ch<N>`, CD74HC4067 service →
+  `~/select` topic, UWB/beacon SLAM, VLM `/vlm/detected_objects` → `/vlm/scene_description`).
+- `bh1750.launch.py`, `camera.launch.py` (xpi_sensors) and `vlm_observer.launch.py` (xpi_llm)
+  moved from `blocks/` into the packages, so `ros2 launch` finds them; the VLM launch file set
+  the undeclared `prompt` (now `default_prompt`).
+- New `direct_servo_node` + `direct_servo.launch.py` (xpi_actuators): the "Direct GPIO Servo"
+  block was documented but had no node.
+- `ina219_node`: `i2c_bus` and `i2c_address` (documented, were missing).
+- `audio_analyzer_node` listened to `audio_level/db`, which nothing publishes; now
+  `db_topic` (default `/audio_level_node/db`).
+- README: Docker quick start with the released image and devices instead of `--privileged`, the
+  mux/e-stop, C++ nodes and test commands; Library Index: Motion & Safety section, rover, hexapod
+  and SwarmNet; CONTRIBUTING: the conventions the tests enforce; TESTING, CAPABILITIES,
+  NEXT_KEY_TASKS, ROADMAP updated.
+
 ### CI
 - `build-and-test` takes gpiozero from the lock, not Ubuntu's python3-gpiozero 1.6.
 - Ruff checks `projects/` too (9 findings fixed in the hexapod nodes).

@@ -22,10 +22,19 @@ This document outlines important tasks that require further attention or clarifi
 *   Implemented `RCInterpreterNode` in `xpi_inputs`.
 *   Supports channel mapping, expo, deadzone, and switch bindings.
 
-## 3. Motion Control & Kinematics Library
+## 3. Motion Control & Kinematics Library (PARTLY DONE)
 
 **Task:** Provide a ROS2-integrated library for high-level robot motion control.
 
-**Details:**
-*   Implement odometry for diff-drive and omni-drive bases.
-*   Inverse kinematics for simple manipulators.
+**Done:** `diff_drive_node` (Twist to wheel speeds, acceleration limit, timeout), `cmd_vel_mux_node`
+(priorities, emergency stop), hexapod IK and gaits, encoder and stepper nodes in C++.
+
+**Open:**
+*   Omni-drive bases (diff-drive wheel odometry: `diff_drive_odometry_node`).
+*   Inverse kinematics for simple manipulators outside the hexapod.
+
+## 4. Hardware Verification
+
+**Task:** None of the nodes has been checked on hardware by the test suite (mock mode only).
+A bench checklist and a script that starts a block and reports topic rates are the next step,
+first for Pi 5 GPIO (lgpio), the C++ real-time nodes, LD19, HX711, PCA9685 and the rover with its stop button.

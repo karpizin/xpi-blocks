@@ -39,6 +39,8 @@ class TelegramBotNode(Node):
         # State
         self.last_image = None
         self.lock = threading.Lock()
+        self.bot_app = None    # set by the bot thread once the application exists
+        self.bot_loop = None   # the bot thread's asyncio loop; notifications are scheduled on it
 
         # Subscribers
         self.create_subscription(String, '~/notify', self.notify_callback, 10)
@@ -106,9 +108,9 @@ class TelegramBotNode(Node):
         app.add_handler(CommandHandler("start", self.cmd_start))
         app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self.handle_message))
 
-        self.bot_app = app # Save ref to send notifications later
-        
-        app.run_polling(stop_signals=None) # Blocking in this thread
+        self.bot_loop = loop
+        self.bot_app = app  # notify_callback sends through it
+        app.run_polling(stop_signals=None)  # blocks this thread, runs on `loop`
 
     async def check_auth(self, update: Update):
         user_id = update.effective_user.id
@@ -232,17 +234,36 @@ class TelegramBotNode(Node):
             self.last_height = msg.height
             self.last_encoding = msg.encoding
 
+    MAX_MESSAGE = 4096   # Telegram's limit for one text message
+
     def notify_callback(self, msg):
-        # Async call from sync callback is tricky. 
-        # We need to schedule it in the bot loop.
-        # But we don't have easy access to the loop from here thread-safely without nest_asyncio or similar.
-        # Simplest way: use `asyncio.run_coroutine_threadsafe`.
-        if hasattr(self, 'bot_app') and self.allowed_users:
-            # Actually, just get the loop from the thread?
-            # Or iterate users and send.
-            pass
-            # TODO: Implementation of Async Notify from Sync ROS Callback needs careful threading.
-            # Skipping for this iteration to ensure stability of the main features.
+        """Send ~/notify text to every user in allowed_users (their private chats).
+
+        ROS callbacks run outside the bot's asyncio loop: the sends are scheduled on that loop
+        with run_coroutine_threadsafe, and a failed send is logged, not raised.
+        """
+        text = msg.data.strip()
+        if not text:
+            return
+        if not self.allowed_users:
+            self.get_logger().warning('~/notify: allowed_users is empty, nobody to notify',
+                                      throttle_duration_sec=10.0)
+            return
+        loop, app = self.bot_loop, self.bot_app
+        if app is None or loop is None or not loop.is_running():
+            self.get_logger().warning('~/notify: bot not connected yet, message dropped',
+                                      throttle_duration_sec=10.0)
+            return
+        text = text[:self.MAX_MESSAGE]
+        for user_id in self.allowed_users:
+            future = asyncio.run_coroutine_threadsafe(
+                app.bot.send_message(chat_id=int(user_id), text=text), loop)
+            future.add_done_callback(lambda f, u=user_id: self._notify_done(f, u))
+
+    def _notify_done(self, future, user_id):
+        exc = future.exception()
+        if exc is not None:
+            self.get_logger().error(f'~/notify to {user_id} failed: {exc}')
 
 def main(args=None):
     rclpy.init(args=args)

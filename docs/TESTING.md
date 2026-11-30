@@ -34,8 +34,19 @@ colcon test-result --verbose
 ### Directly via pytest
 For rapid debugging of a specific file:
 ```bash
-pytest src/xpi_sensors/test/test_sonar_node.py
+python -m pytest tests/test_lora.py -q                # one file
+python -m pytest projects/hexapod_master/test -q     # hexapod math, gait, e-stop
+python -m pytest tests/test_docs.py -q               # documentation vs. code
 ```
+
+### What the suite checks besides the nodes
+*   `test_parameters_declared.py` / `test_parameters_used.py`: every parameter a node reads is
+    declared, and every declared parameter has an effect.
+*   `test_package_manifests.py`: package.xml lists what the code imports and the launch files start.
+*   `test_launch_params.py`, `test_config_params.py`: launch files and YAML only set declared parameters.
+*   `test_docs.py`: `ros2 run` / `ros2 launch` commands, links, documented parameters (with their
+    defaults) and topics match the code.
+*   `src/xpi_realtime`: gtests for the C++ nodes (`colcon test --packages-select xpi_realtime`).
 
 ## 🧩 Testing Principles
 

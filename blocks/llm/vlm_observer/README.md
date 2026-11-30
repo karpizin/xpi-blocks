@@ -25,19 +25,22 @@ export GEMINI_API_KEY="your_key_here"
 export OPENROUTER_API_KEY="your_key_here"
 ```
 
-### 2. Launch Camera (if not running)
+### 2. Start a Camera (if not running)
+Any node publishing `sensor_msgs/Image`, e.g. `v4l2_camera` (see [Camera](../../sensors/camera/README.md)):
 ```bash
-ros2 launch xpi_sensors camera.launch.py
+ros2 launch xpi_sensors camera.launch.py    # v4l2_camera on /dev/video0 -> /camera/image_raw
 ```
 
-### 3. Launch VLM Observer
+### 3. Start the VLM Observer
 ```bash
 ros2 launch xpi_llm vlm_observer.launch.py provider:=gemini interval:=10.0
 ```
 
 ### 4. View Results
 ```bash
-ros2 topic echo /vlm/detected_objects
+ros2 topic echo /vlm/scene_description
+# ask a question about the current frame (answered at once)
+ros2 topic pub --once /vlm_observer_node/trigger std_msgs/msg/String "{data: 'Is the door open?'}"
 ```
 
 ## ⚙️ Parameters
@@ -45,12 +48,13 @@ ros2 topic echo /vlm/detected_objects
 | Parameter | Default | Description |
 | :--- | :--- | :--- |
 | `image_topic` | `/camera/image_raw` | The ROS topic to listen to. |
-| `analysis_interval` | `30.0` | How often (seconds) to send an image to the AI. |
+| `analysis_interval` | `60.0` | How often (seconds) to send an image to the AI. |
 | `provider` | `gemini` | `gemini`, `ollama`, `llamacpp`, `openai`, `qwen`, `openrouter` ([docs/LOCAL_LLM.md](../../../docs/LOCAL_LLM.md)). |
 | `model` | `''` | Empty: the backend's default (`gemini-3.6-flash`, Ollama `qwen3.5:4b`). Vision models: Qwen 3.5, Gemma 4. |
 | `base_url` | `''` | Server URL for local/compatible backends; llama-server needs the model's `--mmproj`. |
 | `think` | `auto` | Ollama reasoning: `auto`, `on`, `off`. |
-| `prompt` | *Generic description* | The question you want the AI to answer about the image. |
+| `default_prompt` | *Describe the scene...* | The question asked about each periodic frame. |
+| `api_key` | `''` | Empty: the provider's environment variable. |
 
 ## ⚠️ Considerations
 *   **Latency:** Cloud APIs take 1-3 seconds to respond. This is not for real-time obstacle avoidance (use Lidar/Sonar for that).

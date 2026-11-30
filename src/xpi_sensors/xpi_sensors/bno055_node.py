@@ -15,6 +15,34 @@ try:
 except ImportError:
     HAS_HARDWARE = False
 
+def _valid(values):
+    return values is not None and len(values) > 0 and all(v is not None for v in values)
+
+
+def imu_from_bno055(quat_wxyz, gyro, accel):
+    """sensor_msgs/Imu from adafruit_bno055 readings.
+
+    quat_wxyz: ``sensor.quaternion`` (w, x, y, z); gyro: rad/s; accel: m/s^2 with gravity.
+    A reading the current fusion mode does not provide (None values) is marked unknown with
+    covariance[0] = -1, as sensor_msgs/Imu specifies, instead of publishing zeros.
+    """
+    msg = Imu()
+    if _valid(quat_wxyz):
+        w, x, y, z = (float(v) for v in quat_wxyz)
+        msg.orientation.w, msg.orientation.x, msg.orientation.y, msg.orientation.z = w, x, y, z
+    else:
+        msg.orientation_covariance[0] = -1.0
+    if _valid(gyro):
+        msg.angular_velocity.x, msg.angular_velocity.y, msg.angular_velocity.z = (float(v) for v in gyro)
+    else:
+        msg.angular_velocity_covariance[0] = -1.0
+    if _valid(accel):
+        msg.linear_acceleration.x, msg.linear_acceleration.y, msg.linear_acceleration.z = (float(v) for v in accel)
+    else:
+        msg.linear_acceleration_covariance[0] = -1.0
+    return msg
+
+
 class BNO055Node(Node):
     """
     ROS2 Node for the BNO055 Intelligent IMU.
@@ -69,42 +97,28 @@ class BNO055Node(Node):
                 roll = 5.0 * math.sin(t)
                 pitch = 3.0 * math.cos(t * 0.5)
                 yaw = (t * 10.0) % 360.0
-                quat = (0.0, 0.0, 0.0, 1.0)
+                quat = (1.0, 0.0, 0.0, 0.0)   # w, x, y, z: identity
                 gyro = (0.0, 0.0, 0.0)
                 accel = (0.0, 0.0, 9.81)
                 sys, gyro_cal, accel_cal, mag_cal = (3, 3, 3, 3)
             else:
                 # Read hardware
-                quat = self.sensor.quaternion # x, y, z, w
+                # adafruit_bno055 reads the quaternion registers from 0x20 on: (w, x, y, z)
+                quat = self.sensor.quaternion
                 euler = self.sensor.euler # yaw, roll, pitch
-                gyro = self.sensor.gyro
-                accel = self.sensor.linear_acceleration
+                gyro = self.sensor.gyro   # rad/s
+                # Total acceleration, gravity included, as sensor_msgs/Imu expects (REP-145);
+                # linear_acceleration is with gravity removed by the fusion
+                accel = self.sensor.acceleration
                 sys, gyro_cal, accel_cal, mag_cal = self.sensor.calibration_status
                 
                 # BNO055 euler is (yaw, roll, pitch)
                 yaw, roll, pitch = euler if euler[0] is not None else (0.0, 0.0, 0.0)
 
             # 1. Publish Imu Message
-            imu_msg = Imu()
+            imu_msg = imu_from_bno055(quat, gyro, accel)
             imu_msg.header.stamp = self.get_clock().now().to_msg()
             imu_msg.header.frame_id = self.frame_id
-            
-            if quat and quat[0] is not None:
-                imu_msg.orientation.x = float(quat[0])
-                imu_msg.orientation.y = float(quat[1])
-                imu_msg.orientation.z = float(quat[2])
-                imu_msg.orientation.w = float(quat[3])
-            
-            if gyro and gyro[0] is not None:
-                imu_msg.angular_velocity.x = float(gyro[0])
-                imu_msg.angular_velocity.y = float(gyro[1])
-                imu_msg.angular_velocity.z = float(gyro[2])
-            
-            if accel and accel[0] is not None:
-                imu_msg.linear_acceleration.x = float(accel[0])
-                imu_msg.linear_acceleration.y = float(accel[1])
-                imu_msg.linear_acceleration.z = float(accel[2])
-
             self.imu_pub.publish(imu_msg)
 
             # 2. Publish Euler (Degrees)

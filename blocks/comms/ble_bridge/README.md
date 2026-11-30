@@ -34,6 +34,7 @@ The robot exposes a custom GATT Service with the following UUIDs:
 | `require_encryption` | `true` | Require a paired, encrypted link for writes and reads. |
 | `cmd_timeout` | `0.5` | Seconds without a motion command before a moving robot is stopped. `0` disables. |
 | `telemetry_period` | `1.0` | Seconds between telemetry notifications. |
+| `battery_topic` | `/ina219/battery_state` | `sensor_msgs/BatteryState` for the telemetry: `bat` = voltage (V), `soc` = charge in % when the monitor reports it (e.g. MAX17048). |
 
 ## 📦 Prerequisites
 *   Raspberry Pi 3B+, 4, 5, or Zero 2W (Built-in Bluetooth).
