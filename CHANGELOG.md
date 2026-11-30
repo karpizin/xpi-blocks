@@ -37,6 +37,17 @@
   published a zero Twist every frame, which kept the `cmd_vel/gesture` mux input active (now one stop,
   then idle). The unused `~/debug_image` publisher is removed; an invalid `mode` is an error.
 
+### UWB ranging with a DWM1001
+- `uwb_ranging_node` had no driver (simulation only). It now reads a Qorvo/Decawave **DWM1001** tag
+  with the PANS firmware over UART (`dwm_loc_get` of the TLV API; DWM1001-DEV over USB or the module
+  UART), returns the UART from shell mode, and fails with an error if the module does not answer.
+  New topics `~/anchors` (all anchors with quality and configured positions) and `~/position`
+  (the tag's location-engine position); parameters `port`, `baud_rate`, `publish_rate`,
+  `min_quality`, `frame_id`. Reads run in a thread.
+- ⚠️ `simulate` is renamed `mock_hardware`, like the other nodes. The simulation now drives a circle
+  among 4 anchors (it used to repeat distances from (0, 0)). Anchor IDs in `~/raw_ranges` are hex UWB
+  addresses. `beacon_slam.launch.py` takes `mock_hardware` (default `true`) and `port`.
+
 ## 0.3.0 — 2026-11-30
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.3.0`. Safe motion by default, real-time C++ nodes,
