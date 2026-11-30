@@ -6,6 +6,7 @@ This block allows you to control and monitor your robot via a Telegram Bot. It i
 *   **Menu Interface:** Custom buttons (Keyboards) for one-tap actions.
 *   **Photo Request:** Send `📷 Photo` to get a snapshot from the robot's camera.
 *   **Command Mapping:** Map buttons to ROS2 topics (`Bool`, `String`, etc.) via YAML config.
+*   **Notifications:** Text published on `~/notify` is sent to every user in `allowed_users`.
 *   **Security:** Whitelist-based access control (User IDs).
 
 ## 🚀 Setup
@@ -46,3 +47,11 @@ ros2 run xpi_inputs telegram_bot_node --ros-args -r ~/image_raw:=/image_raw
 *   **Menu:** Defined in YAML as rows of strings.
 *   **Actions:** Defined as `Trigger:topic:Type:Value`.
 *   **Photo:** Triggering an action with `topic:internal` and type `photo` grabs the latest frame from `~/image_raw`.
+
+## 🔔 Notifications
+```bash
+ros2 topic pub --once /telegram_bot_node/notify std_msgs/msg/String "{data: 'Battery low: 10.8 V'}"
+```
+Each user in `allowed_users` gets the text in the private chat with the bot (the user must have
+pressed *Start* once; a bot cannot open a chat). Longer than 4096 characters is cut. Before the
+bot has connected, or with `allowed_users` empty, the message is dropped with a warning.

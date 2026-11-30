@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed: Telegram notifications
+- `telegram_bot_node` `~/notify` did nothing (empty callback with a TODO). The text is now sent to
+  every user in `allowed_users`, scheduled on the bot's asyncio loop from the ROS callback; a failed
+  send is logged; before the bot is connected the message is dropped with a warning.
+
 ### Fixed: MCP agent sees its sensors
 - `mcp_agent_node` subscribed to fixed topics that nothing published (`/bh1750/illuminance`,
   `/audio_level/db`, `/htu21d/...`, `/sgp30/...`). Every input is now a parameter (`co2_topic`,
