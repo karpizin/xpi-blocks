@@ -40,26 +40,20 @@ class ChaseEffectsMixin:
 
     def effect_bounce(self, color=(255, 0, 0), speed=20.0):
         self.step += speed
-        pos = int(self.step) % (self.num_pixels * 2 - 2)
-        if pos >= self.num_pixels:
-            pos = (self.num_pixels * 2 - 2) - pos
+        pos = self.bounce_pos(self.step)
         self.clear()
         self.set_pixel(pos, color)
 
     def effect_larson_scanner(self, color=(255, 0, 0), speed=30.0):
         self.step += speed
-        pos = int(self.step) % (self.num_pixels * 2 - 2)
-        if pos >= self.num_pixels:
-            pos = (self.num_pixels * 2 - 2) - pos
+        pos = self.bounce_pos(self.step)
         self.fade_to_black(150)
         self.set_pixel(pos, color)
 
     def effect_kitt_scanner(self, color=(255, 0, 0), speed=20.0):
         # speed: movement speed
         self.step += speed
-        pos = int(self.step) % (self.num_pixels * 2 - 2)
-        if pos >= self.num_pixels:
-            pos = (self.num_pixels * 2 - 2) - pos
+        pos = self.bounce_pos(self.step)
         
         # Smoother fade for KITT style
         self.fade_to_black(100)
@@ -125,9 +119,7 @@ class ChaseEffectsMixin:
 
     def effect_dual_scan(self, color=(255, 0, 0), speed=30.0):
         self.step += speed
-        pos1 = int(self.step) % (self.num_pixels * 2 - 2)
-        if pos1 >= self.num_pixels:
-            pos1 = (self.num_pixels * 2 - 2) - pos1
+        pos1 = self.bounce_pos(self.step)
         
         pos2 = self.num_pixels - 1 - pos1
         self.fade_to_black(150)

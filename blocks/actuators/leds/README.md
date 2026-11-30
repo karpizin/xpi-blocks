@@ -49,9 +49,10 @@ Connect the data input of your WS2812 strip to a suitable GPIO pin on the Raspbe
 *   `~/set_color` (`std_msgs/ColorRGBA`): base color of the current effect (`r, g, b` 0.0 to 1.0;
     `a` is ignored). With the default effect `solid` the whole strip takes that color.
 *   `~/set_effect` (`std_msgs/String`): animation by name (`solid`, `blink`, `rainbow_cycle`,
-    `fire`, `meteor_rain`, ...; the full list is in [WS2812 effects](ws2812_effects/README.md)).
+    `fire`, `meteor_rain`, ...; the full list is in [WS2812 effects](ws2812_effects/README.md),
+    and on the latched topic `~/available_effects`). An unknown name is refused with a warning.
 *   `~/set_speed` (`std_msgs/Float32`): animation speed factor.
-*   `/audio/beat` (`std_msgs/Float32`): beat intensity for the music-reactive effects.
+*   `/audio/beat` (`std_msgs/Float32`, parameter `beat_topic`): beat intensity for the music-reactive effects.
 
 Single pixels are not addressable over ROS: the node renders effects.
 

@@ -29,10 +29,13 @@ class StatusIndicatorNode(Node):
         self.last_oneshot_time = 0
         self.oneshot_active = False
 
-        # Publishers
-        self.effect_pub = self.create_publisher(String, '/ws2812/set_effect', 10)
-        self.color_pub = self.create_publisher(ColorRGBA, '/ws2812/set_color', 10)
-        self.speed_pub = self.create_publisher(Float32, '/ws2812/set_speed', 10)
+        # Publishers: the WS2812 driver as ws2812.launch.py names it
+        self.declare_parameter('effect_topic', '/ws2812_strip_driver/set_effect')
+        self.declare_parameter('color_topic', '/ws2812_strip_driver/set_color')
+        self.declare_parameter('speed_topic', '/ws2812_strip_driver/set_speed')
+        self.effect_pub = self.create_publisher(String, self.get_parameter('effect_topic').value, 10)
+        self.color_pub = self.create_publisher(ColorRGBA, self.get_parameter('color_topic').value, 10)
+        self.speed_pub = self.create_publisher(Float32, self.get_parameter('speed_topic').value, 10)
 
         # Subscribers
         self.create_subscription(String, '/status/set', self.cb_set_status, 10)

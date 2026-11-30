@@ -1,7 +1,10 @@
+import atexit
+import json
+
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import ColorRGBA, String, Float32
-import atexit
 
 from rcl_interfaces.msg import ParameterDescriptor  # not exported by rclpy.parameter
 from xpi_actuators.lib.led_effects import LedEffects
@@ -49,6 +52,7 @@ class WS2812DriverNode(Node):
         self.declare_parameter('led_channel', 0)
         self.declare_parameter('mock_hardware', False)
         self.declare_parameter('update_rate', 30.0)
+        self.declare_parameter('beat_topic', '/audio/beat')   # beat_detector_node; '' = no audio sync
 
         # 2. Effect Parameters (Initial State)
         self.declare_parameter('initial_effect', 'solid', ParameterDescriptor(description='Startup effect name'))
@@ -68,6 +72,9 @@ class WS2812DriverNode(Node):
 
         # Effect State
         self.current_effect = self.get_parameter('initial_effect').value
+        if not LedEffects.has_effect(self.current_effect):
+            raise ValueError(f"initial_effect '{self.current_effect}' does not exist; "
+                             f"effects: {', '.join(LedEffects.effect_names())}")
         self.effect_speed = self.get_parameter('initial_speed').value
         ic = self.get_parameter('initial_color').value
         self.current_color = (ic[0], ic[1], ic[2])
@@ -109,7 +116,14 @@ class WS2812DriverNode(Node):
         self.create_subscription(ColorRGBA, '~/set_color', self.cb_set_color, 10)
         
         # Audio Sync
-        self.create_subscription(Float32, '/audio/beat', self.cb_beat, 10)
+        beat_topic = self.get_parameter('beat_topic').value
+        if beat_topic:
+            self.create_subscription(Float32, beat_topic, self.cb_beat, 10)
+
+        # The effect names, latched: what ~/set_effect accepts
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.effects_pub = self.create_publisher(String, '~/available_effects', latched)
+        self.effects_pub.publish(String(data=json.dumps(LedEffects.effect_names())))
         
         # Timer
         self.timer = self.create_timer(1.0 / self.update_rate, self.update_loop)
@@ -124,6 +138,10 @@ class WS2812DriverNode(Node):
     def cb_set_effect(self, msg):
         if msg.data == self.current_effect:
             return  # same effect again: keep its animation running
+        if not self.effects_lib.has_effect(msg.data):
+            self.get_logger().warn(f"Unknown effect '{msg.data}', keeping '{self.current_effect}' "
+                                   f"(the names are on {self.effects_pub.topic_name})")
+            return
         self.current_effect = msg.data
         # Effects share counters (step grows every frame). Without a reset a long-running
         # effect left a huge step behind, and the next one (meteor_rain shifts the strip
