@@ -3,8 +3,16 @@
 This index provides direct links to the documentation for every implemented block in the library.
 
 ## 📦 Projects (Integrated Systems)
+*   **Rover (TB6612)** - `ros2 launch xpi_projects rover_tb6612.launch.py`: motor driver + [diff drive](../blocks/actuators/diff_drive/README.md) + [cmd_vel mux with emergency stop](../blocks/actuators/cmd_vel_mux/README.md).
+*   **[Hexapod](../projects/hexapod_master/README.md)** - Six-legged walker: IK, gaits, terrain adaptation, emergency stop ([operations guide](../projects/hexapod_master/docs/OPERATIONS_GUIDE.md)).
 *   **[Smart Motor Unit](../projects/smart_motor/README.md)** - Closed-loop motor control (Driver + Encoder + Current).
 *   **[Weather Station](../projects/weather_station/README.md)** - Integrated environment monitor (BME280 + CCS811 + MAX44009).
+*   **[SwarmNet](../projects/swarm_net/README.md)** - Decentralized swarm protocol over LoRa mesh (concept and plan).
+
+## 🛑 Motion & Safety
+*   **[cmd_vel Mux & Emergency Stop](../blocks/actuators/cmd_vel_mux/README.md)** - Priorities between velocity sources, timeouts, latched e-stop (topic / GPIO button / release service).
+*   **[Differential Drive](../blocks/actuators/diff_drive/README.md)** - Twist from the mux to two wheel speeds, with acceleration limit and command timeout.
+*   **[Real-time C++ nodes (`xpi_realtime`)](../src/xpi_realtime/README.md)** - Encoder, steppers, HX711, LD19 with libgpiod and real-time threads.
 
 ## 🛠 Developer Tools
 *   **[xpi-top Monitor](../src/xpi_tools/README.md)** - TUI dashboard for viewing sensor data (SSH-friendly).
@@ -19,8 +27,8 @@ This index provides direct links to the documentation for every implemented bloc
 
 ## 👁️ Vision & AI (CV / VLM / MCP)
 *   **[LiDAR Strategy](../docs/LIDAR_STRATEGY.md)** - Technical guide on choosing between 1D, 2D, and 3D distance sensors.
-*   **[MCP Agent Node](../blocks/llm/mcp_agent/README.md)** - **The Brain.** Context-aware host for real-time sensor monitoring and tool orchestration (Gemini 3.0 Flash).
-*   **[LLM Tool Calling](../blocks/llm/tool_calling/README.md)** - Enabling LLMs to control actuators via ROS2 services.
+*   **[MCP Agent Node](../blocks/llm/mcp_agent/README.md)** - **The Brain.** Context-aware host for real-time sensor monitoring and tool orchestration (Gemini by default, or a local model).
+*   **[LLM Tool Calling](../blocks/llm/tool_calling/README.md)** - LLM function calls for relays and allowed PWM channels; refused under the emergency stop.
 *   **[VLM Observer](../blocks/llm/vlm_observer/README.md)** - Scene description using Vision-Language Models.
 *   **[Camera (USB/CSI)](../blocks/sensors/camera/README.md)** - Standard V4L2 camera setup.
 *   **[ArUco Navigation](../blocks/vision/aruco_navigation/README.md)** - Precise visual positioning using fiducial markers.
@@ -103,7 +111,7 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[Optical Flow (PMW3901)](../blocks/navigation/optical_flow/README.md)** - 2D ground tracking for precise indoor velocity and displacement (SPI).
 *   **[GPS/GNSS NMEA](../blocks/sensors/gps_nmea/README.md)** - Standard GPS tracking via UART.
 *   **[QMC5883L Compass](../blocks/sensors/magnetometer_qmc5883l/README.md)** - 3-Axis digital magnetometer for heading.
-*   **[UWB Beacon SLAM (Indoor)](../blocks/navigation/uwb_beacons/README.md)** - Indoor SLAM using radio beacons.
+*   **[UWB Beacon SLAM (Indoor)](../blocks/navigation/uwb_beacons/README.md)** - Indoor SLAM using radio beacons (experimental: simulated ranges only, no DWM1000 driver yet).
 *   **[BLE Beacon SLAM](../blocks/navigation/ble_slam/README.md)** - Indoor localization using Bluetooth Low Energy RSSI trilateration.
 *   **[BLE Beacon Ranging (RSSI)](../blocks/navigation/ble_beacons/README.md)** - Low-cost RSSI-based indoor ranging.
 

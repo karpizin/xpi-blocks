@@ -66,8 +66,8 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 
 ### Power, Storage & Memory
 *   **INA219 Power Monitor (Voltage/Current)** -> `xpi_sensors/ina219_node`
-*   **MAX471 Voltage/Current Sensor** -> `xpi_sensors/max471_node`
-*   **ACS712 Current Sensor** -> `xpi_sensors/acs712_node`
+*   **MAX471 Voltage/Current Sensor** -> `xpi_sensors/analog_sensor_interpreter_node` (type `max471`, via ADS1115)
+*   **ACS712 Current Sensor** -> `xpi_sensors/analog_sensor_interpreter_node` (type `acs712`, via ADS1115)
 *   **MAX17048 Battery Fuel Gauge** -> `xpi_sensors/max17048_node`
 *   **IP5306 Power Bank IC (I2C)** -> `xpi_sensors/ip5306_node`
 *   **SW6106 Fast Charge Power Bank IC** -> `xpi_sensors/sw6106_node`

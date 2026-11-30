@@ -24,7 +24,6 @@ The **BH1750** is a digital Ambient Light Sensor (ALS) with an I2C interface. It
 ```bash
 ros2 launch xpi_sensors bh1750.launch.py
 ```
-*(Or use the provided `bh1750.launch.py` in this directory if you haven't installed the package globally yet)*
 
 ### 2. Verify Output
 ```bash

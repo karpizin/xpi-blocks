@@ -49,7 +49,7 @@ Once inside the container, initialize the environment and launch the Hexapod sim
 ```bash
 # 1. Launch the Hexapod in Gazebo
 # This will open the Gazebo 3D environment with the physical model
-ros2 launch xpi_projects gazebo.launch.py
+ros2 launch projects/hexapod_master/scripts/gazebo.launch.py
 ```
 
 ---
@@ -90,5 +90,5 @@ ros2 topic pub --once /hexapod/target_heading std_msgs/msg/Float32 "{data: 1.57}
 ## 🎯 Summary of Commands
 1.  **Host:** `xhost +local:docker`
 2.  **Start:** `docker compose -f docker-compose.sim.yml up -d`
-3.  **Simulate:** `docker exec -it xpi_sim ros2 launch xpi_projects gazebo.launch.py`
+3.  **Simulate:** `docker exec -it xpi_sim ros2 launch projects/hexapod_master/scripts/gazebo.launch.py`
 4.  **Test:** `docker exec -it xpi_sim bash projects/hexapod_master/scripts/demos/run_all_tests.sh`

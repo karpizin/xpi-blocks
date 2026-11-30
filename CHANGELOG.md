@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Documentation revision
+- `tests/test_docs.py` checks every Markdown file against the code: `ros2 run` / `ros2 launch`
+  commands name existing executables and launch files, relative links resolve, and in block
+  READMEs the documented parameters (and their defaults) and topics exist in the nodes started.
+- Fixed what it found: 9 commands for launch files that did not exist, parameters that do not exist
+  (`dht` `publish_rate` → `polling_rate`, `max44009` `mode`, `rcwl0516` `active_state` →
+  `pull_up`, `nfc` `i2c_address`), wrong defaults, and wrong topics (WS2812 per-pixel topics,
+  EPEver `~/status` → `~/data`, ACS712 `~/current` → `~/current_ch<N>`, CD74HC4067 service →
+  `~/select` topic, UWB/beacon SLAM, VLM `/vlm/detected_objects` → `/vlm/scene_description`).
+- `bh1750.launch.py`, `camera.launch.py` (xpi_sensors) and `vlm_observer.launch.py` (xpi_llm)
+  moved from `blocks/` into the packages, so `ros2 launch` finds them; the VLM launch file set
+  the undeclared `prompt` (now `default_prompt`).
+- New `direct_servo_node` + `direct_servo.launch.py` (xpi_actuators): the "Direct GPIO Servo"
+  block was documented but had no node.
+- `ina219_node`: `i2c_bus` and `i2c_address` (documented, were missing).
+- `audio_analyzer_node` listened to `audio_level/db`, which nothing publishes; now
+  `db_topic` (default `/audio_level_node/db`).
+- README: Docker quick start with the released image and devices instead of `--privileged`, the
+  mux/e-stop, C++ nodes and test commands; Library Index: Motion & Safety section, rover, hexapod
+  and SwarmNet; CONTRIBUTING: the conventions the tests enforce; TESTING, CAPABILITIES,
+  NEXT_KEY_TASKS, ROADMAP updated.
+
 ### Hexapod emergency stop
 - `hexapod_full.launch.py` starts `cmd_vel_mux_node` (inputs rc, gamepad, web, ble, agent and the
   hexapod's own heading, circle, scenario controllers; `estop_gpio` launch argument). The gait

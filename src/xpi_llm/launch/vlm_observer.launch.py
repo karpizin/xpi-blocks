@@ -1,4 +1,3 @@
-import os
 from launch import LaunchDescription
 from launch_ros.actions import Node
 from launch.actions import DeclareLaunchArgument
@@ -13,24 +12,24 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             'model',
-            default_value='gemini-3.6-flash',
-            description='Model name (e.g. gemini-3.6-flash, gpt-4o)'
+            default_value='',
+            description="Model name; '' = the provider's default"
         ),
         DeclareLaunchArgument(
             'interval',
-            default_value='30.0',
+            default_value='60.0',
             description='Analysis interval in seconds'
         ),
         DeclareLaunchArgument(
             'api_key',
-            default_value=os.environ.get('GEMINI_API_KEY', ''),
-            description='API Key (defaults to env var)'
+            default_value='',
+            description="API key; '' = the provider's environment variable (GEMINI_API_KEY, ...)"
         ),
 
         Node(
             package='xpi_llm',
             executable='vlm_observer_node',
-            name='vlm_observer',
+            name='vlm_observer_node',
             output='screen',
             parameters=[{
                 'image_topic': '/camera/image_raw',
@@ -38,7 +37,7 @@ def generate_launch_description():
                 'provider': LaunchConfiguration('provider'),
                 'model': LaunchConfiguration('model'),
                 'api_key': LaunchConfiguration('api_key'),
-                'prompt': 'Describe the scene in front of the robot. List key objects and any potential hazards.'
+                'default_prompt': 'Describe the scene in front of the robot. List key objects and any potential hazards.'
             }]
         )
     ])

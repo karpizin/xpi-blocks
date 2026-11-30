@@ -37,9 +37,9 @@ ros2 launch xpi_sensors epever.launch.py
 
 ### 2. Verify Data
 ```bash
-ros2 topic echo /epever/status
+ros2 topic echo /epever/data
 ```
-*Output: JSON string with keys like `pv_volt`, `batt_soc`, `load_amps`.*
+*Output: JSON string with `pv_volt`, `pv_amps`, `batt_volt`, `batt_amps`, `load_volt`, `load_amps`, `temp_ctrl`, `soc`.*
 
 ## ⚙️ Logic
 It polls the **Input Registers (3xxx)** for live data.
@@ -49,4 +49,4 @@ It polls the **Input Registers (3xxx)** for live data.
 ## 🧩 Topics Interface
 
 ### Publishers
-*   `~/status` (`std_msgs/msg/String`) - JSON data.
+*   `~/data` (`std_msgs/msg/String`) - JSON data (one key per register of the map in `epever.launch.py`).

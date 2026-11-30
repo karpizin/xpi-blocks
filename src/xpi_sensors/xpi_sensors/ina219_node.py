@@ -32,6 +32,8 @@ class INA219Node(Node):
         super().__init__('ina219_node')
         
         # Parameters
+        self.declare_parameter('i2c_bus', 1)
+        self.declare_parameter('i2c_address', 0x40)   # 0x40..0x4F (A0/A1)
         self.declare_parameter('polling_rate', 10.0)
         self.declare_parameter('shunt_ohms', 0.1)
         self.declare_parameter('max_amps', 3.2) # Used for calibration calculation
@@ -47,10 +49,11 @@ class INA219Node(Node):
 
         # Hardware Init
         try:
-            import board  # Blinka: imported here so the calibration math is testable anywhere
+            # imported here so the calibration math is testable without Blinka
             from adafruit_ina219 import INA219, BusVoltageRange
-            i2c = board.I2C()
-            self.sensor = INA219(i2c)
+            from xpi_commons.i2c_helper import blinka_i2c
+            self.sensor = INA219(blinka_i2c(self.get_parameter('i2c_bus').value),
+                                 int(self.get_parameter('i2c_address').value))
             gain, cal, current_lsb_ma, power_lsb_w = self.calibration
             self.sensor.bus_voltage_range = BusVoltageRange.RANGE_32V
             self.sensor.gain = gain

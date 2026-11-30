@@ -56,7 +56,8 @@ LAUNCH_REF_RE = re.compile(
     r"""(?:package\s*=\s*|FindPackageShare\(\s*|get_package_share_directory\(\s*)['"]([a-z][\w]*)['"]""")
 # Started only by an optional launch file and too heavy for the image (GUI, SLAM): install them
 # yourself when you use that launch file.
-OPTIONAL_LAUNCH_DEPS = {'xpi_navigation': {'slam_toolbox', 'rviz2'}}
+OPTIONAL_LAUNCH_DEPS = {'xpi_navigation': {'slam_toolbox', 'rviz2'},
+                        'xpi_sensors': {'v4l2_camera'}}   # camera.launch.py: apt ros-humble-v4l2-camera
 
 
 def _declared(pkg):

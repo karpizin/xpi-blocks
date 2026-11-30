@@ -11,7 +11,7 @@ This document lists the high-level functional capabilities of the library.
 *   **Real-time Beat Detection:** On-device analysis of live audio to detect musical beats and rhythm intensity using `aubio`.
 *   **Acoustic Perception:** Determining the direction of sound sources (DOA) using 4-microphone USB arrays (ReSpeaker).
 *   **Pattern Recognition:** Real-time local classification of 500+ sounds using YAMNet Edge AI.
-*   **Scene Analysis:** Deep contextual understanding of audio clips and speech using Gemini 3.0 Flash.
+*   **Scene Analysis:** Deep contextual understanding of audio clips and speech using Gemini (audio input needs the Gemini API).
 
 ## 💡 Advanced Lighting
 *   **Reactive Visuals:** WS2812/NeoPixel effects that flash and morph in sync with live audio beats.
@@ -27,7 +27,7 @@ This document lists the high-level functional capabilities of the library.
 ## 🗺️ Navigation & Localization
 *   **Autonomous Mapping (SLAM):** Creation of 2D Occupancy Grid maps using LiDAR and `slam_toolbox`.
 *   **High-Precision GPS:** Centimeter-level positioning using **GPS RTK** and NTRIP corrections.
-*   **Indoor Positioning:** BLE and UWB-based trilateration for environments without GPS.
+*   **Indoor Positioning:** BLE RSSI trilateration for environments without GPS (UWB: simulated ranges only so far).
 
 ## 📡 Decentralized Communication
 *   **Swarm Networking:** Reliable long-range communication (up to 1km+) using LoRa Mesh (Meshtastic) or HC-12 wireless serial.
@@ -38,5 +38,10 @@ This document lists the high-level functional capabilities of the library.
 *   **Multi-Modal Input:** Control robots via Joysticks (Bluetooth/USB), Keyboards, Web UI, Telegram Bot, or Hand Gestures (MediaPipe).
 *   **Semantic Mapping:** Abstracting raw hardware inputs (SBUS, CRSF, PPM) into meaningful robot commands (Twist).
 
+## 🛑 Motion Safety
+*   **One path to the motors:** every velocity source publishes to its input of `cmd_vel_mux`; only the mux output drives the wheels (rover) or the gait (hexapod).
+*   **Emergency stop:** latched, from a topic or a normally-closed GPIO button, released by a service call; LLM tools refuse motion, PWM and relays while it is active.
+
 ## 💾 Hardware Abstraction
-*   **Unified HAL:** Standardized access to GPIO (gpiozero) and I2C (smbus2) with built-in mock support for development without hardware.
+*   **Unified HAL:** Standardized access to GPIO (gpiozero on lgpio, libgpiod in C++) and I2C (smbus2) with built-in mock support for development without hardware.
+*   **No silent simulation:** a node whose hardware is missing stops with an error; simulated data only with `mock_hardware:=true`.

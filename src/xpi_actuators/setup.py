@@ -41,6 +41,7 @@ setup(
             'pca9685_node = xpi_actuators.pca9685_node:main',
             'pca9685_motor_node = xpi_actuators.pca9685_motor_node:main',
             'relay_node = xpi_actuators.relay_node:main',
+            'direct_servo_node = xpi_actuators.direct_servo_node:main',
             'ssd1306_node = xpi_actuators.ssd1306_node:main',
             'tm1637 = xpi_actuators.tm1637_node:main',
             'tm1637_node = xpi_actuators.tm1637_node:main',
