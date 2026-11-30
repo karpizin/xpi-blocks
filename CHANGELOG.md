@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### ADS1115 reads in its own thread
+- `ads1115_node` waited for every conversion (1/data_rate, ~8 ms at 128 SPS) inside its timer
+  callback, holding the executor for channels × that each period. A reader thread now does the
+  sweeps. A channel that fails to read is no longer published as 0 V (skipped; NaN in
+  `~/all_voltages`).
+- ⚠️ Invalid `channels`, `pga` or `data_rate`, or a sweep longer than the publish period, now stop
+  the node with an error instead of falling back to defaults.
+
 ## 0.3.0 — 2026-11-30
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.3.0`. Safe motion by default, real-time C++ nodes,

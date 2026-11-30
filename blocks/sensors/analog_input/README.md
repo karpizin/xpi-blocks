@@ -65,7 +65,7 @@ You must enable the I2C interface on your Raspberry Pi.
     *   `"4"`: +/-1.024V
     *   `"8"`: +/-0.512V
     *   `"16"`: +/-0.256V
-*   `data_rate` (int, default: `128`): Samples per second (8, 16, 32, 64, 128, 250, 475, 860).
+*   `data_rate` (int, default: `128`): Samples per second (8, 16, 32, 64, 128, 250, 475, 860). Every publish period converts each channel once (1/data_rate each), so `channels × 1/data_rate` must fit in it: e.g. 4 channels at 8 SPS allow at most 2 Hz.
 *   `mock_hardware` (bool, default: `false`): Run in mock mode without real ADS1115 hardware.
 
 ## ✅ Verification
