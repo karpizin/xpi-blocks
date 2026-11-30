@@ -79,9 +79,11 @@ def test_queue_plays_in_order(tts):
     for text in ('one', 'two'):
         node.say_callback(String(data=text))
     assert _until(lambda: len(procs) == 2)
-    procs[0].done.set(); procs[1].done.set()                # first phrase finished
+    for p in procs[:2]:                                     # first phrase finished
+        p.done.set()
     assert _until(lambda: _spoken(log) == ['one', 'two'])
-    procs[2].done.set(); procs[3].done.set()
+    for p in procs[2:4]:
+        p.done.set()
     assert _until(lambda: node.speaking_pub.messages[-1].data is False)
 
 
