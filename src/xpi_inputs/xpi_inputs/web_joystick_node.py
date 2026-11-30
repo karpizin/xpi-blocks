@@ -62,7 +62,7 @@ class WebJoystickNode(Node):
         self._moving = False
 
         # Publishers
-        self.pub_twist = self.create_publisher(Twist, 'cmd_vel', 10)
+        self.pub_twist = self.create_publisher(Twist, 'cmd_vel/web', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
         self.pub_joy = self.create_publisher(Joy, 'joy', 10) # Virtual Joy for Mapper
 
         # FastAPI App

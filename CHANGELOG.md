@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### ⚠️ Motion goes through cmd_vel_mux by default
+- Velocity sources publish to their mux input instead of `cmd_vel`: `rc_interpreter` →
+  `cmd_vel/rc`, `joy_mapper` → `cmd_vel/gamepad`, `web_joystick` → `cmd_vel/web`,
+  `gesture_control` → `cmd_vel/gesture`, `ble_bridge` → `cmd_vel/ble` (was `/cmd_vel`),
+  `swarm_controller` → `cmd_vel/swarm` (was `/cmd_vel`).
+- `diff_drive_node` subscribes to `cmd_vel_safe` (the mux output) instead of `cmd_vel`. Without the
+  mux nothing moves; a bench test without it: `diff_drive.launch.py cmd_vel_topic:=cmd_vel/web`.
+  `rover_tb6612.launch.py` no longer needs remappings.
+- `tool_calling_node`: `pwm_allowed_channels` is empty by default and `set_pwm_channel` is offered
+  to the model only when channels are listed.
+- The hexapod (projects/hexapod_master) still uses `/cmd_vel` without a mux.
+
 ### Raspberry Pi 5: Python GPIO
 - gpiozero 2.x (lgpio pin factory), lgpio, rpi-lgpio (the RPi.GPIO module on lgpio) and gpiod
   (Adafruit Blinka pins) come from the lock; Ubuntu's python3-gpiozero 1.6 and RPi.GPIO 0.7,

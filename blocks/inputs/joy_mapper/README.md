@@ -4,7 +4,7 @@ The `joy_mapper_node` is a universal translator that converts raw joystick input
 
 ## 🎯 Features
 
-*   **Arcade Drive Mixing:** Automatically converts two axes (e.g., Left Stick Y + Right Stick X) into `geometry_msgs/Twist` (`cmd_vel`) for differential drive robots.
+*   **Arcade Drive Mixing:** Automatically converts two axes (e.g., Left Stick Y + Right Stick X) into `geometry_msgs/Twist` on `cmd_vel/gamepad`, the `gamepad` input (priority 90) of `cmd_vel_mux_node`, for differential drive robots.
 *   **Flexible Button Bindings:**
     *   **Toggle:** Press once to turn ON, press again to turn OFF (e.g., Headlights).
     *   **Momentary:** ON while held, OFF when released (e.g., Horn).

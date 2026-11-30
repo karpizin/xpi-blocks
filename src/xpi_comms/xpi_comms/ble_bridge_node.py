@@ -53,7 +53,7 @@ class BLEBridgeNode(Node):
         self.cmd_timeout = float(self.get_parameter('cmd_timeout').value)
 
         # Publishers
-        self.cmd_vel_pub = self.create_publisher(Twist, '/cmd_vel', 10)
+        self.cmd_vel_pub = self.create_publisher(Twist, 'cmd_vel/ble', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
         self.command_pub = self.create_publisher(String, '~/incoming_command', 10)
 
         # Subscribers (Telemetry sources)

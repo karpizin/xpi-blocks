@@ -21,7 +21,7 @@ def joystick(ros, monkeypatch):
         ros.OVERRIDES.update(params)
         node = mod.WebJoystickNode()
         node.server_thread.join(1)
-        cmd_vel = next(p for p in node.publishers_ if p.topic == 'cmd_vel')
+        cmd_vel = next(p for p in node.publishers_ if p.topic == 'cmd_vel/web')
         return node, TestClient(node.app), cmd_vel, runs
     return make
 
