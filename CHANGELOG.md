@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Fixed: MCP agent sees its sensors
+- `mcp_agent_node` subscribed to fixed topics that nothing published (`/bh1750/illuminance`,
+  `/audio_level/db`, `/htu21d/...`, `/sgp30/...`). Every input is now a parameter (`co2_topic`,
+  `noise_topic`, `temperature_topic`, `humidity_topic`, `light_topic`, `uv_topic`, `eco2_topic`,
+  `tvoc_topic`, `temperature_precise_topic`, `humidity_precise_topic`, `battery_topic`,
+  `scene_topic`; `''` = off) whose default is where the repository's node publishes.
+- AHT20 humidity reached the model as `hum_pct: 0.45`; it is converted to percent now.
+- Tools: ⚠️ `set_led_effect` takes an effect name (`effect: "rainbow_cycle"`) and publishes it on
+  `led_effect_topic` (`/ws2812_strip_driver/set_effect`); it sent an integer to `/ws2812/effect`,
+  which no node reads. `set_analog_voltage` → `dac_topic` (`/mcp4725_node/cmd_voltage`, was
+  `/mcp4725/cmd_voltage`), `vlm_trigger_topic`. The unused display publisher is gone.
+- ⚠️ `bh1750_node` publishes on `~/illuminance` (was the global `/illuminance`), so several light
+  sensors do not mix; with `bh1750.launch.py` that is `/bh1750/illuminance`.
+- `tests/test_topic_wiring.py`: the agent's default topics have a publisher (or, for tools, a
+  subscriber) among the repository's nodes, under their own or their launch-file name.
+
 ### Fixed: BNO055 orientation and acceleration
 - `bno055_node` published the quaternion in the wrong order: adafruit_bno055 returns
   (w, x, y, z), the node wrote it as (x, y, z, w), so every orientation was wrong.

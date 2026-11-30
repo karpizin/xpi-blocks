@@ -9,8 +9,29 @@ from xpi_llm.estop import DEFAULT_ESTOP_TOPIC, REFUSAL, EstopMonitor
 from xpi_llm.tool_args import as_bool, as_float, as_int, relay_topic
 import json
 import math
+import re
 import threading
 import time
+
+def _pct(msg):
+    """sensor_msgs/RelativeHumidity carries 0.0-1.0; the model is told percent."""
+    return round(msg.relative_humidity * 100.0, 1)
+
+
+# (resource key, topic parameter, message type, value from the message)
+SENSOR_RESOURCES = [
+    ('co2_ppm', 'co2_topic', Int32, lambda m: m.data),
+    ('noise_db', 'noise_topic', Float32, lambda m: round(m.data, 1)),
+    ('temp_c', 'temperature_topic', Temperature, lambda m: round(m.temperature, 2)),
+    ('hum_pct', 'humidity_topic', RelativeHumidity, _pct),
+    ('light_lux', 'light_topic', Illuminance, lambda m: round(m.illuminance, 1)),
+    ('uv_risk', 'uv_topic', String, lambda m: m.data),
+    ('eco2_sgp30_ppm', 'eco2_topic', Int32, lambda m: m.data),
+    ('tvoc_sgp30_ppb', 'tvoc_topic', Int32, lambda m: m.data),
+    ('temp_c_precise', 'temperature_precise_topic', Temperature, lambda m: round(m.temperature, 2)),
+    ('hum_pct_precise', 'humidity_precise_topic', RelativeHumidity, _pct),
+]
+
 
 class MCPAgentNode(Node):
     """
@@ -64,31 +85,39 @@ class MCPAgentNode(Node):
             "actuators": {"relays": [False]*16}
         }
         
-        # 4. Subscribers for Resources
-        self.create_subscription(Int32, '/scd4x/co2', lambda m: self._update_resource('co2_ppm', m.data), 10)
-        self.create_subscription(Float32, '/audio_level/db', lambda m: self._update_resource('noise_db', m.data), 10)
-        self.create_subscription(Temperature, '/aht20/temperature', lambda m: self._update_resource('temp_c', m.temperature), 10)
-        self.create_subscription(RelativeHumidity, '/aht20/humidity', lambda m: self._update_resource('hum_pct', m.relative_humidity), 10)
-        self.create_subscription(Illuminance, '/bh1750/illuminance', lambda m: self._update_resource('light_lux', m.illuminance), 10)
-        self.create_subscription(String, '/veml6070/uv_index_level', lambda m: self._update_resource('uv_risk', m.data), 10)
-        self.create_subscription(BatteryState, '/ina219/battery_state', self._battery_callback, 10)
-        
-        # SGP30 Resources
-        self.create_subscription(Int32, '/sgp30/eco2', lambda m: self._update_resource('eco2_sgp30_ppm', m.data), 10)
-        self.create_subscription(Int32, '/sgp30/tvoc', lambda m: self._update_resource('tvoc_sgp30_ppb', m.data), 10)
-        
-        # HTU21D / SHT20 Resources
-        self.create_subscription(Temperature, '/htu21d/temperature', lambda m: self._update_resource('temp_c_precise', m.temperature), 10)
-        self.create_subscription(RelativeHumidity, '/htu21d/humidity', lambda m: self._update_resource('hum_pct_precise', m.relative_humidity * 100.0), 10)
-        
-        # Perception subscription
-        self.create_subscription(String, '/vlm/scene_description', lambda m: self._update_perception('scene', m.data), 10)
+        # 4. Subscribers for Resources: one parameter per topic ('' = not used). The defaults
+        # are where the repository's nodes publish when started with its launch files
+        # (aht20, scd4x, veml6070, ina219, bh1750 name the node) or with ros2 run (node name).
+        self.declare_parameter('co2_topic', '/scd4x/co2')
+        self.declare_parameter('noise_topic', '/audio_level_node/db')
+        self.declare_parameter('temperature_topic', '/aht20/temperature')
+        self.declare_parameter('humidity_topic', '/aht20/humidity')
+        self.declare_parameter('light_topic', '/bh1750/illuminance')
+        self.declare_parameter('uv_topic', '/veml6070/uv_index_level')
+        self.declare_parameter('eco2_topic', '/sgp30_node/eco2')
+        self.declare_parameter('tvoc_topic', '/sgp30_node/tvoc')
+        self.declare_parameter('temperature_precise_topic', '/htu21d_node/temperature')
+        self.declare_parameter('humidity_precise_topic', '/htu21d_node/humidity')
+        for key, param, msg_type, value in SENSOR_RESOURCES:
+            topic = self.get_parameter(param).value
+            if topic:
+                self.create_subscription(msg_type, topic,
+                                         lambda m, k=key, f=value: self._update_resource(k, f(m)), 10)
+        self.declare_parameter('battery_topic', '/ina219/battery_state')
+        if self.get_parameter('battery_topic').value:
+            self.create_subscription(BatteryState, self.get_parameter('battery_topic').value,
+                                     self._battery_callback, 10)
+        self.declare_parameter('scene_topic', '/vlm/scene_description')
+        if self.get_parameter('scene_topic').value:
+            self.create_subscription(String, self.get_parameter('scene_topic').value,
+                                     lambda m: self._update_perception('scene', m.data), 10)
 
         # 5. Publishers for Tools
         # Relay N -> /relay_node/cmd (N=0) or /relay_node_<N>/cmd, as in tool_calling_node
         self.relay_pubs = {i: self.create_publisher(Bool, relay_topic(i), 10) for i in range(16)}
-        self.display_pub = self.create_publisher(String, '/tft_display/draw_commands', 10)
-        self.led_pub = self.create_publisher(Int32, '/ws2812/effect', 10)
+        # ws2812.launch.py names the driver ws2812_strip_driver; it takes effect names on ~/set_effect
+        self.declare_parameter('led_effect_topic', '/ws2812_strip_driver/set_effect')
+        self.led_pub = self.create_publisher(String, self.get_parameter('led_effect_topic').value, 10)
         self.motion_output = self.get_parameter('motion_output').value
         if self.motion_output not in ('twist', 'motors'):
             raise ValueError(f"motion_output must be 'twist' or 'motors', not {self.motion_output!r}")
@@ -108,11 +137,13 @@ class MCPAgentNode(Node):
         self.move_period = 1.0 / max(1.0, float(self.get_parameter('move_keepalive_hz').value))
         self._move_lock = threading.Lock()
         self._move_cancel = None   # threading.Event of the move in progress
-        self.dac_pub = self.create_publisher(Float32, '/mcp4725/cmd_voltage', 10)
+        self.declare_parameter('dac_topic', '/mcp4725_node/cmd_voltage')
+        self.dac_pub = self.create_publisher(Float32, self.get_parameter('dac_topic').value, 10)
         self.max_dac_voltage = max(0.0, float(self.get_parameter('max_dac_voltage').value))
         
         # VLM Trigger Tool
-        self.vlm_trigger_pub = self.create_publisher(String, '/vlm_observer_node/trigger', 10)
+        self.declare_parameter('vlm_trigger_topic', '/vlm_observer_node/trigger')
+        self.vlm_trigger_pub = self.create_publisher(String, self.get_parameter('vlm_trigger_topic').value, 10)
 
         # 6. User Interaction
         self.cmd_sub = self.create_subscription(String, self.get_parameter('command_topic').value, self.command_callback, 10)
@@ -185,13 +216,14 @@ class MCPAgentNode(Node):
                 "type": "function",
                 "function": {
                     "name": "set_led_effect",
-                    "description": "Set LED effect (0-100).",
+                    "description": ("Set the animation of the WS2812 LED strip by name, e.g. solid, blink, "
+                                    "rainbow_cycle, fire, breathe, larson_scanner, meteor_rain, police."),
                     "parameters": {
                         "type": "object",
                         "properties": {
-                            "effect_id": {"type": "integer", "minimum": 0, "maximum": 100}
+                            "effect": {"type": "string", "pattern": "^[a-z0-9_]{1,40}$"}
                         },
-                        "required": ["effect_id"]
+                        "required": ["effect"]
                     }
                 }
             },
@@ -266,10 +298,10 @@ class MCPAgentNode(Node):
             return self._move_robot(args.get("speed"), args.get("duration", 1.0), args.get("turn", 0.0))
 
         if name == "set_led_effect":
-            effect = as_int(args.get("effect_id"), 0, 100)
-            if effect is None:
-                return f"Rejected set_led_effect: effect_id must be an integer 0-100 (got {args.get('effect_id')!r})."
-            self.led_pub.publish(Int32(data=effect))
+            effect = args.get("effect")
+            if not isinstance(effect, str) or not re.fullmatch(r'[a-z0-9_]{1,40}', effect):
+                return f"Rejected set_led_effect: effect must be an effect name such as 'rainbow_cycle' (got {effect!r})."
+            self.led_pub.publish(String(data=effect))
             return f"LED Effect -> {effect}"
 
         if name == "set_analog_voltage":

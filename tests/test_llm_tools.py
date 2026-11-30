@@ -201,6 +201,7 @@ def test_agent_control_relay_uses_relay_id(agent):
     ('control_relay', dict(relay_id=3, state='maybe')),
     ('control_relay', dict(state=True)),
     ('set_led_effect', dict(effect_id=500)),
+    ('set_led_effect', dict(effect='rm -rf /')),
     ('set_analog_voltage', dict(voltage=12.0)),
     ('set_analog_voltage', dict(voltage=float('nan'))),
     ('set_analog_voltage', dict()),
@@ -208,14 +209,36 @@ def test_agent_control_relay_uses_relay_id(agent):
 def test_agent_rejects_bad_arguments(agent, name, args):
     node, llm, say = agent(call(name, **args))
     assert 'Rejected' in say('x')
-    for topic in ['/relay_node_3/cmd', '/relay_node/cmd', '/ws2812/effect', '/mcp4725/cmd_voltage']:
+    for topic in ['/relay_node_3/cmd', '/relay_node/cmd', '/ws2812_strip_driver/set_effect',
+                  '/mcp4725_node/cmd_voltage']:
         assert not _pub(node, topic).messages
 
 
 def test_agent_voltage_within_limit(agent):
     node, llm, say = agent(call('set_analog_voltage', voltage='1.5'))
     say('x')
-    assert _pub(node, '/mcp4725/cmd_voltage').messages[-1].data == pytest.approx(1.5)
+    assert _pub(node, '/mcp4725_node/cmd_voltage').messages[-1].data == pytest.approx(1.5)
+
+
+def test_agent_led_effect_by_name(agent):
+    node, llm, say = agent(call('set_led_effect', effect='rainbow_cycle'))
+    say('x')
+    assert _pub(node, '/ws2812_strip_driver/set_effect').messages[-1].data == 'rainbow_cycle'
+
+
+def test_agent_humidity_in_percent(agent):
+    from sensor_msgs.msg import RelativeHumidity
+    node, llm, say = agent()
+    sub = next(s for s in node.subscriptions_ if s.topic == '/aht20/humidity')
+    sub.callback(RelativeHumidity(relative_humidity=0.456))
+    assert node.robot_state['sensors']['hum_pct'] == pytest.approx(45.6)
+
+
+def test_agent_sensor_topic_parameter(agent):
+    node, llm, say = agent(light_topic='/lux_sensor/illuminance', uv_topic='')
+    topics = {s.topic for s in node.subscriptions_}
+    assert '/lux_sensor/illuminance' in topics and '/bh1750/illuminance' not in topics
+    assert '/veml6070/uv_index_level' not in topics
 
 
 def test_agent_unknown_tool(agent):
