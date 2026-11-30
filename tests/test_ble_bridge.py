@@ -183,9 +183,10 @@ def test_encryption_can_be_disabled(bridge):
 
 
 def test_telemetry_is_notified_and_readable(bridge):
-    from std_msgs.msg import Float32
+    from sensor_msgs.msg import BatteryState
     node, srv, mod = bridge()
-    next(x for x in node.subscriptions_ if x.topic == '/battery/voltage').callback(Float32(data=12.345))
+    next(x for x in node.subscriptions_ if x.topic == '/ina219/battery_state').callback(
+        BatteryState(voltage=12.345, percentage=math.nan))
     node.tick()
     wait(0.1)
     assert srv.notified[-1] == (mod.SERVICE_UUID, mod.CHAR_TELEMETRY_UUID, b'{"bat":12.35,"status":"ok"}')
@@ -219,3 +220,11 @@ def test_shutdown_stops_robot_and_server(bridge):
     node.destroy_node()
     assert node.cmd_vel_pub.messages[-1].linear.x == 0.0
     assert srv.stopped
+
+
+def test_telemetry_state_of_charge(bridge):
+    from sensor_msgs.msg import BatteryState
+    node, srv, mod = bridge(battery_topic='/max17048/battery_state')
+    next(x for x in node.subscriptions_ if x.topic == '/max17048/battery_state').callback(
+        BatteryState(voltage=3.9, percentage=0.83))
+    assert node.telemetry_data == {'bat': 3.9, 'status': 'ok', 'soc': 83}

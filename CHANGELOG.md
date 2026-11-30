@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed: topics nobody published
+- `ble_bridge_node` battery telemetry read a Float32 on `/battery/voltage`, which no node
+  publishes. It reads `sensor_msgs/BatteryState` on `battery_topic` (default
+  `/ina219/battery_state`) and sends `bat` (V) plus `soc` (%) when the monitor knows it.
+  `ina219_node` reports the charge as NaN (unknown), not 0 %.
+
 ### Fixed: Telegram notifications
 - `telegram_bot_node` `~/notify` did nothing (empty callback with a TODO). The text is now sent to
   every user in `allowed_users`, scheduled on the bot's asyncio loop from the ROS callback; a failed
