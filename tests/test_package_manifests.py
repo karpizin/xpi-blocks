@@ -46,3 +46,55 @@ def test_manifest_filled_in(pkg):
     for f in ('setup.py', 'CMakeLists.txt'):
         if (pkg / f).exists():
             assert 'example.com' not in (pkg / f).read_text()
+
+
+# Python modules that come from ROS packages (rosdep keys of the same name).
+ROS_MODULES = {'rclpy', 'cv_bridge', 'ament_index_python', 'launch', 'launch_ros',
+               'tf_transformations', 'tf2_ros', 'message_filters', 'rosbag2_py'}
+ROS_MODULE_RE = re.compile(r'\w+_(msgs|srvs|interfaces)$|xpi_\w+$')
+LAUNCH_REF_RE = re.compile(
+    r"""(?:package\s*=\s*|FindPackageShare\(\s*|get_package_share_directory\(\s*)['"]([a-z][\w]*)['"]""")
+# Started only by an optional launch file and too heavy for the image (GUI, SLAM): install them
+# yourself when you use that launch file.
+OPTIONAL_LAUNCH_DEPS = {'xpi_navigation': {'slam_toolbox', 'rviz2'}}
+
+
+def _declared(pkg):
+    root = ET.parse(pkg / 'package.xml').getroot()
+    return {d.text.strip() for tag in ('depend', 'exec_depend', 'build_depend', 'buildtool_depend')
+            for d in root.findall(tag)}
+
+
+def _used(pkg):
+    """ROS packages imported by the package's code or started by its launch files."""
+    used = {}
+    for f in pkg.rglob('*.py'):
+        if 'test' in f.relative_to(pkg).parts:
+            continue
+        text = f.read_text()
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.Import):
+                mods = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                mods = [node.module]
+            else:
+                continue
+            for m in mods:
+                top = m.split('.')[0]
+                if top in ROS_MODULES or ROS_MODULE_RE.fullmatch(top):
+                    used.setdefault(top, f.relative_to(pkg).as_posix())
+        if 'launch' in f.relative_to(pkg).parts:
+            for name in LAUNCH_REF_RE.findall(text):
+                used.setdefault(name, f.relative_to(pkg).as_posix())
+    used.pop(pkg.name, None)
+    return used
+
+
+@pytest.mark.parametrize('pkg', PACKAGES, ids=lambda p: p.name)
+def test_ros_dependencies_declared(pkg):
+    """rosdep installs only what package.xml lists: an undeclared msgs package or launch target
+    fails on a clean machine with ModuleNotFoundError or 'package not found'."""
+    used = _used(pkg)
+    missing = {name: where for name, where in used.items()
+               if name not in _declared(pkg) and name not in OPTIONAL_LAUNCH_DEPS.get(pkg.name, ())}
+    assert not missing, f'add to package.xml: {missing}'

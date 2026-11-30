@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+- Missing ROS dependencies in 9 package.xml files (`std_msgs`, `geometry_msgs`, `sensor_msgs`,
+  `nav_msgs`, `rcl_interfaces`, `cv_bridge`, `ament_index_python`, `tf2_ros`, `launch`,
+  `launch_ros`, `xpi_comms` for the EPEver launch file): rosdep on a clean machine did not install
+  them. `tests/test_package_manifests.py` now checks package.xml against the imports and the
+  launch-file targets. `slam_toolbox` and `rviz2` (only `slam.launch.py`) stay optional.
+
 ### Raspberry Pi 5: Python GPIO
 - gpiozero 2.x (lgpio pin factory), lgpio, rpi-lgpio (the RPi.GPIO module on lgpio) and gpiod
   (Adafruit Blinka pins) come from the lock; Ubuntu's python3-gpiozero 1.6 and RPi.GPIO 0.7,
