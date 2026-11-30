@@ -26,6 +26,22 @@
 - `yamnet_node` downloaded its model into the working directory (`/xpi_ws`, not writable by
   `xpi`); it now uses `~/.cache/xpi/` (`model_path` default `~/.cache/xpi/yamnet.tflite`).
 
+### MQTT: TLS, and no password in parameters
+- ⚠️ `mqtt_bridge_node` no longer has a `password` parameter (readable by anyone with
+  `ros2 param get`). The password comes from `password_file` or the environment variable named
+  by `password_env` (default `XPI_MQTT_PASSWORD`).
+- Both MQTT nodes (`mqtt_bridge_node`, `mqtt_gateway_node`, which had no authentication at all)
+  share `mqtt_common`: `username`, TLS with certificate and host-name checks (`tls`, `ca_file`,
+  client certificate `cert_file` / `key_file`, `tls_insecure` for test brokers). ⚠️ A password is
+  not sent in clear text to a broker on another machine: without TLS the node refuses to start
+  (`allow_insecure_password:=true` on a trusted network).
+- paho-mqtt 2.x callback API (the deprecated 1.x one was used); the client connects in the
+  background and reconnects when the broker drops or starts later (it used to give up if the
+  broker was not up at start); a failing connection (e.g. a TLS certificate the CA does not
+  sign) is logged every 30 s instead of silently retried.
+- `mqtt_gateway_params.yaml` applied to a node named `mqtt_gateway`, so with `ros2 run` it was
+  ignored; it now uses `/**`, and lists `std_msgs/String` topics that exist.
+
 ### New sensors
 - **LTR-390UV-01** (`ltr390_node`, `ltr390.launch.py`): UV index (`~/uv_index`) and lux
   (`~/illuminance`); alternates UV and visible measurements (`mode: both | uv | light`), gain
