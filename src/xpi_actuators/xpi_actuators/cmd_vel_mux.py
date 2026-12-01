@@ -10,12 +10,43 @@ No ROS dependency, so it can be unit-tested directly.
   each input is ignored until it has sent a stop (a zero command) once, so a joystick held
   forward, or an agent in the middle of a move, cannot drive off the moment the stop is
   released.
+* Safety inputs (std_msgs/Bool, e.g. a radar's "person too close") hold the output at zero
+  while they say true, or while they are silent for longer than their timeout (a sensor that
+  died is a stop). Unlike the emergency stop they release by themselves: the robot carries on
+  as soon as every safety input says false again.
 """
 import math
 import threading
 from dataclasses import dataclass
 
 STOP_EPSILON = 1e-3   # |v|, |w| below this count as a zero command
+
+
+@dataclass
+class SafetyInput:
+    name: str
+    topic: str
+    timeout: float
+
+
+def parse_safety_inputs(specs):
+    """'name:topic:timeout' strings ('' entries ignored) -> [SafetyInput]."""
+    out, names = [], set()
+    for spec in specs:
+        if not str(spec).strip():
+            continue
+        parts = str(spec).split(':')
+        if len(parts) != 3 or not parts[0] or not parts[1] or parts[0] in names:
+            raise ValueError(f"safety input {spec!r}: expected 'name:topic:timeout' with a unique name")
+        try:
+            timeout = float(parts[2])
+        except ValueError:
+            raise ValueError(f'safety input {spec!r}: timeout must be a number')
+        if not (timeout > 0 and math.isfinite(timeout)):
+            raise ValueError(f'safety input {spec!r}: timeout must be > 0')
+        names.add(parts[0])
+        out.append(SafetyInput(parts[0], parts[1], timeout))
+    return out
 
 
 @dataclass
@@ -60,8 +91,10 @@ def _finite(x):
 
 
 class TwistMux:
-    def __init__(self, inputs):
+    def __init__(self, inputs, safety=()):
         self.inputs = list(inputs)          # highest priority first
+        self.safety = list(safety)
+        self._safety = {}                   # name -> (time, stop)
         self._last = {}                     # name -> (time, v, w)
         self._armed = {i.name: True for i in self.inputs}
         self._lock = threading.Lock()
@@ -80,6 +113,19 @@ class TwistMux:
                 else:
                     return
             self._last[name] = (now, v, w)
+
+    def update_safety(self, name, stop, now):
+        with self._lock:
+            self._safety[name] = (now, bool(stop))
+
+    def safety_block(self, now):
+        """Name of the first safety input that stops the robot now (true or silent), or None."""
+        with self._lock:
+            for s in self.safety:
+                last = self._safety.get(s.name)
+                if last is None or now - last[0] > s.timeout or last[1]:
+                    return s.name
+            return None
 
     def engage_estop(self, reason):
         with self._lock:
@@ -104,6 +150,9 @@ class TwistMux:
         with self._lock:
             if self.estop_reason is not None:
                 return None, 0.0, 0.0
+        if self.safety_block(now) is not None:
+            return None, 0.0, 0.0
+        with self._lock:
             for inp in self.inputs:
                 last = self._last.get(inp.name)
                 if last and now - last[0] <= inp.timeout:
