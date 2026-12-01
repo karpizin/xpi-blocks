@@ -10,9 +10,9 @@ lower noise than the BMM150). Boards that carry both: DFRobot Fermion **SEN0695*
 ported from Bosch's BMM350_SensorAPI.
 
 ## 🧠 What you get
-*   `sensor_msgs/Imu` with acceleration (m/s²) and angular velocity (rad/s). **No orientation**
-    (`orientation_covariance[0] = -1`): run a filter such as `imu_filter_madgwick` on
-    `~/imu` + `~/mag` to get one.
+*   `sensor_msgs/Imu` with acceleration (m/s²), angular velocity (rad/s, gyro bias measured at
+    start removed) and an orientation from the built-in Madgwick filter — see
+    [IMU fusion](../../../../docs/IMU_FUSION.md). Keep the sensor still for the first 2 s.
 *   `sensor_msgs/MagneticField` in tesla, if a BMM350 answers.
 *   The chip's output data rate is the smallest one at or above `publish_rate`.
 
@@ -55,10 +55,16 @@ Without the sensor: `mock_hardware:=true` (lying flat, slowly turning).
 | `mag_rate` | float | `25.0` | Hz: 1.5625, 3.125, 6.25, 12.5, 25, 50, 100, 200, 400. |
 | `mag_averaging` | int | `4` | 1, 2, 4, 8 samples (lowered automatically at 100 Hz and above). |
 | `frame_id` | string | `imu_link` | Frame of all messages. |
+| `calibrate_gyro`, `gyro_calibration_time` | bool, float | `true`, `2.0` | Gyro bias at start. |
+| `orientation`, `madgwick_beta` | bool, float | `true`, `0.1` | Built-in orientation filter. |
+| `use_magnetometer`, `mag_axes` | bool, string | `false`, `x,y,z` | 9-axis fusion with the BMM350, its axes in the BMI323 frame. |
 | `mock_hardware` | bool | `false` | Simulated readings. |
 
+## 🛠 Services
+*   `~/calibrate_gyro` (`std_srvs/Trigger`): measure the gyro bias again.
+
 ## 📊 Topics
-*   `~/imu` (`sensor_msgs/Imu`)
+*   `~/imu` (`sensor_msgs/Imu`), with orientation.
 *   `~/mag` (`sensor_msgs/MagneticField`, T) — only with a BMM350.
 *   `~/temperature` (`sensor_msgs/Temperature`): BMI323 die temperature, about once per second.
 
