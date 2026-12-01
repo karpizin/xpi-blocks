@@ -85,6 +85,12 @@
   `atmosphere.py`. BME280 reads its data registers in one burst (byte-by-byte reads could mix two
   measurements). BME680: `mock_hardware`, and a missing sensor now stops the node with a clear
   error instead of leaving it running without a timer.
+
+- INA219: energy (`~/energy`, Wh) and charge (`~/consumed_charge`, Ah) counters, `~/power`, state of
+  charge in `BatteryState.percentage` (coulomb counting with `capacity_ah`, or from the voltage
+  per `chemistry`), charging status, `cell_count`, services `~/reset_energy` and `~/set_full`,
+  `invert_current`, `mock_hardware`; a missing INA219 stops the node with a clear error. New
+  `battery.py`; the launch file exposes the new parameters.
 ### Sensor health on /diagnostics and threshold alerts
 - All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
   with no code in the nodes:
