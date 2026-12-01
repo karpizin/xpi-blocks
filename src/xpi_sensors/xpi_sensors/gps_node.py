@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 import serial
 import pynmea2
 from sensor_msgs.msg import NavSatFix, NavSatStatus, TimeReference
 
-class GPSNode(Node):
+class GPSNode(SensorNode):
     def __init__(self):
         super().__init__('gps_node')
         

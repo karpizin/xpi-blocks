@@ -1,5 +1,6 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Bool, Int8MultiArray
 from gpiozero import InputDevice, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
@@ -7,7 +8,7 @@ import os
 import time
 from xpi_commons.hardware import hardware_unavailable
 
-class GPIODigitalInputNode(Node):
+class GPIODigitalInputNode(SensorNode):
     """
     ROS2 Node for reading multiple digital input devices (e.g., switches, PIR, flame sensors).
     Publishes boolean state for each configured GPIO pin.

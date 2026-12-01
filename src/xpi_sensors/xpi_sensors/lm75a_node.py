@@ -1,12 +1,13 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature
 from xpi_commons.i2c_helper import get_smbus
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
 
-class LM75ANode(Node):
+class LM75ANode(SensorNode):
     """
     ROS2 Node for the LM75A digital temperature sensor with thermostat function.
     Reads temperature via I2C and publishes sensor_msgs/Temperature.

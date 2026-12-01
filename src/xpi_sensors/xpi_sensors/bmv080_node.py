@@ -7,7 +7,7 @@ import math
 import time
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Bool, Float32
 
 from xpi_commons.hardware import hardware_unavailable
@@ -42,7 +42,7 @@ class _SimulatedModule:
             self.holding[reg + i] = v
 
 
-class BMV080Node(Node):
+class BMV080Node(SensorNode):
     def __init__(self):
         super().__init__('bmv080_node')
 

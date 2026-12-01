@@ -1,11 +1,12 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature
 import glob
 from xpi_commons.hardware import hardware_unavailable
 import time
 
-class DS18B20Node(Node):
+class DS18B20Node(SensorNode):
     """
     ROS2 Node for reading temperature from DS18B20 1-Wire sensors.
     Publishes sensor_msgs/Temperature.

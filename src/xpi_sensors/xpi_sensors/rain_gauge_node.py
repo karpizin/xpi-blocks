@@ -1,11 +1,12 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32
 from gpiozero import Button, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 import time
 
-class RainGaugeNode(Node):
+class RainGaugeNode(SensorNode):
     """
     ROS2 Node for a Tipping Bucket Rain Gauge.
     Counts GPIO pulses and converts them to millimeters of rainfall.

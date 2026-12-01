@@ -87,6 +87,10 @@ network put the server behind a TLS reverse proxy or an SSH/WireGuard tunnel.
 *   The sensor, battery and scene topics, as in [mcp_agent](../mcp_agent/README.md) (same
     parameters and defaults: `co2_topic`, `temperature_topic`, ..., `battery_topic`,
     `scene_topic`; `''` turns one off).
+*   The health reports of the sensor nodes on `/diagnostics` (`diagnostic_msgs/DiagnosticArray`,
+    parameter `diagnostics_topic`) ([guide](../../../docs/SENSOR_DIAGNOSTICS.md)). `get_robot_state`
+    has `sensor_health`: the number of nodes that are OK and, by name, those that warn, fail or
+    stopped reporting for `diagnostics_stale` seconds.
 
 ### Parameters
 *   `tools` (string[], default: `[get_robot_state, look]`): Tools offered to the client. `stop` and `emergency_stop` are always added. An unknown name stops the node.
@@ -96,6 +100,8 @@ network put the server behind a TLS reverse proxy or an SSH/WireGuard tunnel.
 *   `auth_token` (string, default: `''`): Bearer token for HTTP; `''` = the `XPI_MCP_TOKEN` environment variable. Required (16+ characters) off the loopback.
 *   `allowed_hosts` (string[], default: `['']`): Off the loopback, the `Host` headers accepted (DNS-rebinding protection); empty = any.
 *   `cmd_vel_topic` (string, default: `cmd_vel/agent`): The `cmd_vel_mux` input for `move`.
+*   `diagnostics_topic` (string, default: `/diagnostics`): Sensor health for `sensor_health`; `''` = off.
+*   `diagnostics_stale` (float, default: `5.0`): s without a report before a node counts as gone.
 *   `max_linear_speed` (float, default: `0.2`): m/s.
 *   `max_angular_speed` (float, default: `1.0`): rad/s.
 *   `max_move_duration` (float, default: `3.0`): Seconds per `move` call.

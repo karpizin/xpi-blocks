@@ -1,10 +1,11 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Bool
 from gpiozero import MotionSensor, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 
-class PIRNode(Node):
+class PIRNode(SensorNode):
     """
     ROS2 Node for a Passive Infrared (PIR) motion sensor.
     Publishes motion detection state via GPIO.

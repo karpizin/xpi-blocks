@@ -1,5 +1,5 @@
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String
 import numpy as np
 import sounddevice as sd
@@ -9,7 +9,9 @@ import os
 import json
 import csv
 
-class YamnetNode(Node):
+class YamnetNode(SensorNode):
+    DIAGNOSTICS_EVENT_DRIVEN = True   # publishes only on change / detection
+
     def __init__(self):
         super().__init__('yamnet_node')
         

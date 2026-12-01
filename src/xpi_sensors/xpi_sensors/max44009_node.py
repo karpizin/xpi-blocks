@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 import smbus2
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 
-class MAX44009Node(Node):
+class MAX44009Node(SensorNode):
     # Registers
     REG_INT_STATUS  = 0x00
     REG_INT_ENABLE  = 0x01

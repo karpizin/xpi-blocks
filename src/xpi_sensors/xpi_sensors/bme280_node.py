@@ -1,12 +1,13 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity, FluidPressure
 from xpi_commons.i2c_helper import get_smbus
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
 
-class BME280Node(Node):
+class BME280Node(SensorNode):
     """
     ROS2 Node for the BME280 environmental sensor.
     Reads temperature, humidity, and pressure via I2C.

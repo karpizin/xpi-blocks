@@ -1,5 +1,6 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Int32
 from sensor_msgs.msg import Temperature, RelativeHumidity
 from xpi_commons.i2c_helper import get_smbus
@@ -7,7 +8,7 @@ import time
 import math
 from xpi_commons.hardware import hardware_unavailable
 
-class SCD4xNode(Node):
+class SCD4xNode(SensorNode):
     """
     ROS2 Node for SCD40/SCD41 CO2, Temperature and Humidity sensors.
     Publishes CO2 (ppm), sensor_msgs/Temperature and sensor_msgs/RelativeHumidity.

@@ -8,7 +8,7 @@ import math
 import time
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from std_msgs.msg import Float32, Int32
 
@@ -44,7 +44,7 @@ class _SimulatedBus:
         return [counts & 0xFF, (counts >> 8) & 0xFF, (counts >> 16) & 0xFF]
 
 
-class LTR390Node(Node):
+class LTR390Node(SensorNode):
     def __init__(self):
         super().__init__('ltr390_node')
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import BatteryState
 
 # Full-scale shunt voltage of each PGA setting (adafruit_ina219.Gain values 0..3)
@@ -27,7 +27,7 @@ def ina219_calibration(shunt_ohms, max_amps):
     return gain, cal, current_lsb * 1000, 20 * current_lsb
 
 
-class INA219Node(Node):
+class INA219Node(SensorNode):
     def __init__(self):
         super().__init__('ina219_node')
         

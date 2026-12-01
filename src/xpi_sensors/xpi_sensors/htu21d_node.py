@@ -3,10 +3,10 @@ import board
 import adafruit_htu21d
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity
 
-class HTU21DNode(Node):
+class HTU21DNode(SensorNode):
     """
     ROS2 Driver for HTU21D and SHT20 Temperature & Humidity Sensors via I2C.
     Highly popular and reliable environment sensors.

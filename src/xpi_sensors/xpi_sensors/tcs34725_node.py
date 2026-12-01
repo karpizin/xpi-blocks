@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from std_msgs.msg import ColorRGBA, Float32
 from xpi_commons.i2c_helper import get_smbus
 import time
 
-class TCS34725Node(Node):
+class TCS34725Node(SensorNode):
     def __init__(self):
         super().__init__('tcs34725_node')
 

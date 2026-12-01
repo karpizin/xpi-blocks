@@ -1,10 +1,11 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Int32
 from gpiozero import DigitalOutputDevice, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 
-class AnalogMux4067Node(Node):
+class AnalogMux4067Node(SensorNode):
     """
     ROS2 Node for CD74HC4067 16-channel analog multiplexer.
     Controls 4 selection pins (S0-S3) to route one of 16 inputs to a common SIG pin.

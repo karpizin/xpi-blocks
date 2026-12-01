@@ -2,6 +2,9 @@
 
 This index provides direct links to the documentation for every implemented block in the library.
 
+Every sensor node also reports its health on `/diagnostics` and can raise a threshold alert on
+`~/alert`: see [Sensor Health and Threshold Alerts](SENSOR_DIAGNOSTICS.md).
+
 ## 📦 Projects (Integrated Systems)
 *   **Rover (TB6612)** - `ros2 launch xpi_projects rover_tb6612.launch.py`: motor driver + [diff drive](../blocks/actuators/diff_drive/README.md) + [cmd_vel mux with emergency stop](../blocks/actuators/cmd_vel_mux/README.md).
 *   **[Hexapod](../projects/hexapod_master/README.md)** - Six-legged walker: IK, gaits, terrain adaptation, emergency stop ([operations guide](../projects/hexapod_master/docs/OPERATIONS_GUIDE.md)).

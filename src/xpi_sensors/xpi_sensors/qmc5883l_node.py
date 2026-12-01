@@ -3,11 +3,11 @@ import math
 import time
 import smbus2
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import MagneticField
 from std_msgs.msg import Float32
 
-class QMC5883LNode(Node):
+class QMC5883LNode(SensorNode):
     # QMC5883L I2C Address
     ADDR = 0x0D
     

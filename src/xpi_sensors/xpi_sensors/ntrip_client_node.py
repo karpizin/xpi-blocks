@@ -5,10 +5,10 @@ import threading
 import time
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String
 
-class NtripClientNode(Node):
+class NtripClientNode(SensorNode):
     """
     Connects to an NTRIP Caster to receive RTCM corrections.
     Publishes raw correction data to /rtk/corrections.

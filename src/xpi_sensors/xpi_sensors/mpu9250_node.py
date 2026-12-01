@@ -1,5 +1,6 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu, MagneticField, Temperature
 import time
 import math
@@ -13,7 +14,7 @@ try:
 except ImportError:
     HAS_HARDWARE = False
 
-class MPU9250Node(Node):
+class MPU9250Node(SensorNode):
     """
     ROS2 Node for the MPU9250 9-DOF IMU.
     Publishes acceleration, angular velocity, and magnetic field data.

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String, Bool
 
-class NFCReaderNode(Node):
+class NFCReaderNode(SensorNode):
     """
     ROS2 Node for PN532 NFC/RFID Reader via I2C.
     Publishes UID of detected tags.

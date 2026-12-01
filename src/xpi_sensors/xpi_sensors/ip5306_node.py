@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import BatteryState
 import smbus2
 
-class IP5306Node(Node):
+class IP5306Node(SensorNode):
     """
     ROS2 Node for IP5306 Power Bank IC.
     Commonly used in T-Power and other RPi Power HATs.

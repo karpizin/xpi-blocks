@@ -1,11 +1,12 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Range
 from std_msgs.msg import Int32, Float32
 import serial
 from xpi_commons.hardware import hardware_unavailable
 
-class TFSerialNode(Node):
+class TFSerialNode(SensorNode):
     """
     Universal ROS2 Node for Benewake TF series LiDARs (TF-Luna, TFmini, TF02, TF03).
     Supports 9-byte binary protocol via UART.

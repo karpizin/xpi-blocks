@@ -1,5 +1,6 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Range
 from gpiozero import DistanceSensor, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
@@ -27,7 +28,7 @@ class _SimulatedDistanceSensor:
         pass
 
 
-class SonarNode(Node):
+class SonarNode(SensorNode):
     """
     ROS2 Node for HC-SR04 Ultrasonic Sensor using gpiozero.
     Publishes: ~/range (sensor_msgs/Range)
