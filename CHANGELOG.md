@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.4.0 — 2026-11-30
+## 0.4.0 — 2026-12-01
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.4.0`. An MCP server for Claude and other MCP
 clients, new sensors (VL53L5CX/L8CX multizone ToF, STCC4, BMV080, BMI323 + BMM350, an 80×62
