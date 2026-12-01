@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### LED strips: WS2812 over SPI, current limit, matrices
+- `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
+  `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
+  (where `rpi_ws281x` does not) and without root. A frame that does not fit into the spidev buffer
+  (445 RGB LEDs by default) is refused at start with the `spidev.bufsiz` to set.
+- `spi_speed_hz` now defaults to `0` = usual for the type (APA102/SK9822 still 4 MHz).
+- Current limit: `max_current_ma` dims frames whose estimated supply current is above it
+  (model: `led_current_ma` per color channel, `led_idle_current_ma` per LED); the estimate is on
+  `~/current_ma`.
+- Matrix mode: `matrix_width` × `matrix_height` with `matrix_start`, `matrix_serpentine`,
+  `matrix_vertical`. Effects run in reading order; `~/set_frame` (`sensor_msgs/Image`, any size,
+  scaled) shows an image until `frame_timeout` passes. With `frame_topic:=/robot_face/eyes_image`
+  the robot face appears in color on a 16×16 panel.
+
 ### mmWave radars and safety inputs for the cmd_vel mux
 - New `mmwave_radar_node` (`mmwave_radar.launch.py`): Hi-Link **HLK-LD2450** (24 GHz, 3 targets,
   x/y and speed) and **HLK-LD6004** (60 GHz, 3 targets in 3D, TinyFrame) over UART.
