@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### BNO055: calibration kept across restarts
+- `bno055_node` saves the chip's calibration profile (accelerometer, gyroscope and magnetometer
+  offsets and radii) to `calibration_file` (`~/.config/xpi/bno055_calibration.json`) the first
+  time the status reaches 3/3/3/3, and writes it back at start: no more figure-eights after every
+  power-up. `~/save_calibration` (`std_srvs/Trigger`) saves on demand; `save_calibration: false`
+  turns the automatic save off, `calibration_file: ''` the file. A damaged or incomplete file is
+  ignored with a warning.
+
 ### Sensor health on /diagnostics and threshold alerts
 - All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
   with no code in the nodes:
