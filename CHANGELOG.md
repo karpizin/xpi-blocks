@@ -91,6 +91,10 @@
   per `chemistry`), charging status, `cell_count`, services `~/reset_energy` and `~/set_full`,
   `invert_current`, `mock_hardware`; a missing INA219 stops the node with a clear error. New
   `battery.py`; the launch file exposes the new parameters.
+
+- HC-SR04 (`sonar_node`): speed of sound from the air temperature — `temperature` parameter,
+  `temperature_topic` and `humidity_topic` (gpiozero assumed 343.26 m/s, a 2.5 % error at 5 °C).
+  README wiring table fixed (Trig pin).
 ### Sensor health on /diagnostics and threshold alerts
 - All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
   with no code in the nodes:
