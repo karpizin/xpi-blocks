@@ -1,6 +1,8 @@
 import rclpy
+from rclpy.executors import ExternalShutdownException
 
 from xpi_commons.sensor_node import SensorNode
+from xpi_sensors.atmosphere import STANDARD_SEA_LEVEL_HPA, DerivedOutputs
 from sensor_msgs.msg import Temperature, RelativeHumidity, FluidPressure
 from xpi_commons.i2c_helper import get_smbus
 import time
@@ -76,6 +78,7 @@ class BME280Node(SensorNode):
         self.declare_parameter('mode', self.MODE_NORMAL) # Power mode
         self.declare_parameter('frame_id', 'bme280_link')
         self.declare_parameter('mock_hardware', False)
+        self.declare_parameter('sea_level_pressure', STANDARD_SEA_LEVEL_HPA)  # hPa, for ~/altitude
 
         # 2. Read Parameters
         self.bus_id = self.get_parameter('i2c_bus').value
@@ -114,6 +117,8 @@ class BME280Node(SensorNode):
         self.temp_publisher = self.create_publisher(Temperature, '~/temperature', 10)
         self.hum_publisher = self.create_publisher(RelativeHumidity, '~/humidity', 10)
         self.press_publisher = self.create_publisher(FluidPressure, '~/pressure', 10)
+        self.derived = DerivedOutputs(self, self.frame_id,
+                                      float(self.get_parameter('sea_level_pressure').value))
         
         # 5. Timer for publishing
         self.timer = self.create_timer(1.0 / self.publish_rate, self.timer_callback)
@@ -269,23 +274,12 @@ class BME280Node(SensorNode):
             
         else:
             try:
-                # Read raw sensor data
-                # Temp data
-                xlsb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_TEMPDATA)
-                lsb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_TEMPDATA + 1)
-                msb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_TEMPDATA + 2)
-                adc_T = (msb << 12) | (lsb << 4) | (xlsb >> 4)
-
-                # Pressure data
-                xlsb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_PRESSDATA)
-                lsb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_PRESSDATA + 1)
-                msb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_PRESSDATA + 2)
-                adc_P = (msb << 12) | (lsb << 4) | (xlsb >> 4)
-                
-                # Humidity data
-                lsb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_HUMIDDATA)
-                msb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_HUMIDDATA + 1)
-                adc_H = (msb << 8) | lsb
+                # One burst read of 0xF7..0xFE: the chip keeps the data registers consistent
+                # only within a single transfer (byte-by-byte reads can mix two measurements).
+                d = self.bus.read_i2c_block_data(self.address, self.BME280_REGISTER_PRESSDATA, 8)
+                adc_P = (d[0] << 12) | (d[1] << 4) | (d[2] >> 4)
+                adc_T = (d[3] << 12) | (d[4] << 4) | (d[5] >> 4)
+                adc_H = (d[6] << 8) | d[7]
 
                 # Compensate and get final values
                 temp_msg.temperature = self._compensate_temperature(adc_T)
@@ -302,6 +296,8 @@ class BME280Node(SensorNode):
         self.temp_publisher.publish(temp_msg)
         self.hum_publisher.publish(hum_msg)
         self.press_publisher.publish(press_msg)
+        self.derived.publish(current_time, temp_msg.temperature, hum_msg.relative_humidity,
+                             press_msg.fluid_pressure)
 
     def destroy_node(self):
         self.bus.close()
@@ -312,11 +308,11 @@ def main(args=None):
     node = BME280Node()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
 
 if __name__ == '__main__':
     main()

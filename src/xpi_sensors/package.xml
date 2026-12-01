@@ -14,6 +14,7 @@
   <exec_depend>xpi_commons</exec_depend>
   <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
   <!-- gpiozero 2.x comes from requirements.txt (pip): Ubuntu's python3-gpiozero 1.6 has no Pi 5 support -->
 
   <depend>geometry_msgs</depend>
