@@ -74,7 +74,7 @@ class OpticalFlowNode(Node):
 
     def range_callback(self, msg):
         """Update the height context if a range sensor is available."""
-        if not math.isnan(msg.range):
+        if math.isfinite(msg.range):          # +inf: no target in range (REP 117)
             self.current_height = msg.range
 
     def timer_callback(self):

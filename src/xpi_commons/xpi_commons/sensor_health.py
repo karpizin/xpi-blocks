@@ -77,9 +77,10 @@ class Threshold:
         return self.high or self.low
 
     def update(self, value):
-        """New value -> alert state. NaN/inf values leave the state as it is."""
+        """New value -> alert state. NaN leaves the state as it is; +/-inf (REP 117: no target
+        within range / too close) counts as beyond every limit on its side."""
         value = float(value)
-        if not math.isfinite(value):
+        if math.isnan(value):
             return self.active
         if not math.isnan(self.above):
             self.high = value > self.above if not self.high else value >= self.above - self.hysteresis
