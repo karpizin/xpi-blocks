@@ -35,7 +35,38 @@ The BNO055 is a System in Package (SiP), integrating a triaxial 14-bit accelerom
     ros2 topic echo /bno055/imu
     ```
 
+## 🧭 Calibration That Survives a Restart
+The BNO055 calibrates itself while it is moved, but it forgets everything when the power goes off,
+so every start means half a minute of turning the robot through figure-eights. The node keeps the
+calibration profile in a file:
+
+1.  **First time:** start the node and move the sensor until `~/status` reads
+    `Sys:3 G:3 A:3 M:3` — leave it still for a few seconds (gyroscope), tilt it into several
+    positions and hold each (accelerometer), wave it through a figure-eight (magnetometer).
+2.  As soon as all four reach 3 the node **saves** the offsets and radii to `calibration_file`
+    (`~/.config/xpi/bno055_calibration.json`), once per run. `~/save_calibration`
+    (`std_srvs/Trigger`) saves on demand, e.g. after a better calibration later.
+3.  **Every later start:** the profile is written back to the chip. The magnetometer status still
+    starts at 0 and rises within a few seconds of small movements; no figure-eights needed.
+
+```bash
+ros2 service call /bno055/save_calibration std_srvs/srv/Trigger
+```
+
+Recalibrate (delete the file) after mounting the sensor somewhere else on the robot: the
+magnetometer offsets include the robot's own magnetic field. In Docker, keep the file across
+container re-creation with a volume:
+`volumes: [xpi-config:/home/xpi/.config/xpi]`.
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `calibration_file` | string | `~/.config/xpi/bno055_calibration.json` | Where the profile is kept; `''` = no file. |
+| `save_calibration` | bool | `true` | Save automatically when fully calibrated. |
+
 ## 📊 Published Topics
 *   `~/imu` ([sensor_msgs/Imu](http://docs.ros.org/en/api/sensor_msgs/html/msg/Imu.html)): fused orientation (quaternion), angular velocity (rad/s) and acceleration in m/s² **including gravity** (REP-145: about +9.8 on z when level). A value the fusion mode does not provide has covariance[0] = -1.
 *   `~/euler` ([geometry_msgs/Vector3](http://docs.ros.org/en/api/geometry_msgs/html/msg/Vector3.html)): Roll, Pitch, Yaw in degrees.
 *   `~/status` ([std_msgs/String](http://docs.ros.org/en/api/std_msgs/html/msg/String.html)): Calibration status.
+
+## 🛠 Services
+*   `~/save_calibration` (`std_srvs/Trigger`): save the current calibration profile.

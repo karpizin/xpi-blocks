@@ -23,7 +23,12 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'sea_level_pressure',
             default_value='1013.25',
-            description='Sea level pressure in hPa for altitude calculation (internal)'
+            description='Sea-level pressure (QNH) in hPa for ~/altitude'
+        ),
+        DeclareLaunchArgument(
+            'mock_hardware',
+            default_value='false',
+            description='Simulated sensor'
         ),
         
         Node(
@@ -34,7 +39,8 @@ def generate_launch_description():
                 'i2c_address': LaunchConfiguration('i2c_address'),
                 'polling_rate': LaunchConfiguration('polling_rate'),
                 'frame_id': LaunchConfiguration('frame_id'),
-                'sea_level_pressure': LaunchConfiguration('sea_level_pressure')
+                'sea_level_pressure': LaunchConfiguration('sea_level_pressure'),
+                'mock_hardware': LaunchConfiguration('mock_hardware'),
             }],
             output='screen'
         )

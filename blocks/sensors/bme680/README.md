@@ -66,11 +66,24 @@ ros2 launch xpi_sensors bme680.launch.py i2c_address:=0x76
     *   *Note:* Higher gas resistance = Cleaner air. Lower resistance = More VOCs present.
     *   The sensor needs a "burn-in" period (20-30 mins) for gas readings to stabilize initially.
 
+### Derived values (`atmosphere.py`)
+*   `~/altitude` (`std_msgs/Float32`): barometric altitude in metres, from the pressure and
+    `sea_level_pressure` (international barometric formula). 1 hPa of error in the sea-level
+    pressure is about 8 m; for height *changes* (a lift, a drone climbing) any value works.
+*   `~/dew_point` (`sensor_msgs/Temperature`): dew point in °C (Magnus formula, ±0.1 °C).
+*   `~/set_altitude` (subscribed, `std_msgs/Float32`): tell the node the current altitude in
+    metres; it sets the sea-level pressure from the latest reading. For example, at a known
+    spot of 152 m:
+    ```bash
+    ros2 topic pub --once /bme680_env_sensor/set_altitude std_msgs/msg/Float32 "{data: 152.0}"
+    ```
+
 ### Parameters
 *   `i2c_address` (int, default: `0x77`): I2C address of the sensor.
 *   `polling_rate` (float, default: `1.0`): Frequency to read and publish data in Hz.
 *   `frame_id` (string, default: `bme680_link`): Frame ID for TF tree.
-*   `sea_level_pressure` (float, default: `1013.25`): Used internally for altitude calculation if needed.
+*   `sea_level_pressure` (float, default: `1013.25`): sea-level pressure (QNH) in hPa, for `~/altitude`.
+*   `mock_hardware` (bool, default: `false`): simulated sensor.
 
 ## ✅ Verification
 

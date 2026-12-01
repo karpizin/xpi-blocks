@@ -18,7 +18,7 @@ This document lists the high-level functional capabilities of the library.
 *   **Modular Library:** 75+ customizable effects including Physics simulations (Fire, Water), Ambient environments (Starry Night, Forest), Rhythmic patterns (BPM-sync), and Special effects (Matrix, DNA, Morse).
 *   **Standardized Status Indication (USIS):** A high-level system for visual communication of robot states (errors, battery, connection) through predefined LED patterns.
 *   **Visual Feedback:** High-density status indicators, progress bars, and battery levels using LED strips and rings.
-*   **Strips and Displays:** WS2812B, SK6812 RGBW and APA102/SK9822 strips in any color order; 7- and 14-segment displays, clocks, bargraphs and dot matrices (TM1637, HT16K33, MAX7219).
+*   **Strips and Displays:** WS2812B, SK6812 RGBW and APA102/SK9822 strips in any color order (WS2812 over SPI on the Pi 5, without root), supply current limit, LED matrices showing effects or images (the robot face); 7- and 14-segment displays, clocks, bargraphs and dot matrices (TM1637, HT16K33, MAX7219).
 
 ## 👁️ Visual Perception
 *   **Marker Navigation:** ArUco-based precise indoor localization and marker tracking.
@@ -48,6 +48,7 @@ This document lists the high-level functional capabilities of the library.
 
 ## 🛑 Motion Safety
 *   **Sensor Watchdog:** every sensor node reports OK / WARN / ERROR on `/diagnostics`; a threshold on any value (too close, cliff, CO2, battery) becomes a Bool alert that switches a relay or stops the robot through the mux.
+*   **People Nearby:** an mmWave radar (LD2450 / LD6004) stops the robot while a person is closer than a set distance, and lets it go on when they step back (a safety input of the cmd_vel mux).
 *   **One path to the motors:** every velocity source publishes to its input of `cmd_vel_mux`; only the mux output drives the wheels (rover) or the gait (hexapod).
 *   **Emergency stop:** latched, from a topic or a normally-closed GPIO button, released by a service call; LLM tools refuse motion, PWM and relays while it is active.
 

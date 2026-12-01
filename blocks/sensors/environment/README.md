@@ -46,6 +46,18 @@ You must enable the I2C interface on your Raspberry Pi.
 *   `~/humidity` (`sensor_msgs/RelativeHumidity`): Publishes relative humidity (0.0 to 1.0).
 *   `~/pressure` (`sensor_msgs/FluidPressure`): Publishes atmospheric pressure in Pascals.
 
+### Derived values (`atmosphere.py`)
+*   `~/altitude` (`std_msgs/Float32`): barometric altitude in metres, from the pressure and
+    `sea_level_pressure` (international barometric formula). 1 hPa of error in the sea-level
+    pressure is about 8 m; for height *changes* (a lift, a drone climbing) any value works.
+*   `~/dew_point` (`sensor_msgs/Temperature`): dew point in °C (Magnus formula, ±0.1 °C).
+*   `~/set_altitude` (subscribed, `std_msgs/Float32`): tell the node the current altitude in
+    metres; it sets the sea-level pressure from the latest reading. For example, at a known
+    spot of 152 m:
+    ```bash
+    ros2 topic pub --once /bme280_env_sensor/set_altitude std_msgs/msg/Float32 "{data: 152.0}"
+    ```
+
 ### Parameters
 *   `i2c_bus` (int, default: `1`): I2C bus number.
 *   `i2c_address` (int, default: `0x76`): I2C address of the BME280.
@@ -55,6 +67,7 @@ You must enable the I2C interface on your Raspberry Pi.
 *   `osrs_h` (int, default: `1`): Oversampling for humidity (0:skipped, 1:1x, 2:2x, 3:4x, 4:8x, 5:16x).
 *   `mode` (int, default: `3`): Power mode (0:sleep, 1:forced, 3:normal).
 *   `frame_id` (string, default: `bme280_link`): Frame ID for messages.
+*   `sea_level_pressure` (float, default: `1013.25`): sea-level pressure (QNH) in hPa, for `~/altitude`.
 *   `mock_hardware` (bool, default: `false`): Run in mock mode without real BME280 hardware.
 
 ## ✅ Verification
