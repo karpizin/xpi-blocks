@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- MAX17048: charging / discharging / full status, `~/charge_rate` (%/h), `~/time_to_empty` and
+  `~/time_to_full`, and the chip's own alert (`low_soc_alert` 1..32 %, optional voltage limits)
+  as a latched `~/low_battery`. Own register driver (`max17048.py`) on smbus instead of Blinka;
+  `i2c_bus`, `frame_id`, `location`, `mock_hardware`; a missing chip stops the node with a clear
+  error. The launch file named the node `battery_gauge`, so the documented `/max17048/...`
+  topics did not exist; it is `max17048` now.
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
