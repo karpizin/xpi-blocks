@@ -69,7 +69,7 @@ setup(
             'tcs3200_node = xpi_sensors.tcs3200_node:main',
             'tcs34725_node = xpi_sensors.tcs34725_node:main',
             'tf_lidar_node = xpi_sensors.tf_serial_node:main',
-            'tfmini_plus_node = xpi_sensors.tfmini_plus_node:main',
+            'tfmini_plus_node = xpi_sensors.tf_serial_node:main_tfmini_plus',
             'tsl2561_node = xpi_sensors.tsl2561_node:main',
             'tsl2591_node = xpi_sensors.tsl2591_node:main',
             'veml6070_node = xpi_sensors.veml6070_node:main',

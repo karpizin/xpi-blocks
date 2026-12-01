@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Benewake LiDARs (TFmini Plus, TF-Luna, TFmini/-S, TF02-Pro, TF03): `frame_rate` set at start
+  (rounded to what the model can do), `min_strength`, no target published as `+inf`, saturated
+  readings dropped, checksums checked, and each message is the median of all frames since the
+  previous one — the old reader took one frame per tick, so the range lagged further and further
+  behind a 100 Hz sensor. `tfmini_plus_node` and `tf_lidar_node` share one implementation
+  (`benewake.py`, `tf_serial_node.py`); `tfmini_plus_node` gained `~/temp` and `model`.
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
