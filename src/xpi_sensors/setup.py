@@ -84,6 +84,7 @@ setup(
             'bmv080_node = xpi_sensors.bmv080_node:main',
             'bmi323_node = xpi_sensors.bmi323_node:main',
             'thermal_mi48_node = xpi_sensors.thermal_mi48_node:main',
+            'mmwave_radar_node = xpi_sensors.mmwave_radar_node:main',
         ],
     },
 )
