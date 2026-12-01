@@ -65,6 +65,16 @@
 - `bmi323_node` with a BMM350: the same calibration (`~/calibrate_mag`, `mag_calibration_file`),
   calibrated `~/mag`, and `~/heading`, tilt-compensated with the BMI323's accelerometer.
 
+### PMS5003: sleep between measurements
+- `pms5003_node` `measure_interval` (s, 0 = always on as before): the sensor is put to sleep
+  (fan and laser off) between measurements, woken for each, given `warmup_time` (30 s) and read
+  for `measure_time` (10 s); the average is published once. A measurement every 5 minutes runs
+  the sensor about 13 % of the time, stretching its ~8000 h laser life from one year to several.
+  `~/sleeping` (Bool) shows the state. Needs the Pi's TX on the sensor's RX.
+- The UART stream is parsed properly (resync on the header, checksum and length checked)
+  instead of byte-by-byte reads that dropped frames whenever 128 bytes had piled up.
+- `SensorNode.expect_data_every()`: a duty-cycled node tells the diagnostics its interval.
+
 ### Sensor health on /diagnostics and threshold alerts
 - All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
   with no code in the nodes:
