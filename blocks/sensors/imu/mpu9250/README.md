@@ -37,6 +37,10 @@ The MPU-9250 is a multi-chip module (MCM) consisting of two dies integrated into
     ```
 
 ## 📊 Published Topics
-*   `~/imu` ([sensor_msgs/Imu](http://docs.ros.org/en/api/sensor_msgs/html/msg/Imu.html)): Acceleration and angular velocity.
-*   `~/mag` ([sensor_msgs/MagneticField](http://docs.ros.org/en/api/sensor_msgs/html/msg/MagneticField.html)): 3-Axis magnetic field data.
+*   `~/imu` ([sensor_msgs/Imu](http://docs.ros.org/en/api/sensor_msgs/html/msg/Imu.html)): Acceleration, angular velocity (gyro bias removed) and orientation from the built-in Madgwick filter.
+*   `~/mag` ([sensor_msgs/MagneticField](http://docs.ros.org/en/api/sensor_msgs/html/msg/MagneticField.html)): 3-Axis magnetic field data, in the IMU's axes (`mag_axes`).
+
+Keep the sensor still for the first 2 s: the gyro bias is measured then. Parameters
+`calibrate_gyro`, `gyro_calibration_time`, `orientation`, `madgwick_beta`, `use_magnetometer`,
+`mag_axes` and the service `~/calibrate_gyro`: see [IMU fusion](../../../../docs/IMU_FUSION.md).
 *   `~/temp` ([sensor_msgs/Temperature](http://docs.ros.org/en/api/sensor_msgs/html/msg/Temperature.html)): Internal sensor temperature.

@@ -1,156 +1,226 @@
 #!/usr/bin/env python3
-import rclpy
+"""Plantower PMS5003 / PMS7003 particulate matter sensor over UART (9600 8N1).
 
-from xpi_commons.sensor_node import SensorNode
-from std_msgs.msg import Float32, Float32MultiArray
-import serial
+Frames: 42 4D | length (2) | 13 data words (big endian) | checksum (2, sum of all bytes before).
+Words 3..5 are PM1.0 / PM2.5 / PM10 for atmospheric conditions (ug/m3).
+Commands: 42 4D | cmd | data high | data low | checksum (2): 0xE4 0/1 = sleep / wake up.
+
+Duty cycle (``measure_interval`` > 0): the laser and fan last about 8000 h, a year of continuous
+running. Between measurements the sensor sleeps (fan and laser off); for each measurement it is
+woken, given ``warmup_time`` (30 s per the datasheet) for the airflow to settle, read for
+``measure_time`` and the average is published once.
+"""
+import math
 import struct
 import time
+
+import rclpy
+from std_msgs.msg import Bool, Float32, Float32MultiArray
+
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.sensor_node import SensorNode
+
+HEADER = b'\x42\x4d'
+FRAME_LEN = 32
+CMD_SLEEP = 0xE4
+
+
+def command(cmd, value):
+    body = HEADER + bytes([cmd, (value >> 8) & 0xFF, value & 0xFF])
+    return body + struct.pack('>H', sum(body))
+
+
+def frame(pm1, pm25, pm10):
+    """A data frame (used by the simulation and the tests)."""
+    words = [28, pm1, pm25, pm10, pm1, pm25, pm10] + [0] * 7
+    body = HEADER + struct.pack('>14H', *words)
+    return body + struct.pack('>H', sum(body))
+
+
+class PmsParser:
+    """Feed bytes, get (pm1, pm2.5, pm10) tuples of the frames with a valid checksum."""
+
+    def __init__(self):
+        self.buf = bytearray()
+        self.bad_frames = 0
+
+    def feed(self, data):
+        self.buf += data
+        out = []
+        while True:
+            i = self.buf.find(HEADER)
+            if i < 0:
+                del self.buf[:max(0, len(self.buf) - 1)]
+                return out
+            del self.buf[:i]
+            if len(self.buf) < FRAME_LEN:
+                return out
+            f = bytes(self.buf[:FRAME_LEN])
+            length = (f[2] << 8) | f[3]
+            if length != 28 or sum(f[:30]) != ((f[30] << 8) | f[31]):
+                self.bad_frames += 1
+                del self.buf[:1]                # resync on the next header
+                continue
+            words = struct.unpack('>13H', f[4:30])
+            out.append((float(words[3]), float(words[4]), float(words[5])))
+            del self.buf[:FRAME_LEN]
+
+
+class _SimulatedPort:
+    """mock_hardware: answers sleep/wake, sends a frame per second while awake."""
+
+    def __init__(self):
+        self.awake, self.next = True, 0.0
+        self.closed = False
+
+    @property
+    def in_waiting(self):
+        return FRAME_LEN if self.awake and time.monotonic() >= self.next else 0
+
+    def read(self, n):
+        now = time.monotonic()
+        if not self.awake or now < self.next:
+            return b''
+        self.next = now + 1.0
+        return frame(int(5 + 2 * math.sin(now / 5)), int(12 + 5 * math.sin(now / 7)),
+                     int(20 + 8 * math.sin(now / 9)))
+
+    def write(self, data):
+        if data[2] == CMD_SLEEP:
+            self.awake = bool(data[4])
+            self.next = time.monotonic() + 1.0
+
+    def close(self):
+        self.closed = True
+
 
 class PMS5003Node(SensorNode):
-    """
-    ROS2 Node for Plantower PMS5003 / PMS7003 Particulate Matter Sensors.
-    Reads PM1.0, PM2.5, and PM10 via UART (Serial).
-    """
     def __init__(self):
         super().__init__('pms5003_node')
 
-        # Parameters
         self.declare_parameter('serial_port', '/dev/ttyAMA0')
         self.declare_parameter('baudrate', 9600)
-        self.declare_parameter('polling_rate', 1.0)
+        self.declare_parameter('polling_rate', 1.0)          # Hz, continuous mode
+        self.declare_parameter('measure_interval', 0.0)      # s between measurements; 0 = always on
+        self.declare_parameter('warmup_time', 30.0)          # s after waking before readings count
+        self.declare_parameter('measure_time', 10.0)         # s of readings averaged per measurement
         self.declare_parameter('mock_hardware', False)
 
-        self.port_name = self.get_parameter('serial_port').value
-        self.baudrate = self.get_parameter('baudrate').value
-        self.polling_rate = self.get_parameter('polling_rate').value
-        self.mock_mode = self.get_parameter('mock_hardware').value
+        self.polling_rate = float(self.get_parameter('polling_rate').value)
+        self.interval = float(self.get_parameter('measure_interval').value)
+        self.warmup = float(self.get_parameter('warmup_time').value)
+        self.measure_time = float(self.get_parameter('measure_time').value)
+        if self.polling_rate <= 0 or self.interval < 0 or self.warmup < 0 or self.measure_time <= 0:
+            raise ValueError('polling_rate and measure_time must be > 0, measure_interval and '
+                             'warmup_time >= 0')
+        if self.interval and self.interval < self.warmup + self.measure_time + 5:
+            raise ValueError(f'measure_interval ({self.interval:g} s) must be at least warmup_time + '
+                             f'measure_time + 5 s ({self.warmup + self.measure_time + 5:g} s); '
+                             'use 0 for continuous measuring')
 
-        # Publishers
-        # Using Atmospheric environment values (ug/m3)
         self.pm1_pub = self.create_publisher(Float32, '~/pm1_0', 10)
         self.pm25_pub = self.create_publisher(Float32, '~/pm2_5', 10)
         self.pm10_pub = self.create_publisher(Float32, '~/pm10', 10)
-        
-        # Combined array for convenience: [PM1.0, PM2.5, PM10]
-        self.all_pub = self.create_publisher(Float32MultiArray, '~/data', 10)
+        self.all_pub = self.create_publisher(Float32MultiArray, '~/data', 10)   # [PM1.0, PM2.5, PM10]
+        self.sleep_pub = self.create_publisher(Bool, '~/sleeping', 10)
 
-        self.serial = None
-
-        if not self.mock_mode:
+        port_name = self.get_parameter('serial_port').value
+        if self.get_parameter('mock_hardware').value:
+            self.serial = _SimulatedPort()
+        else:
             try:
-                self.serial = serial.Serial(
-                    port=self.port_name,
-                    baudrate=self.baudrate,
-                    timeout=2.0
-                )
-                self.get_logger().info(f"Opened serial port {self.port_name} for PMS5003.")
-            except serial.SerialException as e:
-                if not self.mock_mode:
-                    hardware_unavailable(self, 'PMS5003 serial port', e)
-                self.get_logger().error(f"Failed to open serial port {self.port_name}: {e}.")
-        
-        if self.mock_mode:
-            self.get_logger().warn("Running PMS5003 in MOCK mode.")
+                import serial
+                self.serial = serial.Serial(port=port_name, baudrate=int(self.get_parameter('baudrate').value),
+                                            timeout=0)
+            except Exception as e:  # noqa: BLE001 - no pyserial, no port
+                hardware_unavailable(self, f'PMS5003 on {port_name}', e)
+        self.parser = PmsParser()
+        self.latest = None
+        self.samples = []
+        self.state = None
+        if self.interval:
+            self.expect_data_every(self.interval + 60.0)
+            self._wake(time.monotonic())             # measure right away, then every interval
+            self.create_timer(0.2, self.duty_tick)
+        else:
+            self._send_wake()                        # an earlier run may have left it asleep
+            self.create_timer(1.0 / self.polling_rate, self.timer_callback)
+        mode = (f'a measurement every {self.interval:g} s ({self.warmup:g} s warm-up, '
+                f'{self.measure_time:g} s averaged), asleep in between' if self.interval else 'continuous')
+        self.get_logger().info(f'PMS5003 on {port_name}: {mode}')
 
-        self.timer = self.create_timer(1.0 / self.polling_rate, self.timer_callback)
+    # --- sensor commands ---------------------------------------------------------------------
+    def _send_wake(self):
+        self.serial.write(command(CMD_SLEEP, 1))
 
-    def _verify_checksum(self, data):
-        # Last 2 bytes are checksum (Big Endian)
-        expected_checksum = (data[30] << 8) | data[31]
-        # Sum of first 30 bytes
-        calculated_checksum = sum(data[0:30])
-        return expected_checksum == calculated_checksum
+    def _send_sleep(self):
+        self.serial.write(command(CMD_SLEEP, 0))
 
+    def _read_frames(self):
+        n = self.serial.in_waiting
+        return self.parser.feed(self.serial.read(n)) if n else []
+
+    # --- continuous --------------------------------------------------------------------------
     def timer_callback(self):
-        if self.mock_mode:
-            # Generate mock data
-            import math
-            t = time.monotonic()
-            pm1 = 5.0 + 2.0 * math.sin(t / 5.0)
-            pm25 = 12.0 + 5.0 * math.sin(t / 7.0)
-            pm10 = 20.0 + 8.0 * math.sin(t / 9.0)
-            self._publish(pm1, pm25, pm10)
+        try:
+            frames = self._read_frames()
+        except OSError as e:
+            self.get_logger().warning(f'PMS5003 read failed: {e}', throttle_duration_sec=5.0)
             return
+        if frames:
+            self._publish(*frames[-1])
 
-        if self.serial and self.serial.is_open:
-            try:
-                # PMS5003 sends 32-byte frames starting with 0x42 0x4D
-                # Reset buffer if too full to avoid reading old data
-                if self.serial.in_waiting > 128:
-                    self.serial.reset_input_buffer()
-                
-                # We need at least 32 bytes
-                if self.serial.in_waiting < 32:
-                    return # Wait for more data
+    # --- duty cycle --------------------------------------------------------------------------
+    def _wake(self, now):
+        self._send_wake()
+        self.state, self.cycle_start, self.samples = 'warmup', now, []
+        self.sleep_pub.publish(Bool(data=False))
 
-                # Read standard 32 bytes
-                # To sync, we might need to read byte by byte until we find header, 
-                # but simplified approach works often if stream is continuous.
-                # Robust approach:
-                
-                header = self.serial.read(1)
-                if header != b'\x42':
-                    return # Not start of frame
-                
-                header2 = self.serial.read(1)
-                if header2 != b'\x4D':
-                    return # Not start of frame
+    def duty_tick(self):
+        now = time.monotonic()
+        try:
+            frames = self._read_frames()
+            if self.state == 'sleep':
+                if now - self.cycle_start >= self.interval:
+                    self._wake(now)
+                return
+            if self.state == 'warmup' and now - self.cycle_start >= self.warmup:
+                self.state = 'measure'
+            if self.state == 'measure':
+                self.samples += frames
+                if now - self.cycle_start >= self.warmup + self.measure_time:
+                    self._finish_measurement()
+        except OSError as e:
+            self.get_logger().warning(f'PMS5003 read failed: {e}', throttle_duration_sec=5.0)
 
-                # Read remaining 30 bytes
-                data_payload = self.serial.read(30)
-                if len(data_payload) != 30:
-                    return
-
-                full_frame = b'\x42\x4D' + data_payload
-                
-                if not self._verify_checksum(full_frame):
-                    self.get_logger().debug("PMS5003 Checksum mismatch")
-                    return
-
-                # Parse data (Big Endian standard)
-                # Bytes 10-11: PM1.0 (Atmosphere)
-                # Bytes 12-13: PM2.5 (Atmosphere)
-                # Bytes 14-15: PM10  (Atmosphere)
-                
-                # struct format: > = Big Endian, H = unsigned short (2 bytes)
-                # The data_payload starts at index 2 of full frame (Frame Length high byte)
-                # Unpacking whole payload for clarity:
-                # Frame Len(2), PM1_Std(2), PM25_Std(2), PM10_Std(2), PM1_Atm(2), PM25_Atm(2), PM10_Atm(2)
-                
-                values = struct.unpack('>HHHHHHHHHHHHH', data_payload[0:26])
-                
-                # values[3] -> PM1.0 Atm
-                # values[4] -> PM2.5 Atm
-                # values[5] -> PM10 Atm
-                
-                pm1_atm = float(values[3])
-                pm25_atm = float(values[4])
-                pm10_atm = float(values[5])
-
-                self._publish(pm1_atm, pm25_atm, pm10_atm)
-
-            except Exception as e:
-                self.get_logger().error(f"Error reading serial: {e}")
+    def _finish_measurement(self):
+        if self.samples:
+            avg = [sum(v) / len(self.samples) for v in zip(*self.samples)]
+            self._publish(*avg)
+        else:
+            self.get_logger().warning(f'PMS5003 sent no valid frame in {self.measure_time:g} s of '
+                                      'measuring (wiring, or still asleep?)')
+        self._send_sleep()
+        self.state = 'sleep'
+        self.sleep_pub.publish(Bool(data=True))
 
     def _publish(self, pm1, pm25, pm10):
-        # Publish individual topics
-        self.pm1_pub.publish(Float32(data=pm1))
-        self.pm25_pub.publish(Float32(data=pm25))
-        self.pm10_pub.publish(Float32(data=pm10))
-        
-        # Publish array
-        msg = Float32MultiArray()
-        msg.data = [pm1, pm25, pm10]
-        self.all_pub.publish(msg)
-        
-        self.get_logger().debug(f"PM1.0: {pm1}, PM2.5: {pm25}, PM10: {pm10}")
+        self.pm1_pub.publish(Float32(data=float(pm1)))
+        self.pm25_pub.publish(Float32(data=float(pm25)))
+        self.pm10_pub.publish(Float32(data=float(pm10)))
+        self.all_pub.publish(Float32MultiArray(data=[float(pm1), float(pm25), float(pm10)]))
 
     def destroy_node(self):
-        if self.serial:
-            self.serial.close()
+        port = getattr(self, 'serial', None)
+        if port is not None:
+            try:
+                if self.interval:
+                    self._send_sleep()               # leave it resting between runs
+                port.close()
+            except Exception:  # noqa: BLE001
+                pass
         super().destroy_node()
+
 
 def main(args=None):
     rclpy.init(args=args)
@@ -161,7 +231,8 @@ def main(args=None):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
+
 
 if __name__ == '__main__':
     main()
