@@ -27,6 +27,14 @@ ros2 topic pub /robot_face/set_expression std_msgs/msg/String "{data: 'ANGRY'}" 
 *   High-resolution face frames are published on `/robot_face/eyes_image`
 *   The LED matrix adapter publishes resized grayscale values on `/robot_face_matrix/matrix_raw`
 
+### 4. Show the Face on a WS2812 Matrix
+A 16×16 WS2812B panel shows the face in color, straight from `/robot_face/eyes_image` (the
+[strip driver](../../actuators/leds/README.md#-matrix-mode) scales it):
+```bash
+ros2 launch xpi_actuators ws2812.launch.py strip_type:=ws2812_spi \
+    matrix_width:=16 matrix_height:=16 frame_topic:=/robot_face/eyes_image max_current_ma:=2000
+```
+
 ## ⚙️ Supported Emotions (Excerpt)
 `NEUTRAL`, `HAPPY`, `ANGRY`, `SAD`, `THINKING`, `SURPRISED`, `SLEEPY`, `WINK`, `EVIL`, `CURIOUS`, `CONFUSED`, and more.
 
