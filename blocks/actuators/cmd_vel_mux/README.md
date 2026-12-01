@@ -29,8 +29,17 @@ swarm         ─► cmd_vel/swarm    (40) ┘   cmd_vel_safe ─► diff_drive_
 * **Re-arming.** After a release each input is ignored until it sends a stop (a zero command)
   once, so a joystick held forward or an agent in the middle of a move cannot drive off the
   moment the stop is released.
-* `~/estop_active` (Bool, latched) and `~/active_input` (String: `web`, `rc`, `none`, `estop`)
-  report the state.
+* **Safety inputs** (`safety_inputs`, Bool topics such as a radar's "person too close"): while
+  one says `true`, or has been silent for longer than its timeout, the output is zero. Unlike
+  the emergency stop they release by themselves, without re-arming: the robot carries on when
+  every safety input says `false` again. Example with the
+  [mmWave radar](../../sensors/movement/mmwave_radar/README.md):
+  ```bash
+  ros2 run xpi_actuators cmd_vel_mux_node --ros-args \
+      -p safety_inputs:="['radar:/mmwave_radar/stop:0.5']"
+  ```
+* `~/estop_active` (Bool, latched) and `~/active_input` (String: `web`, `rc`, `none`, `estop`,
+  `safety:<name>`) report the state.
 
 ## 🔌 Stop button
 A **normally closed** mushroom button between a GPIO and GND (`estop_gpio`, internal pull-up):
@@ -61,6 +70,7 @@ Without the mux nothing reaches the wheels, on purpose. For a bench test without
 | Parameter | Default | Description |
 |---|---|---|
 | `inputs` | 7 inputs above | `'name:topic:priority:timeout'` strings; distinct priorities, higher wins. |
+| `safety_inputs` | `['']` (none) | `'name:topic:timeout'` Bool topics; `true` or silence holds the output at zero. |
 | `output_topic` | `cmd_vel_safe` | Twist output to the drive node. |
 | `publish_rate` | `20.0` | Hz of the output stream. |
 | `estop_topic` | `estop` | Bool; `true` engages the stop. |

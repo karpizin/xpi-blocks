@@ -16,6 +16,19 @@
   scaled) shows an image until `frame_timeout` passes. With `frame_topic:=/robot_face/eyes_image`
   the robot face appears in color on a 16×16 panel.
 
+### mmWave radars and safety inputs for the cmd_vel mux
+- New `mmwave_radar_node` (`mmwave_radar.launch.py`): Hi-Link **HLK-LD2450** (24 GHz, 3 targets,
+  x/y and speed) and **HLK-LD6004** (60 GHz, 3 targets in 3D, TinyFrame) over UART.
+  `~/targets` (PoseArray, x ahead / y left / z up), `~/nearest`, `~/distance`, `~/target_count`,
+  and `~/stop`: true while a target is closer than `stop_distance` within `stop_angle` (plus
+  `release_time`), and while no frame arrives for `data_timeout`. Sends LD2450 multi/single-target
+  tracking and LD6004 side/top mounting at start. The HLK-LD2461 is not supported yet (its
+  coordinate format is not documented openly).
+- `cmd_vel_mux_node`: `safety_inputs` (`'name:topic:timeout'`, std_msgs/Bool). While one says true
+  or is silent past its timeout the output is zero (`~/active_input` = `safety:<name>`); it
+  releases by itself, unlike the emergency stop. Empty by default: nothing changes for existing
+  setups.
+
 ## 0.4.0 — 2026-12-01
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.4.0`. An MCP server for Claude and other MCP
