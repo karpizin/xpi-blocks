@@ -52,6 +52,19 @@
   identity orientation as if it were measured.
 - Guide: `docs/IMU_FUSION.md`.
 
+### Magnetometers: calibration on the robot and compass heading
+- `xpi_sensors/mag_calibration.py`: hard-iron offset and soft-iron scale per axis from a turn of
+  the robot (an axis not turned through, z on a floor robot, is left alone and reported), saved to
+  a file; heading in degrees clockwise from north, tilt-compensated when an accelerometer is known.
+- `qmc5883l_node`: `~/calibrate_mag` (`std_srvs/Trigger`, turn the robot around within
+  `mag_calibration_time`), `calibration_file`, `heading_offset_deg`, `i2c_address`, `frame_id`,
+  `mock_hardware`. ⚠️ `declination` (radians) is replaced by `declination_deg`.
+- Fixed in `qmc5883l_node`: the field was 4x too large (3000 LSB/G used for the ±2 G range, which
+  is 12000 LSB/G); a missing sensor left the node running silently instead of stopping it; the
+  README promised `offset`/`scale` parameters that did not exist.
+- `bmi323_node` with a BMM350: the same calibration (`~/calibrate_mag`, `mag_calibration_file`),
+  calibrated `~/mag`, and `~/heading`, tilt-compensated with the BMI323's accelerometer.
+
 ### Sensor health on /diagnostics and threshold alerts
 - All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
   with no code in the nodes:

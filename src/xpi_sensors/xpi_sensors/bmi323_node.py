@@ -6,16 +6,19 @@ measured at start removed and an orientation from a built-in Madgwick filter, an
 sensor_msgs/MagneticField.
 """
 import math
+import os
 import time
 
 import rclpy
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu, MagneticField, Temperature
+from std_msgs.msg import Float32
 from std_srvs.srv import Trigger
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_sensors import bmi323, bmm350, imu_fusion
+from xpi_sensors.mag_calibration import MagCalibration, MagCalibrator, heading_deg
 
 
 class _SimulatedBus:
@@ -88,6 +91,10 @@ class BMI323Node(SensorNode):
         self.declare_parameter('mag_averaging', 4)         # 1, 2, 4, 8
         self.declare_parameter('frame_id', 'imu_link')
         self.declare_parameter('mock_hardware', False)
+        self.declare_parameter('mag_calibration_file', '~/.config/xpi/bmm350_mag_calibration.json')
+        self.declare_parameter('mag_calibration_time', 30.0)  # s to turn the robot around
+        self.declare_parameter('declination_deg', 0.0)        # east positive: magnetic -> true north
+        self.declare_parameter('heading_offset_deg', 0.0)     # board mounted turned on the robot
         self.declare_parameter('calibrate_gyro', True)       # measure the gyro bias at start (keep still)
         self.declare_parameter('gyro_calibration_time', 2.0)  # s
         self.declare_parameter('orientation', True)           # Madgwick filter -> Imu orientation
@@ -149,7 +156,16 @@ class BMI323Node(SensorNode):
         self.imu_pub = self.create_publisher(Imu, '~/imu', 10)
         self.temp_pub = self.create_publisher(Temperature, '~/temperature', 10)
         self.create_timer(1.0 / rate, self.imu_callback)
+        self.last_accel = None
         if self.mag is not None:
+            path = str(self.get_parameter('mag_calibration_file').value).strip()
+            self.mag_calibration_file = os.path.expanduser(path) if path else ''
+            self.mag_calibrator = MagCalibrator(float(self.get_parameter('mag_calibration_time').value))
+            self.mag_calibration = self._load_mag_calibration()
+            self.declination = float(self.get_parameter('declination_deg').value)
+            self.heading_offset = float(self.get_parameter('heading_offset_deg').value)
+            self.heading_pub = self.create_publisher(Float32, '~/heading', 10)
+            self.create_service(Trigger, '~/calibrate_mag', self.on_calibrate_mag)
             self.mag_pub = self.create_publisher(MagneticField, '~/mag', 10)
             self.create_timer(1.0 / min(mag_rate, rate), self.mag_callback)
         self.temp_div = max(1, int(rate))             # temperature about once per second
@@ -171,6 +187,7 @@ class BMI323Node(SensorNode):
         imu_fusion.report(self, self.fusion, event)
         imu_fusion.fill_orientation(msg, q, self.use_mag)
         msg.linear_acceleration.x, msg.linear_acceleration.y, msg.linear_acceleration.z = acc
+        self.last_accel = acc                          # tilt compensation of the heading
         msg.angular_velocity.x, msg.angular_velocity.y, msg.angular_velocity.z = gyr
         self.imu_pub.publish(msg)
         self.ticks += 1
@@ -184,15 +201,58 @@ class BMI323Node(SensorNode):
         try:
             x, y, z, _t = self.mag.read_compensated()
             x, y, z = self.mag_axes((x, y, z))
-            self.last_mag = (x, y, z)
         except OSError as e:
             self.get_logger().warning(f'BMM350 read failed: {e}', throttle_duration_sec=5.0)
             return
+        self._mag_calibration_sample((x, y, z))
+        x, y, z = self.mag_calibration.apply((x, y, z))
+        self.last_mag = (x, y, z)                      # calibrated, for the 9-axis fusion
         msg = MagneticField()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = self.frame_id
         msg.magnetic_field.x, msg.magnetic_field.y, msg.magnetic_field.z = x * 1e-6, y * 1e-6, z * 1e-6
         self.mag_pub.publish(msg)
+        h = heading_deg((x, y, z), self.last_accel, self.declination, self.heading_offset)
+        if math.isfinite(h):
+            self.heading_pub.publish(Float32(data=float(h)))
+
+    # --- magnetometer calibration -------------------------------------------------------------
+    def _load_mag_calibration(self):
+        if self.mag_calibration_file and os.path.exists(self.mag_calibration_file):
+            try:
+                cal = MagCalibration.load(self.mag_calibration_file)
+                self.get_logger().info(f'magnetometer calibration loaded from {self.mag_calibration_file}')
+                return cal
+            except (OSError, ValueError) as e:
+                self.get_logger().warning(f'ignoring magnetometer calibration {self.mag_calibration_file}: {e}')
+        return MagCalibration(axes='')
+
+    def on_calibrate_mag(self, request, response):
+        self.mag_calibrator.begin(time.monotonic())
+        response.success = True
+        response.message = (f'collecting for {self.mag_calibrator.duration:g} s: turn the robot through '
+                            'a full circle (or two), slowly')
+        self.get_logger().info(response.message)
+        return response
+
+    def _mag_calibration_sample(self, raw):
+        if not self.mag_calibrator.add(time.monotonic(), raw):
+            return
+        try:
+            cal = self.mag_calibrator.finish()
+        except ValueError as e:
+            self.get_logger().warning(f'magnetometer calibration failed, keeping the old one: {e}')
+            return
+        self.mag_calibration = cal
+        where = ''
+        if self.mag_calibration_file:
+            try:
+                cal.save(self.mag_calibration_file)
+                where = f', saved to {self.mag_calibration_file}'
+            except OSError as e:
+                self.get_logger().warning(f'could not save the magnetometer calibration: {e}')
+        self.get_logger().info(f'magnetometer calibrated: offset ({", ".join(f"{v:.1f}" for v in cal.offset)}) uT, '
+                               f'scale ({", ".join(f"{v:.2f}" for v in cal.scale)}), axes {cal.axes}{where}')
 
     def destroy_node(self):
         for dev in (getattr(self, 'imu', None), getattr(self, 'mag', None)):
