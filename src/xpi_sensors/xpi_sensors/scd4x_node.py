@@ -1,171 +1,184 @@
-import rclpy
+"""Sensirion SCD40 / SCD41 CO2, temperature and humidity (I2C 0x62).
 
-from xpi_commons.sensor_node import SensorNode
-from std_msgs.msg import Int32
-from sensor_msgs.msg import Temperature, RelativeHumidity
-from xpi_commons.i2c_helper import get_smbus
-import time
+Modes: ``periodic`` (a sample every 5 s), ``low_power`` (every 30 s, a fifth of the current) and
+``single_shot`` (SCD41 only: a sample when asked, idle in between; ``publish_rate`` sets how often).
+Automatic self-calibration on or off; forced recalibration on ``~/calibrate``; altitude and
+ambient-pressure compensation. See scd4x.py for the commands.
+"""
 import math
+import time
+
+import rclpy
+from rclpy.executors import ExternalShutdownException
+from sensor_msgs.msg import FluidPressure, RelativeHumidity, Temperature
+from std_msgs.msg import Int32
+
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.i2c_helper import get_smbus
+from xpi_commons.sensor_node import SensorNode
+from xpi_sensors import scd4x
+
+
+class _SimulatedBus:
+    """mock_hardware: CO2 between 400 and 1000 ppm; answers the SCD4x commands."""
+    mock_mode = True
+
+    def __init__(self):
+        self.t0 = time.monotonic()
+        self.last = None
+
+    def send(self, addr, data):
+        self.last = (data[0] << 8) | data[1]
+
+    def recv(self, addr, n):
+        t = (time.monotonic() - self.t0) % 60.0
+        if self.last == scd4x.CMD_DATA_READY:
+            words = [0x8006]
+        elif self.last == scd4x.CMD_FRC:
+            words = [0x8000 - 12]
+        elif self.last == scd4x.CMD_SERIAL:
+            words = [0x1234, 0x5678, 0x9ABC]
+        else:
+            co2 = int(400 + 600 * abs(math.sin(t * math.pi / 40.0)))
+            words = [co2, int((22.0 + 2.0 * math.cos(t / 5) + 45) * 65535 / 175),
+                     int((0.45 + 0.1 * math.sin(t / 3)) * 65535)]
+        return scd4x.pack_words(words)[:n]
+
 
 class SCD4xNode(SensorNode):
-    """
-    ROS2 Node for SCD40/SCD41 CO2, Temperature and Humidity sensors.
-    Publishes CO2 (ppm), sensor_msgs/Temperature and sensor_msgs/RelativeHumidity.
-    """
-
     def __init__(self):
         super().__init__('scd4x_node')
 
-        # Parameters
         self.declare_parameter('i2c_bus', 1)
-        self.declare_parameter('i2c_address', 0x62) # Standard address
-        self.declare_parameter('publish_rate', 0.2) # Hz (Sensor updates every 5s in periodic mode)
+        self.declare_parameter('i2c_address', scd4x.ADDRESS)
+        self.declare_parameter('measurement_mode', 'periodic')     # periodic, low_power, single_shot
+        self.declare_parameter('publish_rate', 0.2)                # Hz; single_shot: at most 0.2
+        self.declare_parameter('automatic_self_calibration', True)  # needs fresh air once a week
+        self.declare_parameter('altitude', 0.0)                    # m above sea level
+        self.declare_parameter('ambient_pressure', 0.0)            # Pa at start; 0 = use the altitude
+        self.declare_parameter('pressure_topic', '')               # sensor_msgs/FluidPressure
         self.declare_parameter('frame_id', 'scd4x_link')
         self.declare_parameter('mock_hardware', False)
 
-        self.bus_id = self.get_parameter('i2c_bus').value
-        self.address = self.get_parameter('i2c_address').value
-        self.publish_rate = self.get_parameter('publish_rate').value
+        self.mode = str(self.get_parameter('measurement_mode').value)
+        if self.mode not in scd4x.MODES:
+            raise ValueError(f"measurement_mode must be one of {', '.join(scd4x.MODES)}, not '{self.mode}'")
+        self.publish_rate = float(self.get_parameter('publish_rate').value)
+        period = scd4x.MODES[self.mode][1]
+        if self.publish_rate <= 0 or (self.mode == 'single_shot' and 1.0 / self.publish_rate < period):
+            raise ValueError(f'publish_rate must be > 0 (single_shot: at most {1 / period:g} Hz, '
+                             f'a measurement takes {period:g} s)')
         self.frame_id = self.get_parameter('frame_id').value
-        mock_mode = self.get_parameter('mock_hardware').value
-
-        # Init I2C
-        self.bus = get_smbus(self.bus_id, mock=mock_mode)
-        mock_mode = self.bus.mock_mode
-
+        self.bus_id = self.get_parameter('i2c_bus').value
+        self.address = int(self.get_parameter('i2c_address').value)
+        mock = bool(self.get_parameter('mock_hardware').value)
+        asc = bool(self.get_parameter('automatic_self_calibration').value)
+        altitude = float(self.get_parameter('altitude').value)
+        pressure = float(self.get_parameter('ambient_pressure').value)
+        if not 0 <= altitude <= 3000 or pressure < 0:
+            raise ValueError('altitude must be 0..3000 m and ambient_pressure >= 0 Pa')
         try:
-            self.init_sensor()
-            self.get_logger().info(f'SCD4x initialized at 0x{self.address:02X} on bus {self.bus_id}.')
-        except Exception as e:
-            if not mock_mode:
-                hardware_unavailable(self, 'SCD4x', e)
-            self.get_logger().error(f'Failed to initialize SCD4x: {e}.')
+            self.bus = get_smbus(self.bus_id, mock=mock)
+            if getattr(self.bus, 'mock_mode', False):     # also XPI_MOCK_I2C=1
+                mock, self.bus = True, _SimulatedBus()
+            self.sensor = scd4x.SCD4x(self.bus, self.address)
+            self.sensor.stop()                       # settings need the idle state
+            serial = self.sensor.serial_number()
+            self.sensor.set_asc(asc)
+            self.sensor.set_altitude(altitude)
+            self.sensor.start(self.mode)
+            if pressure:
+                self.sensor.set_pressure(pressure)
+        except Exception as e:      # noqa: BLE001 - no bus, NACK, CRC error
+            hardware_unavailable(self, f'SCD4x at 0x{self.address:02X} on I2C bus {self.bus_id}', e)
+        self.single_pending = False
 
-        if mock_mode:
-            self.get_logger().warn('SCD4x: Running in MOCK mode.')
-            self.mock_time = time.monotonic()
-
-        # Publishers
+        topic = self.get_parameter('pressure_topic').value
+        if topic:
+            self.create_subscription(FluidPressure, topic, self.on_pressure, 10)
+        self.create_subscription(Int32, '~/calibrate', self.on_calibrate, 10)
         self.co2_pub = self.create_publisher(Int32, '~/co2', 10)
         self.temp_pub = self.create_publisher(Temperature, '~/temperature', 10)
         self.hum_pub = self.create_publisher(RelativeHumidity, '~/humidity', 10)
-
-        # Timer
+        if self.mode == 'low_power':
+            self.expect_data_every(3 * scd4x.MODES['low_power'][1])
         self.timer = self.create_timer(1.0 / self.publish_rate, self.timer_callback)
+        self.get_logger().info(
+            f'SCD4x {serial:012X} at 0x{self.address:02X} on bus {self.bus_id}: {self.mode}, '
+            f'self-calibration {"on" if asc else "off"}{" (MOCK)" if mock else ""}')
 
-    def calculate_crc(self, data):
-        """8-bit CRC algorithm for Sensirion sensors."""
-        crc = 0xFF
-        for byte in data:
-            crc ^= byte
-            for _ in range(8):
-                if crc & 0x80:
-                    crc = (crc << 1) ^ 0x31
-                else:
-                    crc <<= 1
-                crc &= 0xFF
-        return crc
+    # --- inputs --------------------------------------------------------------------------------
+    def on_pressure(self, msg):
+        try:
+            self.sensor.set_pressure(msg.fluid_pressure)
+        except OSError as e:
+            self.get_logger().warning(f'SCD4x pressure compensation failed: {e}', throttle_duration_sec=10.0)
 
-    def init_sensor(self):
-        if self.bus.mock_mode:
+    def on_calibrate(self, msg):
+        """Forced recalibration to msg.data ppm; the sensor must have measured >= 3 min in that air."""
+        if not 400 <= msg.data <= 2000:
+            self.get_logger().error(f'calibration target {msg.data} ppm outside 400..2000')
             return
-        
-        # Stop periodic measurement first to ensure clean state
-        # Command 0x3F86
-        self.bus.write_i2c_block_data(self.address, 0x3F, [0x86])
-        time.sleep(0.5)
-        
-        # Start periodic measurement
-        # Command 0x21B1
-        self.bus.write_i2c_block_data(self.address, 0x21, [0xB1])
-        self.get_logger().info("SCD4x started periodic measurement mode.")
+        try:
+            corr = self.sensor.forced_recalibration(msg.data)
+        except OSError as e:
+            self.get_logger().error(f'SCD4x forced recalibration failed: {e}')
+            return
+        self.single_pending = False
+        self.get_logger().info(f'SCD4x recalibrated to {msg.data} ppm (correction {corr:+d} ppm)')
 
-    def read_sensor(self):
-        if self.bus.mock_mode:
-            t = (time.monotonic() - self.mock_time) % 60.0
-            co2 = 400 + 600 * math.sin(t * math.pi / 20.0) # 400-1000 ppm
-            temp = 22.0 + 2.0 * math.cos(t * math.pi / 15.0)
-            hum = 0.45 + 0.1 * math.sin(t * math.pi / 10.0)
-            return int(co2), temp, hum
-
-        # Read measurement
-        # Command 0xEC05
-        self.bus.write_i2c_block_data(self.address, 0xEC, [0x05])
-        time.sleep(0.01)
-        
-        # Read 9 bytes: CO2(2)+CRC(1), Temp(2)+CRC(1), Hum(2)+CRC(1)
-        data = self.bus.read_i2c_block_data(self.address, 0x00, 9)
-        
-        # CO2
-        if self.calculate_crc(data[0:2]) != data[2]:
-            raise Exception("SCD4x: CO2 CRC error")
-        co2 = (data[0] << 8) | data[1]
-
-        # Temp
-        if self.calculate_crc(data[3:5]) != data[5]:
-            raise Exception("SCD4x: Temp CRC error")
-        raw_temp = (data[3] << 8) | data[4]
-        temperature = -45.0 + 175.0 * (raw_temp / 65535.0)
-
-        # Hum
-        if self.calculate_crc(data[6:8]) != data[8]:
-            raise Exception("SCD4x: Hum CRC error")
-        raw_hum = (data[6] << 8) | data[7]
-        humidity = (raw_hum / 65535.0)
-
-        return co2, temperature, humidity
-
+    # --- readout -------------------------------------------------------------------------------
     def timer_callback(self):
         try:
-            co2, temp, hum = self.read_sensor()
-            
-            current_time = self.get_clock().now().to_msg()
-            
-            # CO2
-            co2_msg = Int32()
-            co2_msg.data = int(co2)
-            self.co2_pub.publish(co2_msg)
+            if self.mode == 'single_shot':
+                ready = self.single_pending and self.sensor.data_ready()
+                if ready:
+                    self._publish(*self.sensor.read())
+                self.sensor.trigger_single_shot()
+                self.single_pending = True
+                return
+            if not self.sensor.data_ready():
+                return                                    # no new sample since the last read
+            self._publish(*self.sensor.read())
+        except OSError as e:
+            self.get_logger().warning(f'SCD4x read failed: {e}', throttle_duration_sec=10.0)
 
-            # Temp
-            temp_msg = Temperature()
-            temp_msg.header.stamp = current_time
-            temp_msg.header.frame_id = self.frame_id
-            temp_msg.temperature = float(temp)
-            self.temp_pub.publish(temp_msg)
-            
-            # Hum
-            hum_msg = RelativeHumidity()
-            hum_msg.header.stamp = current_time
-            hum_msg.header.frame_id = self.frame_id
-            hum_msg.relative_humidity = float(hum)
-            self.hum_pub.publish(hum_msg)
-            
-            self.get_logger().debug(f'SCD4x: CO2={co2}ppm, T={temp:.2f}C, H={hum*100:.1f}%')
-            
-        except Exception as e:
-            self.get_logger().error(f'SCD4x: Error reading sensor: {e}')
+    def _publish(self, co2, temp, hum):
+        stamp = self.get_clock().now().to_msg()
+        self.co2_pub.publish(Int32(data=int(co2)))
+        t = Temperature()
+        t.header.stamp, t.header.frame_id = stamp, self.frame_id
+        t.temperature = float(temp)
+        self.temp_pub.publish(t)
+        h = RelativeHumidity()
+        h.header.stamp, h.header.frame_id = stamp, self.frame_id
+        h.relative_humidity = min(max(float(hum), 0.0), 1.0)
+        self.hum_pub.publish(h)
 
     def destroy_node(self):
-        if not self.bus.mock_mode:
-            # Stop periodic measurement on shutdown
+        sensor = getattr(self, 'sensor', None)
+        if sensor is not None:
             try:
-                self.bus.write_i2c_block_data(self.address, 0x3F, [0x86])
-            except Exception:
+                sensor.command(scd4x.CMD_STOP)
+            except OSError:
                 pass
-        self.bus.close()
+        bus = getattr(self, 'bus', None)
+        if bus is not None and hasattr(bus, 'close'):
+            bus.close()
         super().destroy_node()
+
 
 def main(args=None):
     rclpy.init(args=args)
     node = SCD4xNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
+
 
 if __name__ == '__main__':
     main()

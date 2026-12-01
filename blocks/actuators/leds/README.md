@@ -1,4 +1,4 @@
-# Addressable LED Strip Driver (WS2812, SK6812 RGBW, APA102, SK9822)
+# Addressable LED Strip and Matrix Driver (WS2812, SK6812 RGBW, APA102, SK9822)
 
 This block provides a ROS2 driver for addressable LED strips, with the [effect library](ws2812_effects/README.md):
 
@@ -8,6 +8,8 @@ This block provides a ROS2 driver for addressable LED strips, with the [effect l
 | `sk6812_rgbw` | SK6812 RGBW (an extra white LED per pixel) | data | `rpi_ws281x` | `GRB` (+W) |
 | `apa102` | APA102 / APA102C (DotStar), HD107S | data + clock (SPI) | `spidev` | `BGR` |
 | `sk9822` | SK9822 (APA102 clone) | data + clock (SPI) | `spidev` | `BGR` |
+| `ws2812_spi` | WS2812/WS2812B, WS2811, SK6812 RGB | data on SPI MOSI | `spidev` | `GRB` |
+| `sk6812_rgbw_spi` | SK6812 RGBW | data on SPI MOSI | `spidev` | `GRB` (+W) |
 
 *   **Color order:** strips are sold with the channels in different orders. If red shows as green,
     set `color_order` (e.g. `RGB`, `GRB`, `BGR`, `BRG`, `RBG`, `GBR`).
@@ -19,6 +21,46 @@ This block provides a ROS2 driver for addressable LED strips, with the [effect l
     brightness: `led_brightness` sets it, which keeps the full 8-bit color resolution when dim.
     The frame works for both chips (the SK9822 needs an extra zero "reset" frame to show the data;
     the APA102 ignores it).
+*   **WS2812 / SK6812 over SPI** (`ws2812_spi`, `sk6812_rgbw_spi`): the SPI controller makes the
+    bit timing (each data bit is sent as three SPI bits at 2.4 MHz). This is the way to drive these
+    strips on a **Raspberry Pi 5**, where `rpi_ws281x` does not work, and it needs no root on any
+    Pi: only access to `/dev/spidev0.0`. See [WS2812 over SPI](#ws2812--sk6812-over-spi).
+
+## 💡 Current Limit
+A white WS2812B draws about 60 mA (20 mA per color), so 256 LEDs at full white want 15 A.
+`max_current_ma` dims every frame whose estimated current is above the limit, evenly, so colors
+keep their hue:
+
+```bash
+ros2 launch xpi_actuators ws2812.launch.py led_count:=256 max_current_ma:=3000
+```
+
+The estimate is `sum of all color values / 255 × led_current_ma × led_brightness / 255 +
+led_idle_current_ma × LEDs`, published about once per second on `~/current_ma`. Set the limit a
+bit below what the power supply (and the wiring) can deliver. The defaults (20 mA per channel,
+1 mA per dark LED) fit the WS2812B; measure your strip at full white and adjust `led_current_ma`
+if it differs. For RGBW strips the estimate is on the safe side.
+
+## 🟦 Matrix Mode
+LED matrices (8×8, 16×16, 8×32 panels) are strips folded into rows. Set the size, and the node
+handles the folding:
+
+```bash
+ros2 launch xpi_actuators ws2812.launch.py strip_type:=ws2812_spi \
+    matrix_width:=16 matrix_height:=16 max_current_ma:=3000
+```
+
+*   `led_count` follows from the size.
+*   `matrix_start`: the corner where the data enters (`top_left`, `top_right`, `bottom_left`,
+    `bottom_right`); `matrix_serpentine` (default `true`): every second row runs back, as on most
+    panels; `matrix_vertical`: the strip runs in columns. If the picture comes out mirrored or
+    scrambled, change these.
+*   Effects run in reading order (left to right, top to bottom), not along the snake.
+*   **Images:** a `sensor_msgs/Image` on `~/set_frame` (`rgb8`, `bgr8`, `rgba8`, `bgra8`, `mono8`,
+    any size: each LED gets the average of its block) replaces the effect. Without a new frame for
+    `frame_timeout` seconds (default 2, `0` = keep the last frame) the effect comes back.
+*   **Robot face:** `frame_topic:=/robot_face/eyes_image` shows the
+    [robot face](../../hci/robot_face/README.md) in color on the matrix.
 
 ## ⚠️ Important Considerations ⚠️
 *   **Real-time Requirements:** `rpi_ws281x` library requires precise timing provided by the Raspberry Pi's PWM or PCM peripheral. It often needs to be run with root privileges or specific user permissions.
@@ -53,7 +95,26 @@ ros2 launch xpi_actuators ws2812.launch.py strip_type:=apa102 led_count:=60
 ```
 In Docker add `/dev/spidev0.0` to `devices:`.
 
-**WS2812 / SK6812:** connect the data input of your strip to a suitable GPIO pin on the Raspberry Pi.
+### WS2812 / SK6812 over SPI
+Enable SPI (`raspi-config` → Interface Options → SPI) and connect the strip's DIN to **GPIO 10
+(MOSI, pin 19)**, through a 5 V level shifter (74AHCT125) for reliable operation.
+
+*   A frame has to leave in one SPI transfer (9 bytes per RGB LED, 12 per RGBW LED). The default
+    spidev buffer of 4096 bytes is enough for **445 RGB / 333 RGBW LEDs**; for more, add for example
+    `spidev.bufsiz=32768` to `/boot/firmware/cmdline.txt` and reboot (the node tells you the size).
+*   **Pi 3 / Pi 4:** the SPI clock follows the core clock, which changes with CPU load. Fix it in
+    `/boot/firmware/config.txt`: `core_freq=250` (Pi 3) or `core_freq=500` and
+    `core_freq_min=500` (Pi 4). The Pi 5 needs nothing.
+*   If the strip flickers or shows wrong colors, try `spi_speed_hz:=3000000` (shorter pulses, for
+    WS2812B-V5 and SK6812) or `2000000`.
+*   In Docker add `/dev/spidev0.0` to `devices:`.
+
+```bash
+ros2 launch xpi_actuators ws2812.launch.py strip_type:=ws2812_spi led_count:=60
+```
+
+### WS2812 / SK6812 with rpi_ws281x
+Connect the data input of your strip to a suitable GPIO pin on the Raspberry Pi (not on a Pi 5).
 
 | WS2812 Strip Pin | Raspberry Pi GPIO (BCM) | Note                                      |
 |------------------|-------------------------|-------------------------------------------|
@@ -85,15 +146,28 @@ In Docker add `/dev/spidev0.0` to `devices:`.
     and on the latched topic `~/available_effects`). An unknown name is refused with a warning.
 *   `~/set_speed` (`std_msgs/Float32`): animation speed factor.
 *   `/audio/beat` (`std_msgs/Float32`, parameter `beat_topic`): beat intensity for the music-reactive effects.
+*   `~/set_frame` (`sensor_msgs/Image`, parameter `frame_topic`, matrix mode only): image to show.
 
-Single pixels are not addressable over ROS: the node renders effects.
+### Publishers
+*   `~/available_effects` (`std_msgs/String`, latched): JSON list of the effect names.
+*   `~/current_ma` (`std_msgs/Float32`): estimated supply current, about once per second.
+
+Single pixels are not addressable over ROS: the node renders effects, or images on a matrix.
 
 ### Parameters
-*   `strip_type` (string, default: `ws2812`): `ws2812`, `sk6812_rgbw`, `apa102` or `sk9822` (table above).
+*   `strip_type` (string, default: `ws2812`): `ws2812`, `sk6812_rgbw`, `ws2812_spi`, `sk6812_rgbw_spi`, `apa102` or `sk9822` (table above).
 *   `color_order` (string, default: `''`): Channel order of the chip; `''` = the usual one for the type.
 *   `white_mode` (string, default: `extract`): RGBW only: `extract` or `off`.
-*   `spi_bus` (int, default: `0`), `spi_device` (int, default: `0`): APA102/SK9822: `/dev/spidev<bus>.<device>`.
-*   `spi_speed_hz` (int, default: `4000000`): APA102/SK9822 clock. Lower it (1–2 MHz) for long strips or long wires.
+*   `spi_bus` (int, default: `0`), `spi_device` (int, default: `0`): SPI types: `/dev/spidev<bus>.<device>`.
+*   `spi_speed_hz` (int, default: `0`): SPI clock; `0` = 4 MHz for APA102/SK9822 (lower it to
+    1–2 MHz for long strips or wires), 2.4 MHz for WS2812/SK6812 over SPI.
+*   `max_current_ma` (float, default: `0`): supply current limit; `0` = none.
+*   `led_current_ma` (float, default: `20.0`), `led_idle_current_ma` (float, default: `1.0`): the
+    current model (one color channel at full value, one dark LED).
+*   `matrix_width`, `matrix_height` (int, default: `0`): matrix size; `0` = a plain strip.
+*   `matrix_start` (string, default: `top_left`), `matrix_serpentine` (bool, default: `true`),
+    `matrix_vertical` (bool, default: `false`): how the strip is folded.
+*   `frame_topic` (string, default: `~/set_frame`), `frame_timeout` (float, default: `2.0`): image input of a matrix.
 *   `led_count` (int, default: `30`): Number of LEDs in your strip.
 *   `led_pin` (int, default: `18`): BCM GPIO pin. Recommended: `18` (PWM0) or `10` (PCM).
 *   `led_freq_hz` (int, default: `800000`): Signal frequency (800kHz is standard).

@@ -47,6 +47,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **Analog Sensor Interpreter (via ADS1115)** -> `xpi_sensors/analog_sensor_interpreter`
 *   **Sensirion STCC4 (Miniature CO2)** -> `xpi_sensors/stcc4_node`
 *   **Bosch BMV080 (Fanless PM, DFRobot Gravity module)** -> `xpi_sensors/bmv080_node`
+*   **Hi-Link mmWave Radars LD2450 / LD6004 (people positions, stop signal)** -> `xpi_sensors/mmwave_radar_node`
 
 ### Sensors (Motion, Distance & Lidar)
 *   **Ultrasonic HC-SR04 / JSN-SR04T (GPIO)** -> `xpi_sensors/sonar_node`
@@ -104,8 +105,8 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 
 ## 🚧 High Priority (Next Up)
 New modules from the 2025–2026 market survey (AliExpress, DFRobot, Waveshare, Hi-Link, Seeed):
-*   **mmWave radars (Hi-Link LD2450 / LD2461 24 GHz, LD6004 60 GHz 3D)** - People positions
-    through fabric and in the dark, over UART; a natural input for the emergency stop.
+*   **HLK-LD2461 radar (24 GHz, 5 targets)** - Needs Hi-Link's serial protocol document to
+    decode the coordinates (LD2450 and LD6004 are done).
 *   **Feetech STS / SCS bus servos (STS3215, SO-101 / LeRobot arm)** - Position, load and
     temperature of each servo on one half-duplex UART bus.
 *   **DFRobot SEN0682 64x8 dToF solid-state LiDAR** - 120°x20° point cloud up to 5 m over UART/USB,
