@@ -43,7 +43,11 @@ You must enable the I2C interface on your Raspberry Pi.
 
 ## 📡 Interface
 ### Publishers
-*   `~/imu/data_raw` (`sensor_msgs/Imu`): Publishes raw acceleration (m/s^2), angular velocity (rad/s). Orientation covariance is set to -1 (unknown) as no fusion is performed here.
+*   `~/imu/data_raw` (`sensor_msgs/Imu`): acceleration (m/s^2) and angular velocity (rad/s, gyro bias removed). Orientation covariance -1 (unknown).
+*   `~/imu/data` (`sensor_msgs/Imu`): the same plus the orientation from the built-in Madgwick filter (with `orientation: true`, the default).
+
+### Services
+*   `~/calibrate_gyro` (`std_srvs/Trigger`): measure the gyro bias again (keep the robot still).
 *   `~/temperature` (`sensor_msgs/Temperature`): Publishes internal temperature in Celsius.
 
 ### Parameters
@@ -54,6 +58,9 @@ You must enable the I2C interface on your Raspberry Pi.
 *   `gyro_fsr` (int, default: `0`): Gyroscope Full Scale Range (0: +/-250dps, 1: +/-500dps, 2: +/-1000dps, 3: +/-2000dps).
 *   `frame_id` (string, default: `imu_link`): Frame ID for messages.
 *   `mock_hardware` (bool, default: `false`): Run in mock mode without real MPU6050 hardware.
+*   `calibrate_gyro`, `gyro_calibration_time`, `orientation`, `madgwick_beta`: gyro bias at start
+    and orientation, see [IMU fusion](../../../docs/IMU_FUSION.md). **Keep the sensor still for
+    the first 2 s.**
 
 ## ✅ Verification
 1.  Launch the driver with your MPU6050 connected and I2C enabled.

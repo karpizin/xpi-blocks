@@ -2,6 +2,79 @@
 
 ## Unreleased
 
+### LED strips: WS2812 over SPI, current limit, matrices
+- `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
+  `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
+  (where `rpi_ws281x` does not) and without root. A frame that does not fit into the spidev buffer
+  (445 RGB LEDs by default) is refused at start with the `spidev.bufsiz` to set.
+- `spi_speed_hz` now defaults to `0` = usual for the type (APA102/SK9822 still 4 MHz).
+- Current limit: `max_current_ma` dims frames whose estimated supply current is above it
+  (model: `led_current_ma` per color channel, `led_idle_current_ma` per LED); the estimate is on
+  `~/current_ma`.
+- Matrix mode: `matrix_width` × `matrix_height` with `matrix_start`, `matrix_serpentine`,
+  `matrix_vertical`. Effects run in reading order; `~/set_frame` (`sensor_msgs/Image`, any size,
+  scaled) shows an image until `frame_timeout` passes. With `frame_topic:=/robot_face/eyes_image`
+  the robot face appears in color on a 16×16 panel.
+
+### mmWave radars and safety inputs for the cmd_vel mux
+- New `mmwave_radar_node` (`mmwave_radar.launch.py`): Hi-Link **HLK-LD2450** (24 GHz, 3 targets,
+  x/y and speed) and **HLK-LD6004** (60 GHz, 3 targets in 3D, TinyFrame) over UART.
+  `~/targets` (PoseArray, x ahead / y left / z up), `~/nearest`, `~/distance`, `~/target_count`,
+  and `~/stop`: true while a target is closer than `stop_distance` within `stop_angle` (plus
+  `release_time`), and while no frame arrives for `data_timeout`. Sends LD2450 multi/single-target
+  tracking and LD6004 side/top mounting at start. The HLK-LD2461 is not supported yet (its
+  coordinate format is not documented openly).
+- `cmd_vel_mux_node`: `safety_inputs` (`'name:topic:timeout'`, std_msgs/Bool). While one says true
+  or is silent past its timeout the output is zero (`~/active_input` = `safety:<name>`); it
+  releases by itself, unlike the emergency stop. Empty by default: nothing changes for existing
+  setups.
+
+### BNO055: calibration kept across restarts
+- `bno055_node` saves the chip's calibration profile (accelerometer, gyroscope and magnetometer
+  offsets and radii) to `calibration_file` (`~/.config/xpi/bno055_calibration.json`) the first
+  time the status reaches 3/3/3/3, and writes it back at start: no more figure-eights after every
+  power-up. `~/save_calibration` (`std_srvs/Trigger`) saves on demand; `save_calibration: false`
+  turns the automatic save off, `calibration_file: ''` the file. A damaged or incomplete file is
+  ignored with a warning.
+
+### IMUs: gyro bias at start and a built-in Madgwick filter
+- `mpu6050_node`, `mpu9250_node`, `bmi323_node` measure the gyro bias during the first
+  `gyro_calibration_time` (2 s, the robot must stay still; movement restarts the window) and
+  remove it; `~/calibrate_gyro` (`std_srvs/Trigger`) repeats it.
+- Orientation from a Madgwick filter (`orientation`, `madgwick_beta`) in the Imu message:
+  `mpu6050_node` adds `~/imu/data` (`~/imu/data_raw` stays without orientation), the others fill
+  `~/imu`. Yaw is relative without a magnetometer; `use_magnetometer` (MPU9250, BMI323 + BMM350)
+  makes it absolute. No `imu_filter_madgwick` needed.
+- ⚠️ `mpu9250_node` publishes `~/mag` in the IMU's axes (`mag_axes: 'y,x,-z'`), not the AK8963's.
+- Fixed: `mpu6050_node` wrote `accel_fsr` into CONFIG (0x1A, the low-pass filter) instead of
+  ACCEL_CONFIG (0x1C), so the range stayed ±2 g while the scale assumed the chosen one.
+- Fixed: `mpu9250_node` in mock mode reported 96 m/s² (m/s² treated as g), and published an
+  identity orientation as if it were measured.
+- Guide: `docs/IMU_FUSION.md`.
+
+### Magnetometers: calibration on the robot and compass heading
+- `xpi_sensors/mag_calibration.py`: hard-iron offset and soft-iron scale per axis from a turn of
+  the robot (an axis not turned through, z on a floor robot, is left alone and reported), saved to
+  a file; heading in degrees clockwise from north, tilt-compensated when an accelerometer is known.
+- `qmc5883l_node`: `~/calibrate_mag` (`std_srvs/Trigger`, turn the robot around within
+  `mag_calibration_time`), `calibration_file`, `heading_offset_deg`, `i2c_address`, `frame_id`,
+  `mock_hardware`. ⚠️ `declination` (radians) is replaced by `declination_deg`.
+- Fixed in `qmc5883l_node`: the field was 4x too large (3000 LSB/G used for the ±2 G range, which
+  is 12000 LSB/G); a missing sensor left the node running silently instead of stopping it; the
+  README promised `offset`/`scale` parameters that did not exist.
+- `bmi323_node` with a BMM350: the same calibration (`~/calibrate_mag`, `mag_calibration_file`),
+  calibrated `~/mag`, and `~/heading`, tilt-compensated with the BMI323's accelerometer.
+
+### PMS5003: sleep between measurements
+- `pms5003_node` `measure_interval` (s, 0 = always on as before): the sensor is put to sleep
+  (fan and laser off) between measurements, woken for each, given `warmup_time` (30 s) and read
+  for `measure_time` (10 s); the average is published once. A measurement every 5 minutes runs
+  the sensor about 13 % of the time, stretching its ~8000 h laser life from one year to several.
+  `~/sleeping` (Bool) shows the state. Needs the Pi's TX on the sensor's RX.
+- The UART stream is parsed properly (resync on the header, checksum and length checked)
+  instead of byte-by-byte reads that dropped frames whenever 128 bytes had piled up.
+- `SensorNode.expect_data_every()`: a duty-cycled node tells the diagnostics its interval.
+
 - SCD4x: `measurement_mode` (`periodic`, `low_power` every 30 s, `single_shot` on SCD41),
   `automatic_self_calibration` on/off, forced recalibration on `~/calibrate`, altitude and
   ambient-pressure compensation (`pressure_topic` for a live barometer). The node polls data-ready
