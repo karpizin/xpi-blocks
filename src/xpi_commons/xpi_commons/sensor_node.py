@@ -79,6 +79,12 @@ class SensorNode(Node):
             self.create_timer(period, self.publish_diagnostics)
         self._xpi_ready = True
 
+    def expect_data_every(self, seconds):
+        """A node that publishes rarely (a duty-cycled sensor) states its interval, so the
+        diagnostics do not call it stale in between. An explicit stale_timeout wins."""
+        if float(self.get_parameter('stale_timeout').value) <= 0:
+            self._health.stale_timeout = float(seconds)
+
     # --- hooks -------------------------------------------------------------------------------
     def get_logger(self):
         logger = getattr(self, '_xpi_logger', None)
