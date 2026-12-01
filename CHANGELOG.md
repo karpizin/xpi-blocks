@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### IMUs: gyro bias at start and a built-in Madgwick filter
+- `mpu6050_node`, `mpu9250_node`, `bmi323_node` measure the gyro bias during the first
+  `gyro_calibration_time` (2 s, the robot must stay still; movement restarts the window) and
+  remove it; `~/calibrate_gyro` (`std_srvs/Trigger`) repeats it.
+- Orientation from a Madgwick filter (`orientation`, `madgwick_beta`) in the Imu message:
+  `mpu6050_node` adds `~/imu/data` (`~/imu/data_raw` stays without orientation), the others fill
+  `~/imu`. Yaw is relative without a magnetometer; `use_magnetometer` (MPU9250, BMI323 + BMM350)
+  makes it absolute. No `imu_filter_madgwick` needed.
+- ⚠️ `mpu9250_node` publishes `~/mag` in the IMU's axes (`mag_axes: 'y,x,-z'`), not the AK8963's.
+- Fixed: `mpu6050_node` wrote `accel_fsr` into CONFIG (0x1A, the low-pass filter) instead of
+  ACCEL_CONFIG (0x1C), so the range stayed ±2 g while the scale assumed the chosen one.
+- Fixed: `mpu9250_node` in mock mode reported 96 m/s² (m/s² treated as g), and published an
+  identity orientation as if it were measured.
+- Guide: `docs/IMU_FUSION.md`.
+
 ### Sensor health on /diagnostics and threshold alerts
 - All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
   with no code in the nodes:

@@ -1,8 +1,9 @@
 """Bosch BMI323 IMU with an optional BMM350 magnetometer on the same I2C bus.
 
 Covers the DFRobot Fermion SEN0695 (BMI323 + BMM350) and SEN0697 (+ BMP581, use a barometer
-node for that), and any BMI323 / BMM350 breakout. Publishes sensor_msgs/Imu (no orientation:
-feed it to a filter such as imu_filter_madgwick) and sensor_msgs/MagneticField.
+node for that), and any BMI323 / BMM350 breakout. Publishes sensor_msgs/Imu with the gyro bias
+measured at start removed and an orientation from a built-in Madgwick filter, and
+sensor_msgs/MagneticField.
 """
 import math
 import time
@@ -10,10 +11,11 @@ import time
 import rclpy
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu, MagneticField, Temperature
+from std_srvs.srv import Trigger
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
-from xpi_sensors import bmi323, bmm350
+from xpi_sensors import bmi323, bmm350, imu_fusion
 
 
 class _SimulatedBus:
@@ -40,8 +42,9 @@ class _SimulatedBus:
             elif reg == bmi323.REG_ACC_DATA_X:
                 g = 32768 / 8 / bmi323.G             # LSB per m/s^2 at +-8 g
                 dps = 32768 / 2000                   # LSB per deg/s at 2000 deg/s
+                spin = 10 if t > 5 else 0            # still at first: the gyro calibration
                 words = [int(0.05 * g * math.sin(t)), 0, int(bmi323.G * g),
-                         0, 0, int(10 * dps), int((24.0 - 23) * 512)]
+                         int(0.5 * dps), 0, int(spin * dps), int((24.0 - 23) * 512)]
             else:
                 words = [0]
             data = []
@@ -85,6 +88,12 @@ class BMI323Node(SensorNode):
         self.declare_parameter('mag_averaging', 4)         # 1, 2, 4, 8
         self.declare_parameter('frame_id', 'imu_link')
         self.declare_parameter('mock_hardware', False)
+        self.declare_parameter('calibrate_gyro', True)       # measure the gyro bias at start (keep still)
+        self.declare_parameter('gyro_calibration_time', 2.0)  # s
+        self.declare_parameter('orientation', True)           # Madgwick filter -> Imu orientation
+        self.declare_parameter('madgwick_beta', 0.1)          # higher: trusts the accelerometer more
+        self.declare_parameter('use_magnetometer', False)     # 9-axis fusion (calibrate the magnetometer first)
+        self.declare_parameter('mag_axes', 'x,y,z')           # BMM350 axes in the BMI323 frame
 
         rate = float(self.get_parameter('publish_rate').value)
         odr = bmi323.odr_for(rate) if rate > 0 else None
@@ -127,6 +136,16 @@ class BMI323Node(SensorNode):
             except Exception as e:  # noqa: BLE001 - asked for a magnetometer that does not work
                 hardware_unavailable(self, f'BMM350 on I2C bus {bus_id}', e)
 
+        self.mag_axes = imu_fusion.parse_axes(self.get_parameter('mag_axes').value)
+        self.use_mag = bool(self.get_parameter('use_magnetometer').value) and self.mag is not None
+        self.last_mag = None
+        self.fusion = imu_fusion.ImuProcessor(
+            calibrate=bool(self.get_parameter('calibrate_gyro').value),
+            duration=float(self.get_parameter('gyro_calibration_time').value),
+            orientation=bool(self.get_parameter('orientation').value),
+            beta=float(self.get_parameter('madgwick_beta').value),
+            use_mag=self.use_mag)
+        self.create_service(Trigger, '~/calibrate_gyro', imu_fusion.recalibrate_service(self.fusion))
         self.imu_pub = self.create_publisher(Imu, '~/imu', 10)
         self.temp_pub = self.create_publisher(Temperature, '~/temperature', 10)
         self.create_timer(1.0 / rate, self.imu_callback)
@@ -148,7 +167,9 @@ class BMI323Node(SensorNode):
         stamp = self.get_clock().now().to_msg()
         msg = Imu()
         msg.header.stamp, msg.header.frame_id = stamp, self.frame_id
-        msg.orientation_covariance[0] = -1.0          # no orientation estimate
+        gyr, q, event = self.fusion.process(time.monotonic(), gyr, acc, self.last_mag)
+        imu_fusion.report(self, self.fusion, event)
+        imu_fusion.fill_orientation(msg, q, self.use_mag)
         msg.linear_acceleration.x, msg.linear_acceleration.y, msg.linear_acceleration.z = acc
         msg.angular_velocity.x, msg.angular_velocity.y, msg.angular_velocity.z = gyr
         self.imu_pub.publish(msg)
@@ -162,6 +183,8 @@ class BMI323Node(SensorNode):
     def mag_callback(self):
         try:
             x, y, z, _t = self.mag.read_compensated()
+            x, y, z = self.mag_axes((x, y, z))
+            self.last_mag = (x, y, z)
         except OSError as e:
             self.get_logger().warning(f'BMM350 read failed: {e}', throttle_duration_sec=5.0)
             return
