@@ -15,7 +15,6 @@ def generate_launch_description():
             package='xpi_navigation',
             executable='optical_flow_node',
             name='optical_flow',
-            namespace='optical_flow',
             parameters=[{
                 'spi_port': LaunchConfiguration('spi_port'),
                 'spi_cs': LaunchConfiguration('spi_cs'),

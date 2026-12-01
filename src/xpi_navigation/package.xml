@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>xpi_navigation</name>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
   <description>Indoor navigation and SLAM blocks for XPI</description>
   <maintainer email="viacheslav.karpizin@gmail.com">Viacheslav Karpizin</maintainer>
   <license>Apache-2.0</license>
@@ -10,6 +10,7 @@
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>xpi_commons</exec_depend>
+  <exec_depend>python3-serial</exec_depend>  <!-- DWM1001 (uwb_ranging_node) -->
   <exec_depend>ament_index_python</exec_depend>
   <depend>geometry_msgs</depend>
   <exec_depend>launch</exec_depend>

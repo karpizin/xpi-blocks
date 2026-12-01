@@ -58,6 +58,14 @@ class EffectBase:
         if 0 <= i < self.num_pixels:
             self.pixels[i] = color
 
+    def bounce_pos(self, step):
+        """Position going 0..n-1 and back (a single pixel stays at 0)."""
+        period = self.num_pixels * 2 - 2
+        if period <= 0:
+            return 0
+        pos = int(step) % period
+        return period - pos if pos >= self.num_pixels else pos
+
     def fill(self, color):
         self.pixels = [color] * self.num_pixels
 

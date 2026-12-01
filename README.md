@@ -9,13 +9,15 @@
 [![Repo Size](https://img.shields.io/github/repo-size/karpizin/xpi-blocks?style=flat-square&color=blue)](https://github.com/karpizin/xpi-blocks)
 
 [![Hardware](https://img.shields.io/badge/Hardware-RPi%204%20%7C%205%20%7C%20Zero%202W-green?style=for-the-badge&logo=raspberrypi)](ROADMAP.md)
-[![Devices](https://img.shields.io/badge/Devices-120+%20Nodes-blue?style=for-the-badge)](docs/BLOCKS_INDEX.md)
+[![Devices](https://img.shields.io/badge/Devices-140+%20Nodes-blue?style=for-the-badge)](docs/BLOCKS_INDEX.md)
 [![AI Stack](https://img.shields.io/badge/AI-LLM%20%7C%20VLM%20%7C%20Whisper%20%7C%20Piper-blueviolet?style=for-the-badge)](docs/AUDIO_AI_STRATEGY.md)
 
 `xpi-blocks` is a comprehensive, modular library of ROS2 components specifically optimized for **Raspberry Pi 4, 5, and Zero 2W**. Our mission is to lower the barrier to entry for robotics by providing perfectly documented "building blocks" that combine low-level hardware drivers with high-level intelligence (LLM/VLM).
 
 ## 🚀 Core Features
-*   **120+ Nodes**: Ready-to-use drivers for popular sensors, actuators, and displays.
+*   **140+ Nodes**: Ready-to-use drivers for popular sensors, actuators, and displays, including
+    recent modules (STCC4 CO2, fanless BMV080 PM, BMI323 + BMM350 IMU, 80x62 thermal camera,
+    VL53L5CX multizone ToF).
 *   **Safe Motion by Default**: every velocity source (RC, gamepad, web, BLE, gestures, LLM agent)
     goes through [`cmd_vel_mux`](blocks/actuators/cmd_vel_mux/README.md) with priorities and a
     latched emergency stop (topic or GPIO button); the drive nodes listen only to its output.
@@ -24,6 +26,10 @@
 *   **ROS2 Hexapod Stack**: Inverse kinematics and gait generation, behind the same mux and e-stop.
 *   **Embedded AI & LLM**: Gemini, OpenAI-compatible servers, OpenRouter, Ollama and llama.cpp for
     natural language robot control; LLM tools obey the emergency stop.
+*   **MCP Server** ([`mcp_server_node`](blocks/llm/mcp_server/README.md)): Claude Desktop/Code and
+    other MCP clients see sensors and call a whitelist of tools, with motion through the mux and an
+    audit log.
+*   **LEDs and Displays**: WS2812B, SK6812 RGBW and APA102 strips, TM1637 / HT16K33 / MAX7219 displays.
 *   **Power Monitoring**: INA219 (any shunt), MAX17048, EPEver MPPT, analog current sensors.
 *   **Lidar & Computer Vision**: LDROBOT LD19, ToF/TFmini rangefinders, OpenCV/ArUco, VLM scene description.
 *   **LoRa Mesh & Swarm**: Decentralized robot-to-robot communication via Meshtastic and raw SX127x LoRa.
@@ -47,11 +53,11 @@ The easiest way to run XPI-Blocks is the pre-built multi-arch image (amd64 and a
 
 ```bash
 # 1. Pull a released image (or build your own: docker build -t xpi-blocks .)
-docker pull ghcr.io/karpizin/xpi-blocks:0.3.0
+docker pull ghcr.io/karpizin/xpi-blocks:0.4.0
 
 # 2. Run with the devices a block needs (no --privileged required)
 docker run -it --network host --device /dev/i2c-1 --device /dev/gpiochip0 \
-    ghcr.io/karpizin/xpi-blocks:0.3.0 ros2 launch xpi_sensors bme280.launch.py
+    ghcr.io/karpizin/xpi-blocks:0.4.0 ros2 launch xpi_sensors bme280.launch.py
 ```
 `docker compose up -d` with the repository's `docker-compose.yml` passes the usual devices and the
 real-time limits the C++ nodes need. Details: [Deployment Guide](docs/DEPLOYMENT_DOCKER.md);

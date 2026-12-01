@@ -42,11 +42,11 @@ guarantee the timing.
     ```
 2.  **Tare (Zero out):**
     ```bash
-    ros2 service call /hx711/hx711/tare std_srvs/srv/Trigger {}
+    ros2 service call /hx711/tare std_srvs/srv/Trigger {}
     ```
 3.  **Monitor Weight:**
     ```bash
-    ros2 topic echo /hx711/hx711/weight
+    ros2 topic echo /hx711/weight
     ```
 
 ## ⚖️ Calibration

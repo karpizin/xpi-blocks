@@ -31,6 +31,12 @@ COPY requirements-*.lock ./
 RUN pip3 install --no-cache-dir pip==26.3 wheel==0.48.0 setuptools==79.0.1 && \
     pip3 install --no-cache-dir -r requirements-${TARGETARCH:-amd64}.lock
 
+# MediaPipe hand landmark model for gesture_control_node (Tasks API), checked by SHA-256.
+ARG HAND_LANDMARKER_URL=https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+RUN mkdir -p /opt/xpi/models && \
+    curl -fsSL -o /opt/xpi/models/hand_landmarker.task "$HAND_LANDMARKER_URL" && \
+    echo "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1  /opt/xpi/models/hand_landmarker.task" | sha256sum -c -
+
 # Setup workspace
 WORKDIR /xpi_ws
 
@@ -54,18 +60,24 @@ COPY . .
 # Build the workspace
 RUN /bin/bash -c "source /opt/ros/humble/setup.bash && rm -rf build install log && colcon build --merge-install --event-handlers console_direct+"
 
-# Add sourcing to bashrc for interactive shells
-RUN echo "source /opt/ros/humble/setup.bash" >> ~/.bashrc && \
-    echo "source /xpi_ws/install/setup.bash" >> ~/.bashrc
+# The nodes run as the unprivileged user "xpi" (UID 1000, usually the same as the first user
+# on the Pi, so files in mounted folders keep their owner). The entrypoint gives it the groups
+# of the devices passed to the container and drops to it; see docker/entrypoint.sh.
+ARG XPI_UID=1000
+RUN useradd --create-home --shell /bin/bash --uid ${XPI_UID} xpi && \
+    for f in /root/.bashrc /home/xpi/.bashrc; do \
+        echo "source /opt/ros/humble/setup.bash" >> $f && \
+        echo "source /xpi_ws/install/setup.bash" >> $f; \
+    done
 
 # DDS discovery on this machine only: other hosts on the LAN cannot see or publish to the
 # robot's topics (motors, relays, the LLM agent's commands). ROS 2 has no authentication
 # without SROS2, so opening it to the network is an explicit choice: ROS_LOCALHOST_ONLY=0.
 ENV ROS_LOCALHOST_ONLY=1
 
-# Create a workspace entrypoint script
-RUN printf '#!/bin/bash\nset -e\nsource "/opt/ros/humble/setup.bash"\nsource "/xpi_ws/install/setup.bash"\nexec "$@"' > /entrypoint.sh && \
-    chmod +x /entrypoint.sh
+# Sources ROS, then drops from root to "xpi" (XPI_RUN_AS_ROOT=1 keeps root).
+COPY docker/entrypoint.sh /entrypoint.sh
+RUN chmod 755 /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["bash"]

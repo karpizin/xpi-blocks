@@ -38,7 +38,7 @@ To use this with a Raspberry Pi, connect the Wind Vane to an **ADS1115 ADC** usi
     ```
 
 ## ⚙️ Parameters
-*   `input_voltage_topic` (default `/ads1115/voltage_ch0`): Float32 voltage from the ADC.
+*   `input_voltage_topic` (default `/ads1115_adc/voltage_ch0`): Float32 voltage from the ADC.
 *   `v_ref` (V, default `3.3`): supply of the pull-up. The direction table is for 3.3 V; the
     divider is ratiometric, so with the pull-up on 5 V set `v_ref:=5.0`.
 

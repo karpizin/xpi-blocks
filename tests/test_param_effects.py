@@ -158,14 +158,14 @@ def test_buzzer_kind(ros, passive):
 # --- TM1637: display_digits ----------------------------------------------------------------
 
 @pytest.mark.parametrize('digits,text,shown', [(4, '12', '12  '), (4, 'HELLO', 'HELL'), (6, 'ABC', 'ABC   ')])
-def test_tm1637_digits(ros, monkeypatch, digits, text, shown):
+def test_tm1637_digits(ros, digits, text, shown):
+    """Exactly display_digits digits are written (a longer text starts scrolling from its start)."""
     import xpi_actuators.tm1637_node as mod
-    out = []
-    monkeypatch.setattr(mod.MockTM1637, 'show', lambda self, t, *a, **k: out.append(t))
+    from xpi_actuators.lib.segment_text import seg7
     ros.OVERRIDES.update(mock_hardware=True, display_digits=digits)
     node = mod.TM1637Node()
     node.display_text_callback(String(data=text))
-    assert out[-1] == shown
+    assert node.display.segments == [seg7(c) for c in shown]
 
 
 # --- VEML6070: integration_time -------------------------------------------------------------
@@ -246,14 +246,6 @@ def test_piper_no_config(ros, tmp_path, monkeypatch):
     ros.OVERRIDES.update(model_path=str(tmp_path / 'missing.onnx'))
     node = mod.PiperTtsNode()
     assert node.sample_rate == mod.DEFAULT_SAMPLE_RATE and '--config' not in node.piper_command()
-
-
-# --- UWB: no silent empty ranges without a driver --------------------------------------------
-
-def test_uwb_requires_simulate(ros):
-    from xpi_navigation.uwb_ranging_node import UWBRangingNode
-    with pytest.raises(RuntimeError, match='simulate'):
-        UWBRangingNode()
 
 
 # --- direct GPIO servo ----------------------------------------------------------------------

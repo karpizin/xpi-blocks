@@ -34,7 +34,7 @@ This block provides low-level access to the SX1276/SX1278 LoRa transceivers via 
     ```
 3.  **Transmit Data:**
     ```bash
-    ros2 topic pub --once /lora/lora_raw/tx std_msgs/msg/String "{data: 'Ping'}"
+    ros2 topic pub --once /lora_raw/tx std_msgs/msg/String "{data: 'Ping'}"
     ```
 4.  **Without a module:** `mock_hardware:=true` echoes every sent packet back as a received one.
 

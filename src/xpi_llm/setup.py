@@ -6,7 +6,7 @@ package_name = 'xpi_llm'
 
 setup(
     name=package_name,
-    version='0.3.0',
+    version='0.4.0',
     packages=[package_name],
     data_files=[
         ('share/ament_index/resource_index/packages',
@@ -29,6 +29,7 @@ setup(
             'vlm_observer_node = xpi_llm.vlm_observer_node:main',
             'audio_analyzer_node = xpi_llm.audio_analyzer_node:main',
             'mcp_agent_node = xpi_llm.mcp_agent_node:main',
+            'mcp_server_node = xpi_llm.mcp_server_node:main',
         ],
     },
 )

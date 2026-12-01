@@ -13,6 +13,7 @@ adafruit-blinka==10.4.0
     #   adafruit-circuitpython-ccs811
     #   adafruit-circuitpython-connectionmanager
     #   adafruit-circuitpython-dht
+    #   adafruit-circuitpython-ht16k33
     #   adafruit-circuitpython-htu21d
     #   adafruit-circuitpython-ina219
     #   adafruit-circuitpython-max1704x
@@ -28,6 +29,7 @@ adafruit-blinka==10.4.0
     #   adafruit-circuitpython-tsl2591
     #   adafruit-circuitpython-typing
     #   adafruit-extended-bus
+    #   circuitpython-vl53lxcx
 adafruit-blinka-displayio==2.7.1
     # via
     #   adafruit-circuitpython-bitmap-font
@@ -50,6 +52,7 @@ adafruit-circuitpython-busdevice==5.2.17
     #   adafruit-circuitpython-bme680
     #   adafruit-circuitpython-bno055
     #   adafruit-circuitpython-ccs811
+    #   adafruit-circuitpython-ht16k33
     #   adafruit-circuitpython-htu21d
     #   adafruit-circuitpython-ina219
     #   adafruit-circuitpython-max1704x
@@ -61,11 +64,14 @@ adafruit-circuitpython-busdevice==5.2.17
     #   adafruit-circuitpython-sgp30
     #   adafruit-circuitpython-tsl2591
     #   adafruit-circuitpython-typing
+    #   circuitpython-vl53lxcx
 adafruit-circuitpython-ccs811==1.3.24
     # via -r requirements.txt
 adafruit-circuitpython-connectionmanager==3.1.8
     # via adafruit-circuitpython-requests
 adafruit-circuitpython-dht==4.0.12
+    # via -r requirements.txt
+adafruit-circuitpython-ht16k33==4.6.17
     # via -r requirements.txt
 adafruit-circuitpython-htu21d==0.11.22
     # via -r requirements.txt
@@ -87,6 +93,7 @@ adafruit-circuitpython-register==1.13.0
     #   adafruit-circuitpython-ccs811
     #   adafruit-circuitpython-ina219
     #   adafruit-circuitpython-max1704x
+    #   circuitpython-vl53lxcx
 adafruit-circuitpython-requests==4.1.18
     # via adafruit-circuitpython-typing
 adafruit-circuitpython-rgb-display==3.14.6
@@ -104,6 +111,7 @@ adafruit-circuitpython-typing==1.13.0
     #   adafruit-blinka
     #   adafruit-blinka-displayio
     #   adafruit-circuitpython-busdevice
+    #   adafruit-circuitpython-ht16k33
     #   adafruit-circuitpython-pn532
     #   adafruit-circuitpython-register
 adafruit-extended-bus==1.0.2
@@ -122,14 +130,19 @@ anyio==4.16.0
     #   google-genai
     #   httpx
     #   httpx2
+    #   mcp
     #   openai
+    #   sse-starlette
     #   starlette
 apds9960==0.3.0
     # via -r requirements.txt
 async-timeout==5.0.1
     # via bleak
 attrs==26.1.0
-    # via mediapipe
+    # via
+    #   jsonschema
+    #   mediapipe
+    #   referencing
 aubio==0.4.9
     # via -r requirements.txt
 av==17.1.0
@@ -156,6 +169,8 @@ cffi==2.1.1
     #   sounddevice
 charset-normalizer==3.5.3
     # via requests
+circuitpython-vl53lxcx==0.0.5
+    # via -r requirements.txt
 click==8.5.1
     # via
     #   huggingface-hub
@@ -167,7 +182,9 @@ colorzero==2.0
 contourpy==1.3.2
     # via matplotlib
 cryptography==50.0.2
-    # via google-auth
+    # via
+    #   google-auth
+    #   pyjwt
 ctranslate2==4.9.1
     # via faster-whisper
 cycler==0.12.1
@@ -222,6 +239,7 @@ httpx==0.28.1
 httpx2==2.14.0
     # via
     #   huggingface-hub
+    #   mcp
     #   openai
 huggingface-hub==2.5.0
     # via
@@ -243,6 +261,10 @@ jaxlib==0.4.38
     #   mediapipe
 jiter==0.18.0
     # via openai
+jsonschema==4.26.0
+    # via mcp
+jsonschema-specifications==2025.9.1
+    # via jsonschema
 kiwisolver==1.5.1
     # via matplotlib
 lgpio==0.2.2.0
@@ -266,6 +288,10 @@ markdown-it-py==4.3.0
     #   textual
 matplotlib==3.10.9
     # via mediapipe
+mcp==2.3.0
+    # via -r requirements.txt
+mcp-types==2.3.0
+    # via mcp
 mdit-py-plugins==0.7.0
     # via textual
 mdurl==0.1.2
@@ -311,7 +337,9 @@ opencv-contrib-python==4.11.0.86
     #   -r requirements.txt
     #   mediapipe
 opentelemetry-api==1.45.2
-    # via fastapi
+    # via
+    #   fastapi
+    #   mcp
 opt-einsum==3.4.0
     # via jax
 packaging==26.4
@@ -356,6 +384,8 @@ pydantic==2.14.4
     # via
     #   fastapi
     #   google-genai
+    #   mcp
+    #   mcp-types
     #   openai
 pydantic-core==2.50.5
     # via pydantic
@@ -365,6 +395,8 @@ pygments==2.21.0
     # via
     #   rich
     #   textual
+pyjwt==2.15.1
+    # via mcp
 pynmea2==1.19.0
     # via -r requirements.txt
 pynmeagps==1.2.0
@@ -391,6 +423,8 @@ python-can==4.6.1
     # via -r requirements.txt
 python-dateutil==3.0.0
     # via matplotlib
+python-multipart==0.0.32
+    # via mcp
 python-telegram-bot==22.8
     # via -r requirements.txt
 pyubx2==1.4.1
@@ -407,6 +441,10 @@ pyyaml==6.0.4
     #   meshtastic
 raspberrypi-tm1637==1.3.8
     # via -r requirements.txt
+referencing==0.37.0
+    # via
+    #   jsonschema
+    #   jsonschema-specifications
 requests==2.34.2
     # via
     #   -r requirements.txt
@@ -415,6 +453,10 @@ requests==2.34.2
     #   meshtastic
 rich==15.0.0
     # via textual
+rpds-py==0.30.0
+    # via
+    #   jsonschema
+    #   referencing
 rpi-lgpio==0.6
     # via -r requirements.txt
 rpi-ws281x==5.0.0
@@ -451,8 +493,13 @@ spidev==3.8
     # via
     #   -r requirements.txt
     #   pmw3901
+sse-starlette==3.5.1
+    # via mcp
 starlette==1.7.0
-    # via fastapi
+    # via
+    #   fastapi
+    #   mcp
+    #   sse-starlette
 sympy==1.14.0
     # via onnxruntime
 sysv-ipc==1.2.0
@@ -494,11 +541,15 @@ typing-extensions==4.16.0
     #   google-genai
     #   httpx2
     #   huggingface-hub
+    #   mcp
+    #   mcp-types
     #   openai
     #   opentelemetry-api
     #   pydantic
     #   pydantic-core
+    #   pyjwt
     #   python-can
+    #   referencing
     #   starlette
     #   textual
     #   typing-inspection
@@ -506,13 +557,16 @@ typing-extensions==4.16.0
 typing-inspection==0.4.5
     # via
     #   fastapi
+    #   mcp
     #   pydantic
 tzdata==2026.6
     # via python-dateutil
 urllib3==2.8.0
     # via requests
 uvicorn==0.54.0
-    # via -r requirements.txt
+    # via
+    #   -r requirements.txt
+    #   mcp
 vl53l1x==0.0.7
     # via -r requirements.txt
 websockets==16.1.1

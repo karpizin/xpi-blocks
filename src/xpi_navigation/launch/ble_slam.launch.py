@@ -30,8 +30,14 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'beacons_file',
             default_value=default_map,
-            description='Path to YAML file with known beacon coordinates'
+            description='YAML with known beacon coordinates (MAPPING: kept fixed; "" for none)'
         ),
+        DeclareLaunchArgument(
+            'save_beacons_file',
+            default_value='',
+            description='MAPPING: write the estimated beacon map here on shutdown'
+        ),
+        DeclareLaunchArgument('odom_topic', default_value='/odom'),
         
         Node(
             package='xpi_navigation',
@@ -39,7 +45,9 @@ def generate_launch_description():
             name='ble_slam_node',
             parameters=[{
                 'mode': LaunchConfiguration('mode'),
-                'beacons_file': LaunchConfiguration('beacons_file')
+                'beacons_file': LaunchConfiguration('beacons_file'),
+                'save_beacons_file': LaunchConfiguration('save_beacons_file'),
+                'odom_topic': LaunchConfiguration('odom_topic'),
             }]
         )
     ])

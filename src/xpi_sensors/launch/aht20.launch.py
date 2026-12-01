@@ -14,7 +14,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='aht20_node',
             name='aht20',
-            namespace='aht20',
             parameters=[{
                 'i2c_bus': LaunchConfiguration('i2c_bus'),
                 'i2c_address': LaunchConfiguration('i2c_address'),

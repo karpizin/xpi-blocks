@@ -2,7 +2,7 @@ services:
   xpi-blocks:
     # A released version, not :latest: an update is a deliberate change of this line.
     # Versions: https://github.com/karpizin/xpi-blocks/releases
-    image: ghcr.io/karpizin/xpi-blocks:0.3.0
+    image: ghcr.io/karpizin/xpi-blocks:0.4.0
     container_name: xpi-blocks-container
     # Host networking: ROS 2 (DDS) discovery with nodes and tools (rviz, rqt) on the LAN.
     network_mode: host
@@ -31,6 +31,7 @@ services:
     # host's memory. Only if you use that block:
     #   devices: [/dev/mem]
     #   cap_add: [SYS_NICE, SYS_RAWIO]
+    #   environment: [XPI_RUN_AS_ROOT=1]   # the nodes otherwise run as the user "xpi", not root
     environment:
       - ROS_DOMAIN_ID=0
       # ROS 2 topics on this machine only. Any device on the LAN could otherwise drive the

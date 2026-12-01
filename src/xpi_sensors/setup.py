@@ -6,7 +6,7 @@ package_name = 'xpi_sensors'
 
 setup(
     name=package_name,
-    version='0.3.0',
+    version='0.4.0',
     packages=[package_name],
     data_files=[
         ('share/ament_index/resource_index/packages',
@@ -73,10 +73,17 @@ setup(
             'tsl2561_node = xpi_sensors.tsl2561_node:main',
             'tsl2591_node = xpi_sensors.tsl2591_node:main',
             'veml6070_node = xpi_sensors.veml6070_node:main',
+            'veml7700_node = xpi_sensors.veml7700_node:main',
+            'ltr390_node = xpi_sensors.ltr390_node:main',
             'vl53l1x_node = xpi_sensors.vl53l1x_node:main',
+            'vl53lxcx_node = xpi_sensors.vl53lxcx_node:main',
             'wind_vane_digital_node = xpi_sensors.wind_vane_digital_node:main',
             'wind_vane_node = xpi_sensors.wind_vane_node:main',
             'yamnet_node = xpi_sensors.yamnet_node:main',
+            'stcc4_node = xpi_sensors.stcc4_node:main',
+            'bmv080_node = xpi_sensors.bmv080_node:main',
+            'bmi323_node = xpi_sensors.bmi323_node:main',
+            'thermal_mi48_node = xpi_sensors.thermal_mi48_node:main',
         ],
     },
 )

@@ -35,20 +35,21 @@ This node controls addressable RGB LED strips (WS2812B, SK6812, etc.) and includ
 3.  **Test Effects:**
     ```bash
     # Turn on Red Solid
-    ros2 topic pub --once /ws2812_driver/set_color std_msgs/msg/ColorRGBA "{r: 1.0, g: 0.0, b: 0.0, a: 1.0}"
+    ros2 topic pub --once /ws2812_strip_driver/set_color std_msgs/msg/ColorRGBA "{r: 1.0, g: 0.0, b: 0.0, a: 1.0}"
     
     # Start Rainbow Cycle
-    ros2 topic pub --once /ws2812_driver/set_effect std_msgs/msg/String "data: 'rainbow_cycle'"
+    ros2 topic pub --once /ws2812_strip_driver/set_effect std_msgs/msg/String "data: 'rainbow_cycle'"
     
     # Larson Scanner (Cylon)
-    ros2 topic pub --once /ws2812_driver/set_effect std_msgs/msg/String "data: 'larson_scanner'"
+    ros2 topic pub --once /ws2812_strip_driver/set_effect std_msgs/msg/String "data: 'larson_scanner'"
     ```
 
 ## 📡 Interface
 ### Topics
 | Topic | Type | Direction | Description |
 | :--- | :--- | :--- | :--- |
-| `~/set_effect` | `std_msgs/String` | Input | Set effect name (e.g., `blink`, `fire`, `rainbow_cycle`). |
+| `~/set_effect` | `std_msgs/String` | Input | Set effect name (e.g., `blink`, `fire`, `rainbow_cycle`). An unknown name is refused with a warning; the current effect keeps running. |
+| `~/available_effects` | `std_msgs/String` (latched) | Output | JSON list of every effect name. |
 | `~/set_speed` | `std_msgs/Float32` | Input | Adjust effect speed (Hz or multiplier). |
 | `~/set_color` | `std_msgs/ColorRGBA` | Input | Set base color for effects (Solid, Breathe, Wipe). |
 
@@ -58,6 +59,9 @@ This node controls addressable RGB LED strips (WS2812B, SK6812, etc.) and includ
 *   `led_brightness` (int, default: `255`): Global brightness (0-255).
 *   `initial_effect` (string, default: `solid`): Startup effect.
 *   `update_rate` (float, default: `30.0`): Refresh rate in Hz.
+*   `beat_topic` (string, default: `/audio/beat`): Beat input for the music effects (`beat_detector_node`); `''` = none.
+
+Both launch files (`ws2812.launch.py`, `ws2812_driver.launch.py`) name the node `ws2812_strip_driver`.
 
 ## 🎨 Effects Library Status
 The node includes a built-in library `xpi_actuators.lib.led_effects`. 

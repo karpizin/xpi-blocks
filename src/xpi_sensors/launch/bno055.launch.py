@@ -12,7 +12,6 @@ def generate_launch_description():
             package='xpi_sensors',
             executable='bno055_node',
             name='bno055',
-            namespace='bno055',
             parameters=[{
                 'publish_rate': LaunchConfiguration('publish_rate'),
                 'mock_hardware': LaunchConfiguration('mock_hardware'),

@@ -6,7 +6,7 @@ package_name = 'xpi_actuators'
 
 setup(
     name=package_name,
-    version='0.3.0',
+    version='0.4.0',
     # find_packages: also install subpackages (xpi_actuators.lib, .lib.led_effects)
     packages=find_packages(exclude=['test', 'test.*']),
     data_files=[
@@ -45,6 +45,7 @@ setup(
             'ssd1306_node = xpi_actuators.ssd1306_node:main',
             'tm1637 = xpi_actuators.tm1637_node:main',
             'tm1637_node = xpi_actuators.tm1637_node:main',
+            'ht16k33_node = xpi_actuators.ht16k33_node:main',
             'ws2812_driver = xpi_actuators.ws2812_driver_node:main',
             'ws2812_driver_node = xpi_actuators.ws2812_driver_node:main',
             'tb6612_driver = xpi_actuators.tb6612_driver_node:main',

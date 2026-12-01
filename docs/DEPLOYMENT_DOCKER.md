@@ -24,20 +24,21 @@ This is the **recommended** way to run XPI-Blocks on your Raspberry Pi. Using Do
     ```bash
     docker compose up -d
     ```
-3.  **Enter the container:**
+3.  **Enter the container** as the user the nodes run as:
     ```bash
-    docker exec -it xpi-blocks-container bash
+    docker exec -it -u xpi xpi-blocks-container bash
     ```
-    *Inside the container, ROS2 and the workspace are already sourced!*
+    *Inside the container, ROS2 and the workspace are already sourced!* Without `-u xpi`,
+    `docker exec` gives a root shell (for administration, e.g. `apt install`).
 
 ---
 
 ## 📦 Pulling Directly from GHCR
 
 You can pull the pre-built and pre-compiled image directly. Use a released version
-(`0.3.0`, or `0.3` for the latest 0.3.x); `latest` follows `main` and changes without notice:
+(`0.4.0`, or `0.4` for the latest 0.4.x); `latest` follows `main` and changes without notice:
 ```bash
-docker pull ghcr.io/karpizin/xpi-blocks:0.3.0
+docker pull ghcr.io/karpizin/xpi-blocks:0.4.0
 ```
 Releases are listed on the [releases page](https://github.com/karpizin/xpi-blocks/releases);
 each `vX.Y.Z` tag publishes the image as `X.Y.Z` and `X.Y`.
@@ -45,7 +46,7 @@ each `vX.Y.Z` tag publishes the image as `X.Y.Z` and `X.Y`.
 ### Run a specific launch file without entering the shell:
 ```bash
 docker run -it --network host --device /dev/i2c-1 --device /dev/gpiochip0 \
-    ghcr.io/karpizin/xpi-blocks:0.3.0 ros2 launch xpi_sensors bme280.launch.py
+    ghcr.io/karpizin/xpi-blocks:0.4.0 ros2 launch xpi_sensors bme280.launch.py
 ```
 
 ---
@@ -74,13 +75,29 @@ host, and the robot's control nodes listen on the network. Uncomment the devices
 | `/dev/ttyAMA0`, `/dev/ttyUSB0`, `/dev/ttyACM0` | UART: SBUS/CRSF, TF LiDARs, PMS5003, HC-12, Meshtastic, GPS |
 | `/dev/snd` | audio blocks |
 | `/dev/video0` | cameras |
-| `/dev/mem` + `cap_add: [SYS_RAWIO]` | WS2812 (rpi_ws281x); gives full access to host memory, enable only if needed |
+| `/dev/mem` + `cap_add: [SYS_RAWIO]` + `XPI_RUN_AS_ROOT=1` | WS2812 (rpi_ws281x); gives full access to host memory and runs the nodes as root, enable only if needed |
 
 Docker refuses to start the container if a listed device does not exist on the host: enable the
 interface (`sudo raspi-config` → Interface Options) or comment the line out. The PPM receiver talks
 to the `pigpiod` daemon on the host over the network and needs no device.
 
 `--network host` lets the nodes talk to other ROS 2 processes on the Pi.
+
+## 👤 The nodes do not run as root
+The container starts as root only for a moment: the entrypoint gives the user **`xpi`**
+(UID 1000) the groups of the devices you passed in (`i2c`, `gpio`, `spi`, `dialout`, `audio`,
+`video`; their numbers come from the host), then runs the command as `xpi`. A bug or an exploit
+in a node then has the rights of a device group, not root's.
+
+*   On Raspberry Pi OS the devices have these groups already. If a device belongs to root only
+    (e.g. `/dev/gpiochip0` on some Ubuntu images), the entrypoint says so at start; give it a group
+    with a udev rule on the host (`SUBSYSTEM=="gpio", GROUP="gpio", MODE="0660"`).
+*   Real-time priority for `xpi_realtime` works without root: it comes from `ulimits: rtprio: 99`.
+*   **WS2812 (rpi_ws281x) needs root** (`/dev/mem`): set `XPI_RUN_AS_ROOT=1` in `environment:`
+    together with the `/dev/mem` device. Do it only if you use that block.
+*   `docker exec` does not go through the entrypoint and is root by default: use `-u xpi`.
+*   Files the nodes write in a mounted folder belong to UID 1000. Build with
+    `--build-arg XPI_UID=$(id -u)` if your user on the host has another UID.
 
 ## 🔒 ROS 2 on the network
 The image sets **`ROS_LOCALHOST_ONLY=1`**: topics are visible only on the robot itself. ROS 2

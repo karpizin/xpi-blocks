@@ -38,3 +38,10 @@ This document outlines important tasks that require further attention or clarifi
 **Task:** None of the nodes has been checked on hardware by the test suite (mock mode only).
 A bench checklist and a script that starts a block and reports topic rates are the next step,
 first for Pi 5 GPIO (lgpio), the C++ real-time nodes, LD19, HX711, PCA9685 and the rover with its stop button.
+The drivers written from datasheets alone need it most: VL53L5CX/L8CX, STCC4, BMV080 (Gravity),
+BMI323 + BMM350, the MI48 thermal camera (CRC byte order), APA102/SK6812 strips and HT16K33.
+
+## 5. New Hardware from the 2026 Survey
+
+**Task:** mmWave radars, Feetech bus servos, a 64x8 dToF LiDAR, HUSKYLENS 2 and LG290P RTK.
+The list and the reasons are in the [Device Roadmap](../ROADMAP.md#-high-priority-next-up).

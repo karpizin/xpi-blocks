@@ -20,7 +20,7 @@ This index provides direct links to the documentation for every implemented bloc
 
 ## 🎙️ Audio & Sound Intelligence
 *   **[Speech-to-Text (Whisper)](../src/xpi_audio/xpi_audio/whisper_stt_node.py)** - Local speech recognition using faster-whisper.
-*   **[Text-to-Speech (Piper)](../src/xpi_audio/xpi_audio/piper_tts_node.py)** - High-quality local neural voice output.
+*   **[Text-to-Speech (Piper)](../blocks/audio/piper_tts/README.md)** - High-quality local neural voice output.
 *   **[Audio Beat Detector](../blocks/sensors/audio/beat_detector/README.md)** - Real-time musical beat tracking and rhythm analysis.
 *   **[ReSpeaker Mic Array v2.0](../blocks/sensors/audio/respeaker/README.md)** - 4-mic array with Direction of Arrival (DOA) and voice detection.
 *   **[Audio Level Monitor](../blocks/sensors/audio/analyzer/README.md)** - Real-time noise level (dB) and RMS monitoring.
@@ -28,16 +28,18 @@ This index provides direct links to the documentation for every implemented bloc
 
 ## 👁️ Vision & AI (CV / VLM / MCP)
 *   **[LiDAR Strategy](../docs/LIDAR_STRATEGY.md)** - Technical guide on choosing between 1D, 2D, and 3D distance sensors.
+*   **[MCP Server](../blocks/llm/mcp_server/README.md)** - Standard MCP server for Claude and other MCP clients: tool whitelist, motion through the mux, e-stop only a person can release, audit log.
 *   **[MCP Agent Node](../blocks/llm/mcp_agent/README.md)** - **The Brain.** Context-aware host for real-time sensor monitoring and tool orchestration (Gemini by default, or a local model).
 *   **[LLM Tool Calling](../blocks/llm/tool_calling/README.md)** - LLM function calls for relays and allowed PWM channels; refused under the emergency stop.
 *   **[VLM Observer](../blocks/llm/vlm_observer/README.md)** - Scene description using Vision-Language Models.
 *   **[Camera (USB/CSI)](../blocks/sensors/camera/README.md)** - Standard V4L2 camera setup.
+*   **[Thermal Camera 80×62 (MI48)](../blocks/sensors/camera/thermal_mi48/README.md)** - Waveshare thermal HAT/module: temperature image, min/max and hot spot (I2C + SPI).
 *   **[ArUco Navigation](../blocks/vision/aruco_navigation/README.md)** - Precise visual positioning using fiducial markers.
 *   **[Sonar Trend Analysis](../blocks/llm/sonar_trend_analysis/README.md)** - Intelligent obstacle distance analysis.
 *   **[Sonar Pattern Analysis](../blocks/llm/sonar_pattern_analysis/README.md)** - Identifying movement patterns.
 
 ## 📡 Communication & Interfaces
-*   **[MQTT Bridge](../blocks/comms/mqtt_bridge/README.md)** - Bidirectional gateway to Home Assistant / IoT (Smart Gateway with JSON support).
+*   **[MQTT Bridge](../blocks/comms/mqtt_bridge/README.md)** - Bidirectional gateway to Home Assistant / IoT (Smart Gateway with JSON support), TLS and password from a file or the environment.
 *   **[Raw LoRa (SX1276/SX1278)](../blocks/comms/lora_raw/README.md)** - Low-level long-range SPI radio communication.
 *   **[HC-12 Wireless Serial](../blocks/comms/hc12/README.md)** - Long-range 433MHz wireless UART bridge.
 *   **[Universal Serial Bridge](../blocks/comms/serial_bridge/README.md)** - Bidirectional UART communication (Arduino/ESP32).
@@ -63,6 +65,7 @@ This index provides direct links to the documentation for every implemented bloc
 
 ## 🌡️ Sensors (Environment & Weather)
 *   **[SCD40 / SCD41 CO2 Sensor](../blocks/sensors/environment/scd4x/README.md)** - True NDIR CO2, Temperature, and Humidity (I2C).
+*   **[STCC4 CO2 Sensor](../blocks/sensors/environment/stcc4/README.md)** - Tiny thermal-conductivity CO2 sensor with temperature, humidity and pressure compensation (I2C).
 *   **[AHT10 / AHT20](../blocks/sensors/environment/aht20/README.md)** - High-precision temperature and humidity (I2C).
 *   **[SHT30 / SHT31 / SHT35](../blocks/sensors/environment/sht3x/README.md)** - High-precision temperature and humidity (Sensirion I2C).
 *   **[HTU21D / SHT20](../blocks/sensors/environment/htu21d/README.md)** - Reliable temperature and humidity (I2C).
@@ -75,7 +78,9 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[MAX44009 Light Sensor](../blocks/sensors/max44009/README.md)** - Ultra-wide dynamic range lux meter.
 *   **[TSL2561 Light Sensor](../blocks/sensors/tsl2561/README.md)** - Dual-diode wide dynamic range light sensor.
 *   **[TSL2591 Light Sensor](../blocks/sensors/tsl2591/README.md)** - High Dynamic Range Light Sensor (I2C).
+*   **[VEML7700 Light Sensor](../blocks/sensors/veml7700/README.md)** - High accuracy ambient light, 0.004 to 120 000 lux with auto range (I2C).
 *   **[VEML6070 UV Sensor](../blocks/sensors/environment/uv_veml6070/README.md)** - Ultraviolet light intensity (I2C).
+*   **[LTR-390 UV Sensor](../blocks/sensors/environment/uv_ltr390/README.md)** - UV index and ambient light (I2C).
 *   **[TCS34725 Color Sensor](../blocks/sensors/tcs34725/README.md)** - RGB color and light sensor with IR filter.
 *   **[TCS3200 Color Sensor](../blocks/sensors/color/tcs3200/README.md)** - Fast color-to-frequency converter (GPIO).
 *   **[AS7341 Spectral Sensor](../blocks/sensors/as7341/README.md)** - 11-Channel spectral color analyzer.
@@ -90,6 +95,7 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[SGP30 Air Quality](../blocks/sensors/environment/sgp30/README.md)** - High-performance TVOC and eCO2 sensor.
 *   **[MICS-6814 Triple Gas](../blocks/sensors/mics6814/README.md)** - CO, NO2, and NH3 analog gas sensor.
 *   **[PMS5003 Particulate Matter](../blocks/sensors/pms5003/README.md)** - PM1.0, PM2.5, PM10 laser dust sensor.
+*   **[BMV080 Particulate Matter](../blocks/sensors/environment/bmv080/README.md)** - Fanless PM1/PM2.5/PM10 sensor on the DFRobot Gravity module (I2C or Modbus UART).
 *   **[BMP085/180 Pressure](../blocks/sensors/environment/README.md)** - Barometric pressure and altitude (I2C).
 *   **[DS18B20 Temperature](../blocks/sensors/temperature/README.md)** - Waterproof 1-Wire temperature sensor.
 *   **[HR202 Humidity Sensor](../blocks/sensors/hr202/README.md)** - Low-cost analog resistive humidity sensor.
@@ -97,11 +103,13 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[HC-SR04 Sonar](../blocks/sensors/range/README.md)** - Ultrasonic distance measurement (GPIO).
 *   **[LDROBOT LD19 / D300](../blocks/sensors/lidar/ldrobot_ld19/README.md)** - 360° 2D LiDAR scanner for SLAM.
 *   **[VL53L1X ToF Sensor](../blocks/sensors/range/vl53l1x/README.md)** - Precision laser distance measurement (I2C).
+*   **[VL53L5CX / VL53L8CX Multizone ToF](../blocks/sensors/range/vl53lxcx/README.md)** - 8×8 "mini depth camera": PointCloud2, depth image and nearest obstacle (I2C).
 *   **[TFmini Plus LiDAR](../blocks/sensors/range/tfmini_plus/README.md)** - Outdoor long-range distance measurement up to 12m (UART).
 *   **[TF02-Pro & TF03-100 LiDAR](../blocks/sensors/range/tf_long_range/README.md)** - Industrial long-range LiDARs up to 100m+ (UART).
 *   **[MPU6050 IMU](../blocks/sensors/imu/README.md)** - Accelerometer and Gyroscope (6-DOF).
 *   **[MPU9250 IMU](../blocks/sensors/imu/mpu9250/README.md)** - 9-DOF sensor (Accel, Gyro, Mag) via I2C.
 *   **[BNO055 IMU](../blocks/sensors/imu/bno055/README.md)** - Intelligent 9-DOF orientation with sensor fusion (I2C).
+*   **[BMI323 IMU + BMM350 Magnetometer](../blocks/sensors/imu/bmi323/README.md)** - Bosch 6-axis IMU with an optional TMR magnetometer and factory compensation (I2C).
 *   **[HX711 Weight Sensor](../blocks/sensors/weight/hx711/README.md)** - Precision 24-bit ADC for load cells and weight measurement (GPIO).
 *   **[Analog Input (ADS1115)](../blocks/sensors/analog_input/README.md)** - Reading analog sensors (Soil, Gas, Light, etc.).
 *   **[Digital Input](../blocks/sensors/digital_input/README.md)** - Buttons, switches, IR obstacles.
@@ -112,8 +120,8 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[Optical Flow (PMW3901)](../blocks/navigation/optical_flow/README.md)** - 2D ground tracking for precise indoor velocity and displacement (SPI).
 *   **[GPS/GNSS NMEA](../blocks/sensors/gps_nmea/README.md)** - Standard GPS tracking via UART.
 *   **[QMC5883L Compass](../blocks/sensors/magnetometer_qmc5883l/README.md)** - 3-Axis digital magnetometer for heading.
-*   **[UWB Beacon SLAM (Indoor)](../blocks/navigation/uwb_beacons/README.md)** - Indoor SLAM using radio beacons (experimental: simulated ranges only, no DWM1000 driver yet).
-*   **[BLE Beacon SLAM](../blocks/navigation/ble_slam/README.md)** - Indoor localization using Bluetooth Low Energy RSSI trilateration.
+*   **[UWB Beacon SLAM (Indoor)](../blocks/navigation/uwb_beacons/README.md)** - Indoor SLAM using radio beacons: DWM1001 tag (PANS firmware, UART) or simulated anchors.
+*   **[BLE Beacon SLAM](../blocks/navigation/ble_slam/README.md)** - Indoor localization using Bluetooth Low Energy RSSI trilateration, and range-only SLAM (pose graph) for unknown beacons.
 *   **[BLE Beacon Ranging (RSSI)](../blocks/navigation/ble_beacons/README.md)** - Low-cost RSSI-based indoor ranging.
 
 ## 🔋 Power & Energy
@@ -151,8 +159,9 @@ This index provides direct links to the documentation for every implemented bloc
 *   **[TFT SPI Display (ST7789)](../blocks/actuators/displays/tft_spi/README.md)** - Color IPS/TFT display supporting ROS2 Images and layered JSON drawing.
 *   **[LCD 1602 Display](../blocks/actuators/lcd1602/README.md)** - Character LCD (16x2) via I2C.
 *   **[LED Matrix (MAX7219)](../blocks/actuators/led_displays/README.md)** - 8x8 dot matrix display.
-*   **[7-Segment (TM1637)](../blocks/actuators/led_displays/README.md)** - 4-digit numeric display.
-*   **[WS2812B Effects](../blocks/actuators/leds/ws2812_effects/README.md)** - Addressable RGB LED strips with 100+ effects.
+*   **[7-Segment (TM1637)](../blocks/actuators/led_displays/README.md)** - 4/6-digit display: numbers with a decimal point, clock with a colon, scrolling text.
+*   **[HT16K33 LED Backpacks](../blocks/actuators/led_displays/README.md#ht16k33-led-backpacks-714-segment-matrices-bargraph)** - I2C 7/14-segment displays (chainable), 8x8/16x8/bicolor matrices, 24-bar bargraph.
+*   **[Addressable LED Strips](../blocks/actuators/leds/ws2812_effects/README.md)** - WS2812B/NeoPixel, SK6812 RGBW and APA102/SK9822 (SPI) strips, any color order, 100+ effects.
 *   **[Status Indicator (USIS)](../blocks/actuators/leds/status_indicator/README.md)** - Standardized visual system status manager.
 *   **[LED Bar (MY9221)](../blocks/actuators/leds/README.md)** - 10-segment LED bar graph.
 

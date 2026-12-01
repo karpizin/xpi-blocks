@@ -1,5 +1,220 @@
 # Changelog
 
+## Unreleased
+
+## 0.4.0 — 2026-12-01
+
+Docker image: `ghcr.io/karpizin/xpi-blocks:0.4.0`. An MCP server for Claude and other MCP
+clients, new sensors (VL53L5CX/L8CX multizone ToF, STCC4, BMV080, BMI323 + BMM350, an 80×62
+thermal camera, LTR-390, VEML7700), UWB on a real DWM1001, BLE SLAM mapping, more LED strips and
+displays, an unprivileged container and MQTT over TLS (2676 tests).
+
+### ⚠️ Upgrading from 0.3
+- **Topic names of 22 launch files lost the doubled namespace**: `/scd4x/scd4x/co2` is now
+  `/scd4x/co2`, `/vl53l1x/vl53l1x/range` is `/vl53l1x/range`, `/lora/lora_raw/...` is
+  `/lora_raw/...` and so on (list below). Update your remaps, bag filters and dashboards.
+- **The container runs the nodes as user `xpi`** (UID 1000), with the groups of the devices you
+  pass in. WS2812 over `/dev/mem` needs `XPI_RUN_AS_ROOT=1`; `docker exec` is root unless
+  `-u xpi`. `yamnet_node` keeps its model in `~/.cache/xpi/`.
+- **MQTT**: `mqtt_bridge_node` has no `password` parameter any more (use `password_file` or
+  `XPI_MQTT_PASSWORD`); a password is not sent without TLS to a broker on another machine
+  (`allow_insecure_password:=true` on a trusted network).
+- **WS2812**: an unknown effect name is refused instead of becoming `solid`; a wrong
+  `initial_effect` stops the node. `status_indicator_node` now really reaches the strip
+  (`/ws2812_strip_driver/set_*`); both strip launch files name the node `ws2812_strip_driver`.
+- **TM1637**: text longer than the display scrolls instead of being cut.
+- **UWB**: `uwb_ranging_node`'s `simulate` is renamed `mock_hardware`.
+- **BLE SLAM**: LOCALIZATION needs a `beacons_file` with 3+ beacons; a bad `mode` or a missing file
+  stops the node.
+- **ADS1115**: invalid `channels`, `pga`, `data_rate` or a sweep longer than the publish period
+  stop the node; a failed channel is skipped (NaN in `~/all_voltages`), not 0 V.
+- **Gesture control** needs the MediaPipe hand model (`model_path`; the Docker image has it).
+- **New dependencies**: `mcp>=2.3,<3`, `circuitpython-vl53lxcx`, `adafruit-circuitpython-ht16k33`
+  (in the locks and the image).
+
+### Launch files: no more doubled topic names
+- ⚠️ 22 launch files ran their node with both `name='x'` and `namespace='x'`, so private topics
+  came out as `/x/x/...` (e.g. `/veml6070/veml6070/uv_index_level`, `/scd4x/scd4x/co2`,
+  `/aht20/aht20/temperature`, `/vl53l1x/vl53l1x/range`). The namespace is dropped: topics are now
+  `/x/...`, as the READMEs and the consumers expect. This reconnects `mcp_agent` / `mcp_server`
+  to CO2, temperature, humidity and UV, and `optical_flow` to `/vl53l1x/range`. Affected:
+  aht20, analog_mux_4067, bno055, buzzer, hc12, hx711, lora_raw (was `/lora/lora_raw/...`, now
+  `/lora_raw/...`), mcp23017, mpu9250, optical_flow, pir, rain_gauge, respeaker, scd4x, sht3x,
+  tcs3200, tf_lidar, tfmini_plus, veml6070, vl53l1x, wind_vane, wind_vane_digital.
+- `wind_vane_node` read `/ads1115/voltage_ch0`; the ADS1115 launch file publishes
+  `/ads1115_adc/voltage_ch0`, now the default.
+- `test_topic_wiring` resolves names with the launch file's namespace (and f-string topics such
+  as `~/voltage_ch{ch}`), checks `mcp_server_node`'s inputs and outputs, and refuses a launch
+  namespace that repeats the node name.
+
+### The container no longer runs the nodes as root
+- ⚠️ The image has a user `xpi` (UID 1000, `--build-arg XPI_UID` to change). The entrypoint
+  (`docker/entrypoint.sh`) adds it to the groups of the devices passed to the container, whatever
+  their numbers on the host, and runs the command as `xpi` (setpriv). Devices that belong to root
+  only are reported at start. `XPI_RUN_AS_ROOT=1` keeps root, needed only for WS2812 (`/dev/mem`).
+  `docker exec` is root unless `-u xpi`; the docs use `-u xpi`.
+- `yamnet_node` downloaded its model into the working directory (`/xpi_ws`, not writable by
+  `xpi`); it now uses `~/.cache/xpi/` (`model_path` default `~/.cache/xpi/yamnet.tflite`).
+
+### MQTT: TLS, and no password in parameters
+- ⚠️ `mqtt_bridge_node` no longer has a `password` parameter (readable by anyone with
+  `ros2 param get`). The password comes from `password_file` or the environment variable named
+  by `password_env` (default `XPI_MQTT_PASSWORD`).
+- Both MQTT nodes (`mqtt_bridge_node`, `mqtt_gateway_node`, which had no authentication at all)
+  share `mqtt_common`: `username`, TLS with certificate and host-name checks (`tls`, `ca_file`,
+  client certificate `cert_file` / `key_file`, `tls_insecure` for test brokers). ⚠️ A password is
+  not sent in clear text to a broker on another machine: without TLS the node refuses to start
+  (`allow_insecure_password:=true` on a trusted network).
+- paho-mqtt 2.x callback API (the deprecated 1.x one was used); the client connects in the
+  background and reconnects when the broker drops or starts later (it used to give up if the
+  broker was not up at start); a failing connection (e.g. a TLS certificate the CA does not
+  sign) is logged every 30 s instead of silently retried.
+- `mqtt_gateway_params.yaml` applied to a node named `mqtt_gateway`, so with `ros2 run` it was
+  ignored; it now uses `/**`, and lists `std_msgs/String` topics that exist.
+
+### LED strips: APA102 / SK9822, SK6812 RGBW, color order
+- `ws2812_driver_node` drives more strip types (`strip_type`): `ws2812` (as before),
+  `sk6812_rgbw` (white LED from the grey part of each color, `white_mode`), and `apa102` /
+  `sk9822` over SPI (`spidev`; no timing constraints, works on the Pi 5 and without root). The
+  APA102 frame works for both chips (zero reset frame for the SK9822, zero end bits, so no extra
+  white LED), and `led_brightness` uses their 5-bit global brightness.
+- `color_order` (`GRB`, `RGB`, `BGR`, ...; '' = usual for the type) for strips wired in another
+  order. The outputs live in `lib/led_strips.py`; the mock keeps the last frame.
+
+### LED blocks: fixes from an audit
+- `status_indicator_node` published on `/ws2812/set_*`, which no node listens to: statuses never
+  reached the strip. It now uses `/ws2812_strip_driver/set_*` (parameters `effect_topic`,
+  `color_topic`, `speed_topic`), checked by `test_topic_wiring`; its README lists the real statuses.
+- `ws2812_driver.launch.py` named the node `ws2812_driver`, `ws2812.launch.py` `ws2812_strip_driver`:
+  both now use `ws2812_strip_driver`.
+- Effects: `bounce`, `larson_scanner`, `kitt_scanner`, `dual_scan` and `double_rainbow` crashed on a
+  single LED (division by zero); `aurora_borealis` produced negative colors. Fixed, every effect's
+  output is clamped to integers 0–255, and a test runs all 117 effects on 1, 2, 7 and 60 LEDs.
+- ⚠️ `ws2812_driver_node`: an unknown effect name is refused with a warning (it silently became
+  `solid`), and a wrong `initial_effect` stops the node. The names are published on the latched
+  `~/available_effects`. The beat input is the `beat_topic` parameter (`''` = none).
+- `led_matrix_node` (MAX7219): `~/display_bitmap` called `device.set_pixel`, which luma does not
+  have (failed on real hardware); `brightness` was not applied. Frames are now drawn as images;
+  text uses luma's 8-pixel font and scrolls when longer than the display (`scroll_speed`), as the
+  README promised. Invalid `block_orientation` / `rotate` / `cascaded_devices` are errors.
+- `led_bar_node` no longer logs every command at INFO. Removed the unused `lib/led_effects.py`.
+
+### Segment and LED boards: TM1637 upgrade, new HT16K33 driver
+- `tm1637_node`: the library's `encode_char` raised on `.` and `:` (the README's own example
+  `98.7` crashed the callback). Formatting is now done in `lib/segment_text.py`: `.`/`,` light the
+  decimal point of the digit before them, `:` the colon; `~/display_number` (Float64, right-aligned,
+  as many decimals as fit, `----` on overflow), `~/show_clock` (blinking separator), `~/display_raw`,
+  and long text scrolls (`scroll_speed`). New parameters `display_type` (`clock` = colon module,
+  `decimal` = points module), `digit_map` (6-digit modules wired out of order), `clock_24h`,
+  `clock_at_start`. ⚠️ Text longer than the display scrolls instead of being cut.
+- New `ht16k33_node`: Adafruit-style HT16K33 backpacks over I2C (`adafruit-circuitpython-ht16k33`,
+  added to the locks): 7-segment (`seg7x4`, `bigseg7x4`) and 14-segment (`seg14x4`) displays,
+  chainable over several addresses, with the same text / number / clock / scrolling behaviour;
+  8x8, 16x8 and bicolor matrices (`~/display_bitmap`, `~/display_image` scaled and thresholded);
+  the 24-bar bargraph (`~/set_level`). Brightness 0-15 and hardware blinking. Launch file
+  `ht16k33.launch.py`.
+
+### New sensors (2025–2026 modules)
+- **STCC4** (`stcc4_node`, `stcc4.launch.py`): Sensirion's miniature CO2 sensor, `~/co2`,
+  `~/temperature`, `~/humidity`; pressure compensation (parameter or FluidPressure topic),
+  RH/T compensation topics for a bare STCC4, forced recalibration on `~/calibrate`.
+- **BMV080** (`bmv080_node`, `bmv080.launch.py`): Bosch's fanless PM sensor on the DFRobot
+  Gravity module SEN0662, over I2C short frames or Modbus RTU; `~/pm1_0`, `~/pm2_5`, `~/pm10`,
+  `~/obstructed`, `~/out_of_range`; mode, algorithm, integration time and duty cycle. Bare BMV080
+  boards need Bosch's closed SDK and are not supported.
+- **BMI323 + BMM350** (`bmi323_node`, `bmi323.launch.py`): Bosch IMU (`~/imu`, no orientation)
+  and optional magnetometer (`~/mag`) with the BMM350 factory (OTP) compensation ported from
+  Bosch's BMM350_SensorAPI (BSD-3-Clause); addresses found automatically (DFRobot SEN0695/0697).
+- **Waveshare 80×62 thermal camera** (`thermal_mi48_node`, `thermal_mi48.launch.py`): MI48 over
+  I2C + SPI with DATA_READY; `~/image` (32FC1, °C), `~/max_temperature`, `~/min_temperature`,
+  `~/hotspot`; emissivity, offset, chip filters, frame CRC check; GPIO chip select for a Pi 5.
+- All four have their own drivers on smbus2 / spidev / pyserial (no new dependencies), simulated
+  hardware for `mock_hardware:=true` and tests (`tests/test_sensor_drivers_2026.py`). None of them
+  has been tried on real hardware yet.
+
+### New sensors
+- **LTR-390UV-01** (`ltr390_node`, `ltr390.launch.py`): UV index (`~/uv_index`) and lux
+  (`~/illuminance`); alternates UV and visible measurements (`mode: both | uv | light`), gain
+  ×1–×18, 13–20 bit, cover `window_factor`; part ID checked at start.
+- **VEML7700** (`veml7700_node`, `veml7700.launch.py`): lux (`~/illuminance`) and white channel,
+  auto range over gain and integration time (about 0.004–120 000 lux), Vishay's non-linearity
+  correction above 1000 lux.
+- Both use their own register drivers on smbus2 (`xpi_sensors/ltr390.py`, `veml7700.py`), no new
+  dependency, with a simulated sensor for `mock_hardware:=true`.
+
+### Piper TTS no longer blocks
+- `piper_tts_node` spoke inside the `~/say` callback: the node was stuck for the whole phrase and
+  nothing could interrupt it. Speech now runs in its own thread with a queue (`queue_size`);
+  new `~/say_now` (interrupt and speak), `~/stop` and `~/speaking` (Bool, to mute a microphone).
+  Block README added.
+
+### ADS1115 reads in its own thread
+- `ads1115_node` waited for every conversion (1/data_rate, ~8 ms at 128 SPS) inside its timer
+  callback, holding the executor for channels × that each period. A reader thread now does the
+  sweeps. A channel that fails to read is no longer published as 0 V (skipped; NaN in
+  `~/all_voltages`).
+- ⚠️ Invalid `channels`, `pga` or `data_rate`, or a sweep longer than the publish period, now stop
+  the node with an error instead of falling back to defaults.
+
+### Gesture control on the MediaPipe Tasks API
+- `gesture_control_node` used `mp.solutions.hands`, removed in MediaPipe 0.10.30. It now uses
+  `HandLandmarker` (Tasks API, VIDEO mode), which works on the pinned 0.10.18 and newer releases.
+  New parameters: `model_path` (default `/opt/xpi/models/hand_landmarker.task`; the Docker image
+  downloads the model and checks its SHA-256), `min_detection_confidence`, `min_tracking_confidence`.
+- Fixed: a swipe in joy mode raised IndexError (5 buttons, button 5 set); the joy message was
+  published on `/joy` instead of the documented `~/joy`; frames were decoded as BGR regardless of
+  `encoding` and row padding (`rgb8`/`bgr8` handled, others refused); with no hand in view the node
+  published a zero Twist every frame, which kept the `cmd_vel/gesture` mux input active (now one stop,
+  then idle). The unused `~/debug_image` publisher is removed; an invalid `mode` is an error.
+
+### UWB ranging with a DWM1001
+- `uwb_ranging_node` had no driver (simulation only). It now reads a Qorvo/Decawave **DWM1001** tag
+  with the PANS firmware over UART (`dwm_loc_get` of the TLV API; DWM1001-DEV over USB or the module
+  UART), returns the UART from shell mode, and fails with an error if the module does not answer.
+  New topics `~/anchors` (all anchors with quality and configured positions) and `~/position`
+  (the tag's location-engine position); parameters `port`, `baud_rate`, `publish_rate`,
+  `min_quality`, `frame_id`. Reads run in a thread.
+- ⚠️ `simulate` is renamed `mock_hardware`, like the other nodes. The simulation now drives a circle
+  among 4 anchors (it used to repeat distances from (0, 0)). Anchor IDs in `~/raw_ranges` are hex UWB
+  addresses. `beacon_slam.launch.py` takes `mock_hardware` (default `true`) and `port`.
+
+### BLE SLAM: mapping mode on a pose graph
+- `ble_slam_node` MAPPING was a placeholder (it only stored the odometry, without limit). It now
+  runs range-only SLAM on a sliding-window pose graph (`range_pose_graph.py`): keyframe positions
+  and beacon positions from odometry and RSSI range constraints, solved with `least_squares`
+  (Huber loss). New beacons are added once heard from 4 keyframes off a straight line; beacons in
+  `beacons_file` stay fixed; `save_beacons_file` writes the map for LOCALIZATION on shutdown.
+  `~/pose` carries the solver's covariance (it was a constant 0.5) and, in MAPPING, the odometry
+  heading; `~/mapped_beacons` is published.
+- New parameters: `ranges_topic` (was hard-coded), `window_size`, `keyframe_distance`, `odom_noise`,
+  `range_sigma`, `range_sigma_rel`, `init_spread`, `save_beacons_file`. LOCALIZATION weights ranges
+  by distance and uses a Huber loss.
+- ⚠️ LOCALIZATION without a `beacons_file` of 3+ beacons, a missing file, or an unknown `mode` now
+  stop the node with an error (it used to run without ever publishing).
+
+### VL53L5CX / VL53L8CX multizone ToF
+- New `vl53lxcx_node` (xpi_sensors): ST's 8×8 / 4×4 zone ToF sensors over I2C, as a small depth
+  camera. Publishes an organized `~/points` (PointCloud2 with x, y, z, intensity), a `32FC1`
+  `~/depth` image and `~/nearest` (Range: the closest valid zone, `+inf` when clear, optionally
+  limited to a height band to ignore the floor). Zones are mirrored from the sensor's order
+  (lens flip) into image order; invalid zones (target status, range limits) are NaN. Reads run
+  in a thread; mock mode simulates a scene. Launch file `vl53lxcx.launch.py`.
+- Driver: `circuitpython-vl53lxcx` (MIT, ships the ST firmware), added to the requirements and
+  locks. Its 0.0.5 does not find its firmware file on CPython; the node fixes the lookup.
+
+### MCP server with safety rules
+- New `mcp_server_node` (xpi_llm): a standard MCP server (MCP Python SDK 2.x) over stdio or
+  Streamable HTTP, so Claude Desktop / Claude Code and other MCP clients can use the robot without
+  `mcp_agent`'s built-in LLM. Tools: `get_robot_state` (also resource `robot://state`), `look`
+  (VLM, waits for the answer), `move`, `set_relay`, `set_led_effect`, `say`, `set_analog_voltage`,
+  plus `stop` and `emergency_stop`.
+- Safety in code: only the tools in the `tools` whitelist exist (read-only by default); `stop` and
+  `emergency_stop` always; no way to release the e-stop; motion only through the `cmd_vel_mux`
+  input `cmd_vel/agent`, clamped, self-ending, refused while the e-stop is active or the mux is not
+  running; relays limited to `allowed_relays`; rate limit; every call (refused ones included) on
+  `~/audit`. HTTP binds to 127.0.0.1 by default and requires a bearer token off the loopback.
+- New dependency `mcp>=2.3,<3` (locks updated). Launch file `mcp_server.launch.py` (HTTP).
+
 ## 0.3.0 — 2026-11-30
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.3.0`. Safe motion by default, real-time C++ nodes,

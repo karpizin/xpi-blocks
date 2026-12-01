@@ -13,7 +13,6 @@ def generate_launch_description():
             package='xpi_actuators',
             executable='buzzer_node',
             name='buzzer',
-            namespace='buzzer',
             parameters=[{
                 'gpio_pin': LaunchConfiguration('gpio_pin'),
                 'is_passive': LaunchConfiguration('is_passive'),
