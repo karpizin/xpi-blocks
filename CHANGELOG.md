@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- PIR and RCWL-0516: `~/presence` (latched, on change) that stays on until there has been no
+  motion for `hold_time` s, with an optional false-trigger filter (`trigger_count` onsets within
+  `trigger_window`). New `presence.py`. Both nodes: `mock_hardware` with a simulated passer-by
+  (PIR's mock pins never triggered), and a missing GPIO stops the node with a clear error
+  (RCWL-0516 used to keep running without a publisher).
 ### Sensor health on /diagnostics and threshold alerts
 - All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
   with no code in the nodes:
