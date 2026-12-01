@@ -12,10 +12,10 @@ import time
 
 import rclpy
 from geometry_msgs.msg import Point, PointStamped, Pose, PoseArray
-from rclpy.node import Node
 from std_msgs.msg import Bool, Float32, Int32
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.sensor_node import SensorNode
 from xpi_sensors import hlk_radar
 
 MODELS = {'ld2450': hlk_radar.LD2450_BAUD, 'ld6004': hlk_radar.LD6004_BAUD}
@@ -53,7 +53,7 @@ class _SerialRadar:
         self.port.close()
 
 
-class MmwaveRadarNode(Node):
+class MmwaveRadarNode(SensorNode):
     def __init__(self):
         super().__init__('mmwave_radar_node')
 
