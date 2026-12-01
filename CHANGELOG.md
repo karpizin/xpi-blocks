@@ -79,6 +79,12 @@
   `automatic_self_calibration` on/off, forced recalibration on `~/calibrate`, altitude and
   ambient-pressure compensation (`pressure_topic` for a live barometer). The node polls data-ready
   and publishes only new samples; reads use plain I2C transfers with CRC checks. New `scd4x.py`.
+
+- BME280 / BME680: `~/altitude` (barometric, from `sea_level_pressure` in hPa), `~/dew_point`
+  (Magnus) and `~/set_altitude` (a known altitude sets the sea-level pressure). New
+  `atmosphere.py`. BME280 reads its data registers in one burst (byte-by-byte reads could mix two
+  measurements). BME680: `mock_hardware`, and a missing sensor now stops the node with a clear
+  error instead of leaving it running without a timer.
 ### Sensor health on /diagnostics and threshold alerts
 - All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
   with no code in the nodes:
