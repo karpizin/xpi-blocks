@@ -137,33 +137,49 @@ public:
 
   // Averages the next tare_samples readings into the zero offset; false on timeout.
   bool tare(std::chrono::milliseconds timeout);
+  // With `weight` (in the unit ~/weight should have) on the scale: averages the next
+  // tare_samples readings and sets reference_unit = (mean - offset) / weight. The message
+  // says what happened. Needs a tare first.
+  bool calibrate(double weight, std::chrono::milliseconds timeout, std::string & message);
+  double offset() const;
+  double reference_unit() const;
   const Hx711 * adc() const {return adc_.get();}
 
 private:
   void run();
   bool read_one(int32_t & raw);
+  // Waits for the mean of the next tare_samples readings; false on timeout / shutdown.
+  bool measure(std::chrono::milliseconds timeout, double & mean);
+  bool load_calibration();
+  void save_calibration();
 
   std::shared_ptr<GpioChip> chip_;
   std::unique_ptr<Hx711> adc_;   // null in mock mode
   bool mock_ = false;
-  double ref_unit_ = 1.0;
   int average_ = 1;
   int tare_samples_ = 15;
   int rt_priority_ = 50;
   int64_t period_ns_ = 0;
+  std::string calibration_file_;   // empty: nothing saved
 
-  std::mutex mu_;
+  mutable std::mutex mu_;
   std::condition_variable cv_;
   bool running_ = true;
-  int tare_left_ = 0;
-  double tare_sum_ = 0.0;
+  // averaging of the next readings, for a tare or a calibration
+  int collect_left_ = 0;
+  double collect_sum_ = 0.0;
+  double collect_mean_ = 0.0;
+  bool collect_is_start_tare_ = false;   // tare_on_start: apply without anyone waiting
+  uint64_t collect_done_ = 0;            // counts finished averages
   double offset_ = 0.0;
+  double ref_unit_ = 1.0;
   bool have_offset_ = false;
   std::thread thread_;
 
   rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr raw_pub_;
   rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr weight_pub_;
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr tare_srv_;
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr calibrate_srv_;
 };
 
 class Ld19Node : public rclcpp::Node

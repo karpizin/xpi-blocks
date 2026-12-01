@@ -49,12 +49,30 @@ guarantee the timing.
     ros2 topic echo /hx711/weight
     ```
 
-## ⚖️ Calibration
-To get weight in grams/kg, you must find your **Reference Unit**:
-1. Run the node and observe raw values.
-2. Place a known weight (e.g., 500g) on the scale.
-3. Calculate: `reference_unit = (Measured Raw Value - Tare Value) / Known Weight`.
-4. Pass this value as a parameter to the node.
+## ⚖️ Calibration (once, saved)
+The node measures the zero offset (tare) and the scale factor (`reference_unit`, raw counts per
+unit of weight) itself and saves both to `calibration_file`; at the next start they are loaded,
+so the scale weighs correctly right away.
+
+1.  Empty scale, then tare:
+    ```bash
+    ros2 service call /hx711/tare std_srvs/srv/Trigger {}
+    ```
+2.  Put a known weight on it and tell the node how much it is, in the unit you want `~/weight` in
+    (here 500 → grams), then calibrate:
+    ```bash
+    ros2 param set /hx711 calibration_weight 500.0
+    ros2 service call /hx711/calibrate std_srvs/srv/Trigger {}
+    ```
+    The answer shows the new `reference_unit`. (Or start with `calibration_weight:=500.0`.)
+3.  Done: `~/weight` reads 500. Both values are in `~/.config/xpi/hx711_calibration.yaml`.
+
+The heavier the calibration weight (up to the load cell's rating), the more precise the scale.
+`~/calibrate` refuses without a tare or when the reading did not change (nothing on the scale).
+
+**Tare at start or not:** with `tare_on_start:=true` (default) the zero is measured again at
+every start — the scale must be empty then. For a scale that carries a load when the robot starts
+(a bin, a hopper), use `tare_on_start:=false`: the saved zero is used.
 
 ## 📊 Published Topics
 *   `~/weight` ([std_msgs/Float32](http://docs.ros.org/en/api/std_msgs/html/msg/Float32.html)): Calculated weight based on reference unit.
@@ -68,13 +86,23 @@ To get weight in grams/kg, you must find your **Reference Unit**:
 | :--- | :--- | :--- |
 | `data_pin` / `clock_pin` | `5` / `6` | GPIO (BCM) of DOUT and PD_SCK. |
 | `gain` | `128` | `128` or `64` (channel A), `32` (channel B). |
-| `reference_unit` | `1.0` | Raw counts per unit of weight (see Calibration). |
+| `reference_unit` | `1.0` | Raw counts per unit of weight; a saved calibration replaces it (see Calibration). |
+| `calibration_file` | `~/.config/xpi/hx711_calibration.yaml` | Zero offset and `reference_unit`, saved after `~/tare` and `~/calibrate`, loaded at start. Empty = never saved or loaded. |
+| `calibration_weight` | `0.0` | Known weight for `~/calibrate`, in the unit `~/weight` should have. Can be set at run time. |
 | `publish_rate` | `5.0` | Hz. The HX711 converts at 10 samples/s (RATE pin low) or 80 (high). |
 | `average` | `1` | Readings averaged per published value. |
 | `tare_samples` | `15` | Values averaged for the zero offset. |
-| `tare_on_start` | `true` | Tare when the node starts (the scale must be empty). |
+| `tare_on_start` | `true` | Tare when the node starts (the scale must be empty); `false` keeps the saved zero. |
 | `rt_priority` | `50` | SCHED_FIFO priority of the reading thread, `0` = normal scheduler. |
 | `gpio_chip` | `""` | gpiochip; empty = the Raspberry Pi header chip. |
 | `mock_hardware` | `false` | Simulated readings. |
 
-The `~/tare` service answers once the new offset is measured (about `tare_samples` readings).
+## 🛠 Services
+*   `~/tare` (`std_srvs/Trigger`): zero offset from the next `tare_samples` readings; saved.
+*   `~/calibrate` (`std_srvs/Trigger`): `reference_unit` from the next `tare_samples` readings with
+    `calibration_weight` on the scale; saved.
+
+Both answer once the readings are taken (about `tare_samples` readings).
+
+In Docker, mount the calibration folder (e.g. `-v ~/.config/xpi:/root/.config/xpi`) so it
+survives a new container.
