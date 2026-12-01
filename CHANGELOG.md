@@ -95,6 +95,15 @@
 - HC-SR04 (`sonar_node`): speed of sound from the air temperature — `temperature` parameter,
   `temperature_topic` and `humidity_topic` (gpiozero assumed 343.26 m/s, a 2.5 % error at 5 °C).
   README wiring table fixed (Trig pin).
+
+- VL53L1X: `distance_mode` (`short` / `medium` / `long`; replaces `mode`, whose 2 was medium rather
+  than long), `timing_budget_ms` with a matching inter-measurement period, region of interest
+  (`roi_width`, `roi_height`, `roi_center_x`, `roi_center_y`; `field_of_view` follows it),
+  `i2c_address`. Readings the sensor rejects are no longer published as distances: no target is
+  `+inf` (REP 117), other failures are dropped. A missing library or sensor stops the node
+  instead of silently switching to mock data.
+- Alerts: `+inf` / `-inf` now count as beyond the limits (only NaN keeps the state), so a cliff
+  sensor that loses the floor raises its `alert_above`. optical_flow ignores non-finite heights.
 ### Sensor health on /diagnostics and threshold alerts
 - All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
   with no code in the nodes:

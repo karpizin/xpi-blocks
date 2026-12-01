@@ -25,10 +25,15 @@ def test_threshold_below_and_both():
     assert band.describe() == '> 30 or < 10'
 
 
-def test_threshold_ignores_nan_and_inf():
+def test_threshold_nan_keeps_state_inf_is_beyond_limits():
     t = sh.Threshold(above=1)
     t.update(5)
-    assert t.update(math.nan) is True and t.update(math.inf) is True
+    assert t.update(math.nan) is True
+    assert t.update(0.5) is False
+    assert t.update(math.inf) is True                 # REP 117: no target within range
+    assert t.update(-math.inf) is False               # too close
+    low = sh.Threshold(below=0.1)
+    assert low.update(-math.inf) is True and low.update(math.inf) is False
 
 
 @pytest.mark.parametrize('kwargs,match', [({}, 'alert_above'),
