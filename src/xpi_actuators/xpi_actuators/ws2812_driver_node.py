@@ -1,8 +1,10 @@
 import json
+import time
 
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
+from sensor_msgs.msg import Image
 from std_msgs.msg import ColorRGBA, String, Float32
 
 from rcl_interfaces.msg import ParameterDescriptor  # not exported by rclpy.parameter
@@ -18,14 +20,24 @@ try:
     import spidev
 except ImportError:
     spidev = None
+try:
+    import numpy as np
+except ImportError:   # only needed for ~/set_frame
+    np = None
+
+FRAME_CHANNELS = {'rgb8': 3, 'bgr8': 3, 'rgba8': 4, 'bgra8': 4, 'mono8': 1}
 
 discard_strip = led_strips.discard_strip   # kept importable from here
 
 
 class WS2812DriverNode(Node):
     """
-    Addressable LED strips with the effect library: WS2812/SK6812 (RGB and RGBW, rpi_ws281x)
-    and APA102/SK9822 (SPI). See lib/led_strips.py.
+    Addressable LED strips and matrices with the effect library: WS2812/SK6812 (RGB and RGBW,
+    rpi_ws281x or SPI) and APA102/SK9822 (SPI). See lib/led_strips.py.
+
+    Matrix mode (matrix_width x matrix_height): effects run in reading order, and ~/set_frame
+    shows an image (scaled to the matrix) until frame_timeout passes without a new one.
+    max_current_ma dims frames whose estimated supply current is above the limit.
     """
 
     def __init__(self):
@@ -33,14 +45,15 @@ class WS2812DriverNode(Node):
 
         # 1. Hardware Parameters
         self.declare_parameter('strip_type', 'ws2812', ParameterDescriptor(
-            description='ws2812, sk6812_rgbw, apa102 or sk9822'))
+            description='ws2812, sk6812_rgbw, ws2812_spi, sk6812_rgbw_spi, apa102 or sk9822'))
         self.declare_parameter('color_order', '', ParameterDescriptor(
             description="Channel order of the chip, e.g. GRB, RGB, BGR; '' = usual for the type"))
         self.declare_parameter('white_mode', 'extract', ParameterDescriptor(
             description="RGBW: 'extract' lights the white LED with the grey part of a color, 'off' never"))
-        self.declare_parameter('spi_bus', 0)                # APA102/SK9822: /dev/spidev<bus>.<device>
+        self.declare_parameter('spi_bus', 0)                # SPI types: /dev/spidev<bus>.<device>
         self.declare_parameter('spi_device', 0)
-        self.declare_parameter('spi_speed_hz', 4000000)
+        self.declare_parameter('spi_speed_hz', 0, ParameterDescriptor(
+            description='SPI clock; 0 = usual for the type (APA102 4 MHz, WS2812 over SPI 2.4 MHz)'))
         self.declare_parameter('led_count', 30, ParameterDescriptor(description='Number of LED pixels'))
         self.declare_parameter('led_pin', 18, ParameterDescriptor(description='GPIO pin (PWM/PCM)'))
         self.declare_parameter('led_freq_hz', 800000)
@@ -51,6 +64,25 @@ class WS2812DriverNode(Node):
         self.declare_parameter('mock_hardware', False)
         self.declare_parameter('update_rate', 30.0)
         self.declare_parameter('beat_topic', '/audio/beat')   # beat_detector_node; '' = no audio sync
+        self.declare_parameter('max_current_ma', 0.0, ParameterDescriptor(
+            description='Supply current limit in mA (0 = none); frames above it are dimmed'))
+        self.declare_parameter('led_current_ma', 20.0, ParameterDescriptor(
+            description='Current of one color channel at full value (WS2812B: about 20 mA)'))
+        self.declare_parameter('led_idle_current_ma', 1.0, ParameterDescriptor(
+            description='Current of one dark LED (its controller)'))
+        self.declare_parameter('matrix_width', 0, ParameterDescriptor(
+            description='> 0: the strip is a matrix_width x matrix_height matrix (led_count follows)'))
+        self.declare_parameter('matrix_height', 0)
+        self.declare_parameter('matrix_start', 'top_left', ParameterDescriptor(
+            description='Corner where the data enters: top_left, top_right, bottom_left, bottom_right'))
+        self.declare_parameter('matrix_serpentine', True, ParameterDescriptor(
+            description='Every second row (column) runs back, as on most panels'))
+        self.declare_parameter('matrix_vertical', False, ParameterDescriptor(
+            description='The strip runs in columns instead of rows'))
+        self.declare_parameter('frame_topic', '~/set_frame', ParameterDescriptor(
+            description='sensor_msgs/Image shown on the matrix (e.g. /robot_face/eyes_image)'))
+        self.declare_parameter('frame_timeout', 2.0, ParameterDescriptor(
+            description='s without a frame before the effect comes back (0 = keep the last frame)'))
 
         # 2. Effect Parameters (Initial State)
         self.declare_parameter('initial_effect', 'solid', ParameterDescriptor(description='Startup effect name'))
@@ -68,6 +100,24 @@ class WS2812DriverNode(Node):
         if self.white_mode not in led_strips.WHITE_MODES:
             raise ValueError(f"white_mode must be 'extract' or 'off', not '{self.white_mode}'")
         self.led_count = self.get_parameter('led_count').value
+        mw = int(self.get_parameter('matrix_width').value)
+        mh = int(self.get_parameter('matrix_height').value)
+        self.matrix = None
+        if mw > 0 or mh > 0:
+            self.matrix = led_strips.MatrixLayout(
+                mw, mh, self.get_parameter('matrix_start').value,
+                bool(self.get_parameter('matrix_serpentine').value),
+                bool(self.get_parameter('matrix_vertical').value))
+            self.led_count = self.matrix.count
+        self.max_current = float(self.get_parameter('max_current_ma').value)
+        self.led_current = float(self.get_parameter('led_current_ma').value)
+        self.idle_current = float(self.get_parameter('led_idle_current_ma').value)
+        if self.max_current < 0 or self.led_current <= 0 or self.idle_current < 0:
+            raise ValueError('max_current_ma must be >= 0, led_current_ma > 0, led_idle_current_ma >= 0')
+        if 0 < self.max_current <= self.idle_current * self.led_count:
+            raise ValueError(f'max_current_ma ({self.max_current}) is not above the idle current of '
+                             f'{self.led_count} dark LEDs ({self.idle_current * self.led_count} mA)')
+        self.frame_timeout = float(self.get_parameter('frame_timeout').value)
         self.led_pin = self.get_parameter('led_pin').value
         self.led_freq_hz = self.get_parameter('led_freq_hz').value
         self.led_dma = self.get_parameter('led_dma').value
@@ -98,6 +148,16 @@ class WS2812DriverNode(Node):
         self.create_subscription(Float32, '~/set_speed', self.cb_set_speed, 10)
         self.create_subscription(ColorRGBA, '~/set_color', self.cb_set_color, 10)
         
+        # Matrix frames
+        self.frame, self.frame_time = None, 0.0
+        if self.matrix is not None:
+            self.create_subscription(Image, self.get_parameter('frame_topic').value,
+                                     self.cb_frame, 2)
+
+        # Estimated supply current, about once per second
+        self.current_pub = self.create_publisher(Float32, '~/current_ma', 10)
+        self.frames_shown = 0
+
         # Audio Sync
         beat_topic = self.get_parameter('beat_topic').value
         if beat_topic:
@@ -110,7 +170,10 @@ class WS2812DriverNode(Node):
         
         # Timer
         self.timer = self.create_timer(1.0 / self.update_rate, self.update_loop)
-        self.get_logger().info(f'WS2812: Ready. Effect: {self.current_effect}, Speed: {self.effect_speed}')
+        shape = f'{self.matrix.width}x{self.matrix.height} matrix, ' if self.matrix else ''
+        limit = f', limit {self.max_current:g} mA' if self.max_current else ''
+        self.get_logger().info(f'WS2812: Ready. {shape}Effect: {self.current_effect}, '
+                               f'Speed: {self.effect_speed}{limit}')
 
     def cb_beat(self, msg):
         """External trigger from audio analyzer."""
@@ -144,24 +207,39 @@ class WS2812DriverNode(Node):
         # self.current_effect = 'solid' 
 
     def _open_strip(self):
-        rgbw = self.strip_type == 'sk6812_rgbw'
+        rgbw = self.strip_type in led_strips.RGBW_TYPES
         if self.mock_mode:
             self.get_logger().warn(f'LED strip: Running in MOCK mode ({self.strip_type}).')
             return led_strips.MockStrip(self.led_count, rgbw=rgbw, white_mode=self.white_mode)
-        if self.strip_type in ('apa102', 'sk9822'):
+        if self.strip_type in led_strips.SPI_TYPES:
             bus, dev = self.get_parameter('spi_bus').value, self.get_parameter('spi_device').value
+            speed = int(self.get_parameter('spi_speed_hz').value) or \
+                led_strips.DEFAULT_SPI_SPEED[self.strip_type]
             what = f'{self.strip_type.upper()} strip on /dev/spidev{bus}.{dev}'
+            onewire = self.strip_type in ('ws2812_spi', 'sk6812_rgbw_spi')
+            if onewire:            # refuse before touching SPI: a split frame would latch half of it
+                bufsiz = led_strips.spidev_bufsiz()
+                size = led_strips.Ws2812SpiStrip.frame_size(self.led_count, rgbw, speed)
+                if bufsiz is not None and size > bufsiz:
+                    raise ValueError(
+                        f'{self.led_count} LEDs need a {size}-byte SPI transfer, the spidev buffer is '
+                        f'{bufsiz} bytes: add spidev.bufsiz={1 << (size - 1).bit_length()} to '
+                        f'/boot/firmware/cmdline.txt and reboot')
             if spidev is None:
                 hardware_unavailable(self, f'{what}: the spidev library is not installed (pip install spidev)')
             try:
                 spi = spidev.SpiDev()
                 spi.open(bus, dev)
-                spi.max_speed_hz = int(self.get_parameter('spi_speed_hz').value)
+                spi.max_speed_hz = speed
                 spi.mode = 0
             except Exception as e:
                 hardware_unavailable(self, what, e)
-            strip = led_strips.Apa102Strip(self.led_count, bus, dev, None, self.color_order,
-                                           self.led_brightness, spi=spi)
+            if onewire:
+                strip = led_strips.Ws2812SpiStrip(self.led_count, bus, dev, speed, self.color_order,
+                                                  rgbw, self.white_mode, self.led_brightness, spi=spi)
+            else:
+                strip = led_strips.Apa102Strip(self.led_count, bus, dev, None, self.color_order,
+                                               self.led_brightness, spi=spi)
         else:
             what = f'{self.strip_type.upper()} strip on GPIO {self.led_pin}'
             if rpi_ws281x is None:
@@ -177,8 +255,76 @@ class WS2812DriverNode(Node):
         self.get_logger().info(f'LED strip: {self.led_count} x {self.strip_type} ({self.color_order}) - {what}.')
         return strip
 
+    def cb_frame(self, msg):
+        """An image for the matrix: rgb8, bgr8, rgba8, bgra8 or mono8, any size (scaled)."""
+        try:
+            self.frame = self.image_to_pixels(msg)
+        except ValueError as e:
+            self.get_logger().warning(f'frame ignored: {e}', throttle_duration_sec=5.0)
+            return
+        self.frame_time = time.monotonic()
+
+    def image_to_pixels(self, msg):
+        if np is None:
+            raise ValueError('numpy is not installed')
+        ch = FRAME_CHANNELS.get(msg.encoding)
+        if ch is None:
+            raise ValueError(f"encoding '{msg.encoding}' not supported "
+                             f"({', '.join(FRAME_CHANNELS)})")
+        h, w = msg.height, msg.width
+        if h == 0 or w == 0 or msg.step < w * ch or len(msg.data) < h * msg.step:
+            raise ValueError(f'{w}x{h} {msg.encoding} image with step {msg.step} and '
+                             f'{len(msg.data)} bytes is inconsistent')
+        img = np.frombuffer(bytes(msg.data[:h * msg.step]), np.uint8).reshape(h, msg.step)
+        img = img[:, :w * ch].reshape(h, w, ch).astype(np.float32)
+        if msg.encoding == 'mono8':
+            img = np.repeat(img, 3, axis=2)
+        elif msg.encoding.startswith('bgr'):
+            img = img[:, :, 2::-1]
+        else:
+            img = img[:, :, :3]
+        # box average onto the matrix (each LED gets the mean of its block; up-scaling repeats)
+        mw, mh = self.matrix.width, self.matrix.height
+        ys = np.minimum(np.arange(mh + 1) * h // mh, h)
+        xs = np.minimum(np.arange(mw + 1) * w // mw, w)
+        rows = []
+        for j in range(mh):
+            y0, y1 = ys[j], max(ys[j + 1], ys[j] + 1)
+            row = []
+            for i in range(mw):
+                x0, x1 = xs[i], max(xs[i + 1], xs[i] + 1)
+                r, g, b = img[y0:y1, x0:x1].reshape(-1, 3).mean(axis=0)
+                row.append((int(r), int(g), int(b)))
+            rows.append(row)
+        return self.matrix.to_strip(rows)
+
+    def _frame_active(self):
+        if self.frame is None:
+            return False
+        if self.frame_timeout > 0 and time.monotonic() - self.frame_time > self.frame_timeout:
+            self.frame = None
+            return False
+        return True
+
     def update_loop(self):
-        pixels = self.effects_lib.update(self.current_effect, self.current_color, self.effect_speed)
+        if self.matrix is not None and self._frame_active():
+            pixels = self.frame
+        else:
+            pixels = self.effects_lib.update(self.current_effect, self.current_color, self.effect_speed)
+            if self.matrix is not None:      # effects run in reading order, not along the snake
+                rows = [pixels[y * self.matrix.width:(y + 1) * self.matrix.width]
+                        for y in range(self.matrix.height)]
+                pixels = self.matrix.to_strip(rows)
+        wanted = led_strips.estimate_current_ma(pixels, self.led_current, self.idle_current,
+                                                 self.led_brightness)
+        pixels, current = led_strips.limit_current(
+            pixels, self.max_current, self.led_current, self.idle_current, self.led_brightness)
+        if current < wanted:
+            self.get_logger().info(f'LED frame dimmed: {wanted:.0f} mA estimated, limit '
+                                   f'{self.max_current:g} mA', throttle_duration_sec=30.0)
+        self.frames_shown += 1
+        if self.frames_shown % max(1, int(round(self.update_rate))) == 0:
+            self.current_pub.publish(Float32(data=float(current)))
         try:
             self.strip.show(pixels)
         except OSError as e:     # SPI write failed: report, keep animating
