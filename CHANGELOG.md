@@ -75,6 +75,10 @@
   instead of byte-by-byte reads that dropped frames whenever 128 bytes had piled up.
 - `SensorNode.expect_data_every()`: a duty-cycled node tells the diagnostics its interval.
 
+- SCD4x: `measurement_mode` (`periodic`, `low_power` every 30 s, `single_shot` on SCD41),
+  `automatic_self_calibration` on/off, forced recalibration on `~/calibrate`, altitude and
+  ambient-pressure compensation (`pressure_topic` for a live barometer). The node polls data-ready
+  and publishes only new samples; reads use plain I2C transfers with CRC checks. New `scd4x.py`.
 ### Sensor health on /diagnostics and threshold alerts
 - All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
   with no code in the nodes:
