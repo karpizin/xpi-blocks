@@ -1,4 +1,3 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Int32MultiArray
 from geometry_msgs.msg import TwistStamped, Point
@@ -6,6 +5,7 @@ from sensor_msgs.msg import Range
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 # Try to import the hardware library
 try:
@@ -123,15 +123,7 @@ class OpticalFlowNode(Node):
             self.get_logger().error(f'Error reading PMW3901: {e}')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = OpticalFlowNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(OpticalFlowNode, args)
 
 if __name__ == '__main__':
     main()

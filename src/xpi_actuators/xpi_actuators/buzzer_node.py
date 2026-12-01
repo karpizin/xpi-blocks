@@ -1,4 +1,3 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, String
 from gpiozero import Buzzer, TonalBuzzer, Device
@@ -6,6 +5,7 @@ from gpiozero.tones import Tone
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 import time
 import threading
+from xpi_commons.run import run_node
 
 class BuzzerNode(Node):
     """
@@ -166,16 +166,7 @@ class BuzzerNode(Node):
             self._silence()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BuzzerNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.stop_requested = True
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(BuzzerNode, args, cleanup=lambda node: setattr(node, 'stop_requested', True))
 
 if __name__ == '__main__':
     main()

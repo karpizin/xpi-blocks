@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor
 from geometry_msgs.msg import Twist
 from sensor_msgs.msg import Joy
 from std_msgs.msg import Bool, Float32, Int32
+from xpi_commons.run import run_node
 
 class JoyMapperNode(Node):
     def __init__(self):
@@ -196,15 +196,7 @@ class JoyMapperNode(Node):
         self.prev_buttons = list(msg.buttons)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = JoyMapperNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(JoyMapperNode, args)
 
 if __name__ == '__main__':
     main()

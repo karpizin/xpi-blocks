@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor
 from std_msgs.msg import Float32
@@ -9,6 +8,7 @@ import os
 from xpi_commons.hardware import hardware_unavailable
 
 from xpi_actuators.motor_safety import DEFAULT_CMD_TIMEOUT_S, CommandWatchdog, sanitize_speed
+from xpi_commons.run import run_node
 
 class VNH2SP30Node(Node):
     """
@@ -140,15 +140,7 @@ class VNH2SP30Node(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = VNH2SP30Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(VNH2SP30Node, args)
 
 if __name__ == '__main__':
     main()

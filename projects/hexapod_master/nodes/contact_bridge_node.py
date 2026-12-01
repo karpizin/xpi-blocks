@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from gazebo_msgs.msg import ContactsState
 from geometry_msgs.msg import Point
+from xpi_commons.run import run_node
 
 class ContactBridgeNode(Node):
     """
@@ -45,15 +45,7 @@ class ContactBridgeNode(Node):
             self.feedback_pub.publish(feedback)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ContactBridgeNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(ContactBridgeNode, args)
 
 if __name__ == '__main__':
     main()

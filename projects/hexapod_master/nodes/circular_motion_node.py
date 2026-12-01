@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Float32
+from xpi_commons.run import run_node
 
 class CircularMotionNode(Node):
     """
@@ -61,15 +61,7 @@ class CircularMotionNode(Node):
         self.cmd_pub.publish(msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = CircularMotionNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(CircularMotionNode, args)
 
 if __name__ == '__main__':
     main()

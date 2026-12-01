@@ -7,6 +7,7 @@ import pyaudio
 import threading
 import time
 from faster_whisper import WhisperModel
+from xpi_commons.run import run_node
 
 class WhisperSttNode(Node):
     """
@@ -111,15 +112,7 @@ class WhisperSttNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = WhisperSttNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(WhisperSttNode, args)
 
 if __name__ == '__main__':
     main()

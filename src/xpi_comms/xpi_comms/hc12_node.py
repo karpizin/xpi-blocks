@@ -1,10 +1,10 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 import serial
 import time
 from gpiozero import OutputDevice, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
+from xpi_commons.run import run_node
 
 class HC12Node(Node):
     def __init__(self):
@@ -103,16 +103,7 @@ class HC12Node(Node):
         return clean_resp
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = HC12Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.ser.close()
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(HC12Node, args, cleanup=lambda node: node.ser.close())
 
 if __name__ == '__main__':
     main()

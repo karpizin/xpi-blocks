@@ -7,11 +7,11 @@ wheel slip is not seen, so the error grows with distance (fuse with an IMU for l
 """
 import math
 
-import rclpy
 from geometry_msgs.msg import Quaternion, TransformStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from std_msgs.msg import Int32
+from xpi_commons.run import run_node
 
 INT32_SPAN = 1 << 32
 
@@ -129,15 +129,7 @@ class DiffDriveOdometryNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = DiffDriveOdometryNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(DiffDriveOdometryNode, args)
 
 
 if __name__ == '__main__':

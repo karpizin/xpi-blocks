@@ -2,10 +2,10 @@
 from apds9960.const import APDS9960_DIR_UP, APDS9960_DIR_DOWN, APDS9960_DIR_LEFT, APDS9960_DIR_RIGHT, APDS9960_DIR_NEAR, APDS9960_DIR_FAR
 from apds9960 import APDS9960
 import smbus2
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String, ColorRGBA
 from sensor_msgs.msg import Range
+from xpi_commons.run import run_node
 
 class APDS9960Node(SensorNode):
     def __init__(self):
@@ -123,15 +123,7 @@ class APDS9960Node(SensorNode):
         return None
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = APDS9960Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(APDS9960Node, args)
 
 if __name__ == '__main__':
     main()

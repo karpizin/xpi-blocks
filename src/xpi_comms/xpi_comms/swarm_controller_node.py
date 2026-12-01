@@ -3,13 +3,13 @@
 Simple Swarm Controller.
 Adjusts local robot instructions based on neighbor telemetry.
 """
-import rclpy
 from rclpy.node import Node
 import json
 import math
 from sensor_msgs.msg import NavSatFix, NavSatStatus
 from std_msgs.msg import String
 from geometry_msgs.msg import Twist # For velocity/heading control
+from xpi_commons.run import run_node
 
 class SwarmControllerNode(Node):
     def __init__(self):
@@ -81,15 +81,7 @@ class SwarmControllerNode(Node):
         self.pub_cmd_vel.publish(msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = SwarmControllerNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(SwarmControllerNode, args)
 
 if __name__ == '__main__':
     main()

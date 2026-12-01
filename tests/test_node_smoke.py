@@ -40,6 +40,11 @@ STUBBED_ROOTS = {m.split('.')[0] for m in sys.modules if m.split('.')[0] in (
     'rclpy', 'std_msgs', 'sensor_msgs', 'geometry_msgs', 'nav_msgs', 'std_srvs', 'diagnostic_msgs',
     'visualization_msgs', 'trajectory_msgs', 'rcl_interfaces', 'builtin_interfaces',
     'example_interfaces', 'ament_index_python', 'cv_bridge')}
+# Nodes that refuse their default configuration on purpose (run_node logs it and exits 1):
+# start them in a mode that needs nothing.
+MODULE_OVERRIDES = {
+    'xpi_navigation.ble_slam_node': {'mode': 'MAPPING'},   # LOCALIZATION needs a beacons file
+}
 MOCK_OVERRIDES = {'mock_hardware': True, 'use_mock': True, 'simulate': True,
                   # dummy credentials: LLM clients only need a key to be constructed (no network
                   # at start-up); telegram stays empty so the bot does not try to connect
@@ -158,7 +163,12 @@ def _run_main(func):
 
     def target():
         try:
-            func()
+            rc = func()
+            if rc not in (0, None):
+                # run_node() reports a node that could not start by its exit code; the
+                # exception behind it is what the tests judge
+                from xpi_commons import run
+                box['exc'] = run.last_error or SystemExit(rc)
         except SystemExit as e:  # some mains call sys.exit()
             if e.code not in (0, None):
                 box['exc'] = e
@@ -182,6 +192,7 @@ def _dummy_credentials(monkeypatch):
 def _start(ros, module_name, func_name):
     """Import and run main(). Returns the result dict or calls pytest.skip()."""
     ros.OVERRIDES.update(MOCK_OVERRIDES)
+    ros.OVERRIDES.update(MODULE_OVERRIDES.get(module_name, {}))
     sys.modules.pop(module_name, None)
     try:
         module = importlib.import_module(module_name)

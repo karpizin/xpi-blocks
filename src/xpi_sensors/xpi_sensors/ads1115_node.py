@@ -3,13 +3,13 @@ import struct
 import threading
 import time
 
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32, Float32MultiArray
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
+from xpi_commons.run import run_node
 
 class ADS1115Node(SensorNode):
     """
@@ -225,15 +225,7 @@ class ADS1115Node(SensorNode):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ADS1115Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(ADS1115Node, args)
 
 if __name__ == '__main__':
     main()

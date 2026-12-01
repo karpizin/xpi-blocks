@@ -3,9 +3,9 @@ import time
 import board
 import adafruit_sgp30
 
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Int32, Float32MultiArray
+from xpi_commons.run import run_node
 
 class SGP30Node(SensorNode):
     """
@@ -73,15 +73,7 @@ class SGP30Node(SensorNode):
             self.get_logger().warning(f"Error reading SGP30: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = SGP30Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(SGP30Node, args)
 
 if __name__ == '__main__':
     main()

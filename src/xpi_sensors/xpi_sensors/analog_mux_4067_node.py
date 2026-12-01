@@ -1,9 +1,9 @@
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Int32
 from gpiozero import DigitalOutputDevice, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
+from xpi_commons.run import run_node
 
 class AnalogMux4067Node(SensorNode):
     """
@@ -75,15 +75,7 @@ class AnalogMux4067Node(SensorNode):
         self.get_logger().info(f"Switched to analog channel {channel} (Binary: {bin(channel)[2:].zfill(4)})")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = AnalogMux4067Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(AnalogMux4067Node, args)
 
 if __name__ == '__main__':
     main()

@@ -7,6 +7,7 @@ from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor  # not exported by rclpy.parameter
 
 from std_msgs.msg import String, UInt8MultiArray
+from xpi_commons.run import run_node
 
 class SerialBridgeNode(Node):
     """
@@ -152,15 +153,7 @@ class SerialBridgeNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = SerialBridgeNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(SerialBridgeNode, args)
 
 if __name__ == '__main__':
     main()

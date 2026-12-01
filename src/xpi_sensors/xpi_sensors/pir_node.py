@@ -1,13 +1,12 @@
 """PIR motion sensor (HC-SR501, AM312, ...) on a GPIO: ~/motion and ~/presence with a hold time."""
 import time
 
-import rclpy
-from rclpy.executors import ExternalShutdownException
 from std_msgs.msg import Bool
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors.presence import PresenceOutput
+from xpi_commons.run import run_node
 
 
 class SimulatedMotion:
@@ -76,15 +75,7 @@ class PIRNode(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = PIRNode()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(PIRNode, args)
 
 
 if __name__ == '__main__':

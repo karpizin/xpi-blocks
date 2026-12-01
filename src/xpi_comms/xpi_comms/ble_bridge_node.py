@@ -3,7 +3,6 @@ import asyncio
 import threading
 import time
 
-import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 import math
@@ -18,6 +17,7 @@ from bless import (
 )
 
 from xpi_comms.ble_protocol import encode_telemetry, parse_command
+from xpi_commons.run import run_node
 
 # --- CONFIGURATION (UUIDs) ---
 # Generated UUIDs for XPI-Robot
@@ -236,15 +236,7 @@ class BLEBridgeNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BLEBridgeNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(BLEBridgeNode, args)
 
 
 if __name__ == '__main__':

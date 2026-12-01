@@ -1,5 +1,3 @@
-import rclpy
-from rclpy.executors import ExternalShutdownException
 
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Range, RelativeHumidity, Temperature
@@ -9,6 +7,7 @@ import math
 import os
 import time
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 
 GPIOZERO_SPEED_OF_SOUND = 343.26   # m/s, what gpiozero assumes (dry air at about 20 degC)
@@ -153,17 +152,7 @@ class SonarNode(SensorNode):
             self.get_logger().debug(f'Read error: {e}')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = SonarNode()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        if node.sensor:
-            node.sensor.close()
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(SonarNode, args, cleanup=lambda node: node.sensor and node.sensor.close())
 
 if __name__ == '__main__':
     main()

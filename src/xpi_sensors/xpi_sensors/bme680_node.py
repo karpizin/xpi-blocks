@@ -6,14 +6,13 @@ Uses adafruit-circuitpython-bme680 (via Blinka) on hardware; mock_hardware simul
 import math
 import time
 
-import rclpy
-from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import FluidPressure, RelativeHumidity, Temperature
 from std_msgs.msg import Float32
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors.atmosphere import STANDARD_SEA_LEVEL_HPA, DerivedOutputs
+from xpi_commons.run import run_node
 
 
 class _SimulatedBME680:
@@ -106,15 +105,7 @@ class BME680Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BME680Node()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(BME680Node, args)
 
 
 if __name__ == '__main__':

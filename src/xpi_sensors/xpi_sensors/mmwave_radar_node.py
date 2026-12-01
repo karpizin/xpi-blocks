@@ -10,13 +10,13 @@ the person steps back.
 import math
 import time
 
-import rclpy
 from geometry_msgs.msg import Point, PointStamped, Pose, PoseArray
 from std_msgs.msg import Bool, Float32, Int32
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors import hlk_radar
+from xpi_commons.run import run_node
 
 MODELS = {'ld2450': hlk_radar.LD2450_BAUD, 'ld6004': hlk_radar.LD6004_BAUD}
 
@@ -200,15 +200,7 @@ class MmwaveRadarNode(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MmwaveRadarNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(MmwaveRadarNode, args)
 
 
 if __name__ == '__main__':

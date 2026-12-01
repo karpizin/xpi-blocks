@@ -3,9 +3,9 @@ import sys
 import select
 import termios
 import tty
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Joy
+from xpi_commons.run import run_node
 
 # Key Mappings
 # WASD for Axes
@@ -111,17 +111,8 @@ CTRL-C to quit
         self.pub.publish(joy)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = KeyboardToJoyNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
-        # Restore terminal
-        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, node.settings)
+    return run_node(KeyboardToJoyNode, args,       # restore the terminal
+                    cleanup=lambda node: termios.tcsetattr(sys.stdin, termios.TCSADRAIN, node.settings))
 
 if __name__ == '__main__':
     main()

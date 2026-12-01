@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor
 from std_msgs.msg import String, Bool, Float32, Int32, Empty
@@ -10,6 +9,7 @@ import cv2
 import numpy as np
 from telegram import Update, ReplyKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, filters
+from xpi_commons.run import run_node
 
 class TelegramBotNode(Node):
     def __init__(self):
@@ -266,15 +266,7 @@ class TelegramBotNode(Node):
             self.get_logger().error(f'~/notify to {user_id} failed: {exc}')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TelegramBotNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(TelegramBotNode, args)
 
 if __name__ == '__main__':
     main()

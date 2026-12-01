@@ -8,6 +8,7 @@ from pyubx2 import UBXReader, UBXMessage
 import serial
 import threading
 import math
+from xpi_commons.run import run_node
 
 class GpsRtkNode(SensorNode):
     """
@@ -162,11 +163,7 @@ class GpsRtkNode(SensorNode):
         self.vel_pub.publish(msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = GpsRtkNode()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    return run_node(GpsRtkNode, args)
 
 if __name__ == '__main__':
     main()

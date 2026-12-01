@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `xpi_commons.run.run_node()` replaces the init / spin / shutdown boilerplate in the `main()` of
+  120 nodes (all packages and the hexapod project). Stopping a node from `ros2 launch` (SIGTERM)
+  no longer prints a traceback; missing hardware and invalid parameters end with one fatal line
+  and exit code 1 instead of a traceback; cleanup (closing a port, blanking the LCD1602 — before
+  only on Ctrl-C) also runs on SIGTERM and errors; no double `rclpy.shutdown()`. A test keeps
+  new nodes on it. `xpi_top` shuts down cleanly as well.
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5

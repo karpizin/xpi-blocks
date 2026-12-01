@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 import smbus2
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
+from xpi_commons.run import run_node
 
 class MAX44009Node(SensorNode):
     # Registers
@@ -67,15 +67,7 @@ class MAX44009Node(SensorNode):
             self.get_logger().warning(f"Error reading MAX44009: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MAX44009Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MAX44009Node, args)
 
 if __name__ == '__main__':
     main()

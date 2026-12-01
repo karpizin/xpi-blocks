@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Int32
 
 from xpi_commons.i2c_helper import get_smbus
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class I2CMuxNode(Node):
     """
@@ -99,15 +99,7 @@ class I2CMuxNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = I2CMuxNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(I2CMuxNode, args)
 
 if __name__ == '__main__':
     main()

@@ -10,6 +10,7 @@ import threading
 
 from xpi_actuators.motor_safety import DEFAULT_CMD_TIMEOUT_S, CommandWatchdog, sanitize_speed
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class L298DriverNode(Node):
     """
@@ -393,15 +394,7 @@ class MockPWMOutputDevice:
         self._value = val
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = L298DriverNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(L298DriverNode, args)
 
 if __name__ == '__main__':
     main()

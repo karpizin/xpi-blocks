@@ -2,9 +2,9 @@
 import board
 import adafruit_24lc32 as adafruit_eeprom
 
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import UInt8MultiArray
+from xpi_commons.run import run_node
 
 class EEPROMNode(Node):
     """
@@ -65,15 +65,7 @@ class EEPROMNode(Node):
             return None
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = EEPROMNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(EEPROMNode, args)
 
 if __name__ == '__main__':
     main()

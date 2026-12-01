@@ -1,4 +1,3 @@
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Bool, Int8MultiArray
@@ -7,6 +6,7 @@ from gpiozero.pins.mock import MockFactory, MockPWMPin
 import os
 import time
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class GPIODigitalInputNode(SensorNode):
     """
@@ -124,15 +124,7 @@ class MockInputDevice:
         pass
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = GPIODigitalInputNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(GPIODigitalInputNode, args)
 
 if __name__ == '__main__':
     main()

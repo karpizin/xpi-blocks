@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from sensor_msgs.msg import Joy
@@ -16,6 +15,7 @@ import math
 import secrets
 import time
 from urllib.parse import urlsplit
+from xpi_commons.run import run_node
 
 TOKEN_ENV = 'XPI_WEB_JOYSTICK_TOKEN'
 MAX_MESSAGE_BYTES = 1024   # a command is ~30 bytes of JSON
@@ -258,15 +258,7 @@ class WebJoystickNode(Node):
         self.pub_joy.publish(msg_joy)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = WebJoystickNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(WebJoystickNode, args)
 
 if __name__ == '__main__':
     main()

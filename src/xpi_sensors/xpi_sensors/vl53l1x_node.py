@@ -13,12 +13,11 @@ out of range) is published as +inf per REP 117, other failures are dropped.
 import math
 import time
 
-import rclpy
-from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import Range
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.sensor_node import SensorNode
+from xpi_commons.run import run_node
 
 DISTANCE_MODES = {'short': (1, 1.3), 'medium': (2, 3.0), 'long': (3, 4.0)}  # library code, max m
 MIN_BUDGET_MS = {'short': 20, 'medium': 33, 'long': 33}
@@ -183,15 +182,7 @@ class VL53L1XNode(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = VL53L1XNode()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(VL53L1XNode, args)
 
 
 if __name__ == '__main__':

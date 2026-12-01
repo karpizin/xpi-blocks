@@ -2,11 +2,11 @@
 import board
 import adafruit_tsl2591
 
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from std_msgs.msg import Float32
+from xpi_commons.run import run_node
 
 class TSL2591Node(SensorNode):
     """
@@ -107,15 +107,7 @@ class TSL2591Node(SensorNode):
             self.get_logger().warn(f"Error reading TSL2591: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TSL2591Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(TSL2591Node, args)
 
 if __name__ == '__main__':
     main()

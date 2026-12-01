@@ -1,4 +1,3 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32
 from gpiozero import PWMOutputDevice, DigitalOutputDevice, Device
@@ -7,6 +6,7 @@ import os
 
 from xpi_actuators.motor_safety import DEFAULT_CMD_TIMEOUT_S, CommandWatchdog, sanitize_speed
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class TB6612DriverNode(Node):
     """
@@ -203,15 +203,7 @@ class MockOutputDevice:
         pass
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TB6612DriverNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(TB6612DriverNode, args)
 
 if __name__ == '__main__':
     main()

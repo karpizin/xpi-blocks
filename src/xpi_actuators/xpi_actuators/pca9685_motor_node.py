@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32
 from xpi_commons.i2c_helper import get_smbus
 import time
 
 from xpi_actuators.motor_safety import DEFAULT_CMD_TIMEOUT_S, CommandWatchdog, sanitize_speed
+from xpi_commons.run import run_node
 
 class PCA9685MotorNode(Node):
     """
@@ -142,15 +142,7 @@ class PCA9685MotorNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = PCA9685MotorNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(PCA9685MotorNode, args)
 
 if __name__ == '__main__':
     main()

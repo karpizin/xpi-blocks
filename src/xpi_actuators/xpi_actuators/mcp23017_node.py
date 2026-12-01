@@ -1,8 +1,8 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Int32, String
 import time
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 # Try to import the hardware library
 try:
@@ -106,15 +106,7 @@ class MCP23017Node(Node):
             self.get_logger().error(f"Error reading inputs: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MCP23017Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MCP23017Node, args)
 
 if __name__ == '__main__':
     main()

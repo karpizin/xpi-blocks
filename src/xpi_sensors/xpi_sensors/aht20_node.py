@@ -1,4 +1,3 @@
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity
@@ -6,6 +5,7 @@ from xpi_commons.i2c_helper import get_smbus
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class AHT20Node(SensorNode):
     """
@@ -115,15 +115,7 @@ class AHT20Node(SensorNode):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = AHT20Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(AHT20Node, args)
 
 if __name__ == '__main__':
     main()

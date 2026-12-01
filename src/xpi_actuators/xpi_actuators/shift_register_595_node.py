@@ -1,8 +1,8 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Int32
 from gpiozero import DigitalOutputDevice, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
+from xpi_commons.run import run_node
 
 class ShiftRegister595Node(Node):
     """
@@ -59,15 +59,7 @@ class ShiftRegister595Node(Node):
         self.get_logger().debug(f"Shifted out: {bin(val)}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ShiftRegister595Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(ShiftRegister595Node, args)
 
 if __name__ == '__main__':
     main()

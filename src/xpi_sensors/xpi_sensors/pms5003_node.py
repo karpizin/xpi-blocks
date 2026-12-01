@@ -14,11 +14,11 @@ import math
 import struct
 import time
 
-import rclpy
 from std_msgs.msg import Bool, Float32, Float32MultiArray
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.sensor_node import SensorNode
+from xpi_commons.run import run_node
 
 HEADER = b'\x42\x4d'
 FRAME_LEN = 32
@@ -223,15 +223,7 @@ class PMS5003Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = PMS5003Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(PMS5003Node, args)
 
 
 if __name__ == '__main__':

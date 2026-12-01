@@ -2,9 +2,9 @@
 import board
 import adafruit_mcp4725
 
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32
+from xpi_commons.run import run_node
 
 class MCP4725Node(Node):
     """
@@ -64,15 +64,7 @@ class MCP4725Node(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MCP4725Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MCP4725Node, args)
 
 if __name__ == '__main__':
     main()

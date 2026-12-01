@@ -5,7 +5,6 @@ from pathlib import Path
 
 import time
 
-import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Point, Pose
 import yaml
@@ -17,6 +16,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 from body_kinematics import BodyKinematics
 from manipulator_kinematics import ManipulatorKinematics
 from interpolator import Interpolator
+from xpi_commons.run import run_node
 
 class HexapodBodyNode(Node):
     def __init__(self):
@@ -153,15 +153,7 @@ class HexapodBodyNode(Node):
             self.get_logger().warning(f'Body IK Error: {e}. Body pose might be too extreme.')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = HexapodBodyNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(HexapodBodyNode, args)
 
 if __name__ == '__main__':
     main()

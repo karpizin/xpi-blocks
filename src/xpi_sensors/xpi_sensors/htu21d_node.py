@@ -2,9 +2,9 @@
 import board
 import adafruit_htu21d
 
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity
+from xpi_commons.run import run_node
 
 class HTU21DNode(SensorNode):
     """
@@ -68,15 +68,7 @@ class HTU21DNode(SensorNode):
             self.get_logger().warning(f"Error reading HTU21D: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = HTU21DNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(HTU21DNode, args)
 
 if __name__ == '__main__':
     main()
