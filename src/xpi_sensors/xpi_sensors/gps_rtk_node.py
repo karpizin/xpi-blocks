@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import NavSatFix, NavSatStatus
 from geometry_msgs.msg import TwistWithCovarianceStamped
 from std_msgs.msg import String, Int32
@@ -9,7 +9,7 @@ import serial
 import threading
 import math
 
-class GpsRtkNode(Node):
+class GpsRtkNode(SensorNode):
     """
     ROS2 Driver for RTK-capable GPS modules (e.g. u-blox ZED-F9P).
     Handles high-precision positioning, RTCM correction injection, and velocity.

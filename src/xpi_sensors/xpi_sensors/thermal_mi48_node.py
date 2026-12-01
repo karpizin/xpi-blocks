@@ -10,7 +10,7 @@ import time
 
 import rclpy
 from geometry_msgs.msg import PointStamped
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Image, Temperature
 
 from xpi_commons.hardware import hardware_unavailable
@@ -41,7 +41,7 @@ class _SimulatedCamera:
         pass
 
 
-class ThermalMI48Node(Node):
+class ThermalMI48Node(SensorNode):
     def __init__(self):
         super().__init__('thermal_mi48_node')
 

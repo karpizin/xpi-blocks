@@ -7,7 +7,7 @@ import math
 import time
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from std_msgs.msg import Int32
 
@@ -36,7 +36,7 @@ class _SimulatedBus:
         return min(int(lux / veml7700.resolution(gain, it)), 0xFFFF)
 
 
-class VEML7700Node(Node):
+class VEML7700Node(SensorNode):
     def __init__(self):
         super().__init__('veml7700_node')
 

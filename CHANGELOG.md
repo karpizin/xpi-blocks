@@ -29,6 +29,25 @@
   releases by itself, unlike the emergency stop. Empty by default: nothing changes for existing
   setups.
 
+### Sensor health on /diagnostics and threshold alerts
+- All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
+  with no code in the nodes:
+  - **`/diagnostics`** (`diagnostic_msgs/DiagnosticArray`, once per second): OK while data comes;
+    WARN when the node logged warnings or errors in the last 10 s; ERROR when data stops (3x the
+    usual interval, at least 3 s, or `stale_timeout`) or never came. Values: rate per topic, time
+    since the last data, warning count, the last warning. Parameters `diagnostics`,
+    `diagnostics_period`, `stale_timeout`. RCWL-0516 and YAMNet publish on events and are never
+    stale.
+  - **Threshold alerts**: `alert_source` (a topic of the node, `topic.field` for messages with
+    several values), `alert_above`, `alert_below`, `alert_hysteresis` -> `~/alert`
+    (`std_msgs/Bool`) with every value; usable as a relay command or a cmd_vel_mux safety input.
+- Warnings are counted through a logger wrapper that registers itself with rclpy's list of
+  internal callers, so `throttle_duration_sec` and `once` still see the node's own call site.
+- `mcp_server_node` reads `/diagnostics`: `get_robot_state` has `sensor_health` (count of OK nodes,
+  and the ones that warn, fail or stopped reporting). New parameters `diagnostics_topic`,
+  `diagnostics_stale`.
+- Guide: `docs/SENSOR_DIAGNOSTICS.md`.
+
 ## 0.4.0 — 2026-12-01
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.4.0`. An MCP server for Claude and other MCP

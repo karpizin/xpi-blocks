@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Bool
 from gpiozero import DigitalInputDevice
 
-class RCWL0516Node(Node):
+class RCWL0516Node(SensorNode):
+    DIAGNOSTICS_EVENT_DRIVEN = True   # publishes only on change / detection
+
     def __init__(self):
         super().__init__('rcwl0516_node')
         

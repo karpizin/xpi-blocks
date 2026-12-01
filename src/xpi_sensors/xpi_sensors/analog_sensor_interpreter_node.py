@@ -1,12 +1,13 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32
 from sensor_msgs.msg import Temperature, Illuminance, Range, RelativeHumidity
 import json
 import math
 import numpy as np
 
-class AnalogSensorInterpreterNode(Node):
+class AnalogSensorInterpreterNode(SensorNode):
     """
     ROS2 Node that subscribes to ADS1115 voltage outputs and interprets them
     into physical units (e.g., Temperature, Current, Illuminance) based on

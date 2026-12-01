@@ -8,7 +8,7 @@ import math
 import time
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu, MagneticField, Temperature
 
 from xpi_commons.hardware import hardware_unavailable
@@ -70,7 +70,7 @@ class _SimulatedBus:
         return ([0, 0] + data + [0] * length)[:length]
 
 
-class BMI323Node(Node):
+class BMI323Node(SensorNode):
     def __init__(self):
         super().__init__('bmi323_node')
 

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32, Float32MultiArray
 import serial
 import struct
 import time
 from xpi_commons.hardware import hardware_unavailable
 
-class PMS5003Node(Node):
+class PMS5003Node(SensorNode):
     """
     ROS2 Node for Plantower PMS5003 / PMS7003 Particulate Matter Sensors.
     Reads PM1.0, PM2.5, and PM10 via UART (Serial).

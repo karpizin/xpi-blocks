@@ -1,5 +1,6 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu
 from geometry_msgs.msg import Vector3
 from std_msgs.msg import String
@@ -43,7 +44,7 @@ def imu_from_bno055(quat_wxyz, gyro, accel):
     return msg
 
 
-class BNO055Node(Node):
+class BNO055Node(SensorNode):
     """
     ROS2 Node for the BNO055 Intelligent IMU.
     Publishes orientation (Quaternions/Euler), angular velocity, and linear acceleration.

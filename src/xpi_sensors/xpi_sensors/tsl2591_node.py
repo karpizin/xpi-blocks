@@ -3,11 +3,12 @@ import board
 import adafruit_tsl2591
 
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from std_msgs.msg import Float32
 
-class TSL2591Node(Node):
+class TSL2591Node(SensorNode):
     """
     ROS2 Node for the TSL2591 High Dynamic Range Light Sensor.
     Publishes Illuminance (Lux) and Infrared level.

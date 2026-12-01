@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Image, PointCloud2, PointField, Range
 
 from xpi_commons.hardware import hardware_unavailable
@@ -48,7 +48,7 @@ class MockToF:
         pass
 
 
-class VL53LxCXNode(Node):
+class VL53LxCXNode(SensorNode):
     def __init__(self, sensor=None):
         super().__init__('vl53lxcx_node')
 

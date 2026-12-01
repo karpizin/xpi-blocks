@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 import time
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity
 
 # Try to import Adafruit DHT library
@@ -14,7 +15,7 @@ except (ImportError, NotImplementedError):
 
 from xpi_commons.hardware import hardware_unavailable
 
-class DHTNode(Node):
+class DHTNode(SensorNode):
     """
     ROS2 Node for DHT11 and DHT22 (AM2302) temperature and humidity sensors.
     Uses adafruit-circuitpython-dht library.

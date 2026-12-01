@@ -1,5 +1,5 @@
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Int32, Bool
 import usb.core
 import usb.util
@@ -8,7 +8,7 @@ import usb.util
 VID = 0x2886
 PID = 0x0018
 
-class RespeakerNode(Node):
+class RespeakerNode(SensorNode):
     def __init__(self):
         super().__init__('respeaker_node')
         

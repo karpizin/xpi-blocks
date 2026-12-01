@@ -4,10 +4,10 @@ import board
 import adafruit_ccs811
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32MultiArray, MultiArrayDimension, Int32
 
-class CCS811Node(Node):
+class CCS811Node(SensorNode):
     def __init__(self):
         super().__init__('ccs811_node')
         

@@ -3,10 +3,10 @@ import board
 from adafruit_as7341 import AS7341
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32MultiArray, MultiArrayDimension
 
-class AS7341Node(Node):
+class AS7341Node(SensorNode):
     def __init__(self):
         super().__init__('as7341_node')
         

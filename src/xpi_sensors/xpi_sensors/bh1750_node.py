@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 import smbus2
 import time
 
-class BH1750Node(Node):
+class BH1750Node(SensorNode):
     """
     ROS2 Driver for BH1750 Light Sensor via I2C.
     Publishes illuminance in Lux.

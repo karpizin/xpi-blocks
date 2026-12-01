@@ -1,11 +1,12 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32, String
 from xpi_commons.i2c_helper import get_smbus
 from xpi_commons.hardware import hardware_unavailable
 import time
 
-class WindVaneDigitalNode(Node):
+class WindVaneDigitalNode(SensorNode):
     """
     ROS2 Node for a Digital Wind Vane using AS5600 magnetic encoder.
     Reads absolute angle via I2C and publishes direction in degrees and cardinal points.

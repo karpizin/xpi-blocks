@@ -3,11 +3,11 @@ from apds9960.const import APDS9960_DIR_UP, APDS9960_DIR_DOWN, APDS9960_DIR_LEFT
 from apds9960 import APDS9960
 import smbus2
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String, ColorRGBA
 from sensor_msgs.msg import Range
 
-class APDS9960Node(Node):
+class APDS9960Node(SensorNode):
     def __init__(self):
         super().__init__('apds9960_node')
         

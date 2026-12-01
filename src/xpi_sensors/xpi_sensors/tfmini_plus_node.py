@@ -1,11 +1,12 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Range
 from std_msgs.msg import Int32
 import serial
 from xpi_commons.hardware import hardware_unavailable
 
-class TFminiPlusNode(Node):
+class TFminiPlusNode(SensorNode):
     """
     ROS2 Node for Benewake TFmini Plus LiDAR rangefinder.
     Communicates via UART.

@@ -1,5 +1,6 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, FluidPressure
 from xpi_commons.i2c_helper import get_smbus
 import time
@@ -7,7 +8,7 @@ import struct
 import math
 from xpi_commons.hardware import hardware_unavailable
 
-class BMP085Node(Node):
+class BMP085Node(SensorNode):
     """
     ROS2 Node for the BMP085/BMP180 environmental sensor.
     Reads temperature and pressure via I2C.

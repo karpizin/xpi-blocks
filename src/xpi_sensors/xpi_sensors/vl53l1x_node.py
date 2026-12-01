@@ -1,5 +1,6 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Range
 import time
 import math
@@ -12,7 +13,7 @@ try:
 except ImportError:
     HAS_HARDWARE = False
 
-class VL53L1XNode(Node):
+class VL53L1XNode(SensorNode):
     """
     ROS2 Node for the VL53L1X ToF distance sensor.
     Publishes sensor_msgs/Range.

@@ -38,6 +38,7 @@ from typing import Annotated
 
 import rclpy
 import rclpy.executors
+from diagnostic_msgs.msg import DiagnosticArray
 from geometry_msgs.msg import Twist
 from pydantic import Field
 from rclpy.node import Node
@@ -58,6 +59,7 @@ DEFAULT_TOOLS = ['get_robot_state', 'look']
 
 LED_EFFECT_RE = re.compile(r'[a-z0-9_]{1,40}')
 MAX_SAY_CHARS = 300
+HEALTH_LEVELS = {0: 'OK', 1: 'WARN', 2: 'ERROR', 3: 'STALE'}   # diagnostic_msgs/DiagnosticStatus
 
 
 class Refused(Exception):
@@ -100,6 +102,8 @@ class RobotBridge(Node):
         self.declare_parameter('scene_topic', '/vlm/scene_description')
         self.declare_parameter('look_timeout', 20.0)
         self.declare_parameter('battery_topic', '/ina219/battery_state')
+        self.declare_parameter('diagnostics_topic', '/diagnostics')        # sensor health ('' = off)
+        self.declare_parameter('diagnostics_stale', 5.0)                   # s without a report = node gone
         for param, topic in SENSOR_TOPIC_DEFAULTS.items():
             self.declare_parameter(param, topic)
         # abuse limits
@@ -143,6 +147,11 @@ class RobotBridge(Node):
             self.create_subscription(BatteryState, p('battery_topic'), self._on_battery, 10)
         if p('scene_topic'):
             self.create_subscription(String, p('scene_topic'), self._on_scene, 10)
+        self.health = {}                 # status name -> (level name, message, time)
+        self._health_lock = threading.Lock()
+        self.diagnostics_stale = max(1.0, float(p('diagnostics_stale')))
+        if p('diagnostics_topic'):
+            self.create_subscription(DiagnosticArray, p('diagnostics_topic'), self._on_diagnostics, 50)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.create_subscription(String, p('active_input_topic'),
                                  lambda m: setattr(self, 'active_input', m.data), latched)
@@ -171,6 +180,28 @@ class RobotBridge(Node):
     def _on_battery(self, msg):
         self.sensors['battery'] = {'voltage': round(msg.voltage, 2), 'current': round(msg.current, 3)}
 
+    def _on_diagnostics(self, msg):
+        now = time.monotonic()
+        with self._health_lock:
+            for st in msg.status:
+                level = st.level[0] if isinstance(st.level, (bytes, bytearray)) else int(st.level)
+                self.health[st.name] = (HEALTH_LEVELS.get(level, 'STALE'), st.message, now)
+
+    def sensor_health(self):
+        """Which nodes report problems: {'ok': n, 'problems': {name: 'ERROR: no data for 7 s'}}."""
+        now = time.monotonic()
+        ok, problems = 0, {}
+        with self._health_lock:
+            items = sorted(self.health.items())
+        for name, (level, message, seen) in items:
+            if now - seen > self.diagnostics_stale:
+                problems[name] = f'NO REPORT for {now - seen:.0f} s (node stopped?)'
+            elif level == 'OK':
+                ok += 1
+            else:
+                problems[name] = f'{level}: {message}'
+        return {'ok': ok, 'problems': problems}
+
     def _on_scene(self, msg):
         self.scene = msg.data
         self._scene_event.set()
@@ -183,6 +214,7 @@ class RobotBridge(Node):
             'active_drive_input': self.active_input,
             'moving': moving,
             'sensors': dict(self.sensors),
+            'sensor_health': self.sensor_health(),
             'last_scene': self.scene,
             'limits': {'max_linear_speed_m_s': self.max_linear,
                        'max_angular_speed_rad_s': self.max_angular,
@@ -361,7 +393,8 @@ You control a real robot. Its safety rules are enforced by this server, not by y
   going. People with the RC transmitter, gamepad or web joystick override you.
 - If anything looks unsafe, call `emergency_stop`. Only a person can release it; while it is
   active nothing moves and nothing is switched on.
-- `stop` ends the current motion. Call `get_robot_state` to see the e-stop, sensors and limits.
+- `stop` ends the current motion. Call `get_robot_state` to see the e-stop, sensors, their health
+  (`sensor_health.problems` names sensors that fail or stopped reporting) and limits.
 """
 
 

@@ -38,6 +38,9 @@ swarm         ─► cmd_vel/swarm    (40) ┘   cmd_vel_safe ─► diff_drive_
   ros2 run xpi_actuators cmd_vel_mux_node --ros-args \
       -p safety_inputs:="['radar:/mmwave_radar/stop:0.5']"
   ```
+  Any sensor node can feed one too: its `~/alert` turns a threshold on a value (a cliff
+  sensor's range, a bumper distance) into such a Bool — see
+  [sensor alerts](../../../docs/SENSOR_DIAGNOSTICS.md).
 * `~/estop_active` (Bool, latched) and `~/active_input` (String: `web`, `rc`, `none`, `estop`,
   `safety:<name>`) report the state.
 

@@ -21,6 +21,9 @@
 *   **Safe Motion by Default**: every velocity source (RC, gamepad, web, BLE, gestures, LLM agent)
     goes through [`cmd_vel_mux`](blocks/actuators/cmd_vel_mux/README.md) with priorities and a
     latched emergency stop (topic or GPIO button); the drive nodes listen only to its output.
+*   **Sensor Health and Alerts** ([guide](docs/SENSOR_DIAGNOSTICS.md)): every sensor node reports
+    OK / WARN / ERROR on `/diagnostics` (`rqt_robot_monitor`, and the MCP server tells the model),
+    and any of its values can drive a Bool alert with hysteresis (`alert_source`, `alert_above`).
 *   **Real-time C++ Nodes** ([`xpi_realtime`](src/xpi_realtime/README.md)): quadrature encoder,
     A4988/DRV8825 and ULN2003 steppers, HX711 and the LD19 LiDAR, on libgpiod with real-time threads.
 *   **ROS2 Hexapod Stack**: Inverse kinematics and gait generation, behind the same mux and e-stop.

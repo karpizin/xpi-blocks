@@ -8,7 +8,7 @@ import math
 import time
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import FluidPressure, RelativeHumidity, Temperature
 from std_msgs.msg import Int32
 
@@ -41,7 +41,7 @@ class _SimulatedBus:
         return stcc4.pack_words(words)[:n]
 
 
-class STCC4Node(Node):
+class STCC4Node(SensorNode):
     def __init__(self):
         super().__init__('stcc4_node')
 

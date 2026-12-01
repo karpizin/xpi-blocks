@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity
 import time
 try:
@@ -8,7 +8,7 @@ try:
 except ImportError:
     SMBus = None
 
-class HDC1080Node(Node):
+class HDC1080Node(SensorNode):
     def __init__(self):
         super().__init__('hdc1080_node')
         

@@ -1,12 +1,13 @@
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu, Temperature
 from xpi_commons.i2c_helper import get_smbus
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
 
-class MPU6050Node(Node):
+class MPU6050Node(SensorNode):
     """
     ROS2 Node for MPU6050 6-DOF IMU sensor.
     Reads accelerometer, gyroscope, and temperature via I2C.

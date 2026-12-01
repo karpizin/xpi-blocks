@@ -3,10 +3,10 @@ import board
 import adafruit_max1704x
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import BatteryState
 
-class MAX17048Node(Node):
+class MAX17048Node(SensorNode):
     def __init__(self):
         super().__init__('max17048_node')
         

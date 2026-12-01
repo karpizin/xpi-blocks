@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from xpi_commons.i2c_helper import get_smbus
 
-class TSL2561Node(Node):
+class TSL2561Node(SensorNode):
     def __init__(self):
         super().__init__('tsl2561_node')
 

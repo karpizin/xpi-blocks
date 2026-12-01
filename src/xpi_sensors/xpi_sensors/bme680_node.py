@@ -3,11 +3,12 @@ import board
 import adafruit_bme680
 
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity, FluidPressure
 from std_msgs.msg import Float32
 
-class BME680Node(Node):
+class BME680Node(SensorNode):
     """
     ROS2 Node for the BME680 environmental sensor.
     Reads temperature, humidity, pressure, and gas resistance via I2C using Adafruit library.

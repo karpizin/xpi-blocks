@@ -17,7 +17,7 @@ import time
 import rclpy
 from gpiozero import Device, DigitalInputDevice, DigitalOutputDevice
 from gpiozero.pins.mock import MockFactory, MockPWMPin
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import ColorRGBA, Int32MultiArray
 
 # S0, S1 for each output scaling (%)
@@ -26,7 +26,7 @@ SCALING = {2: (False, True), 20: (True, False), 100: (True, True)}
 FILTERS = (('red', False, False), ('green', True, True), ('blue', False, True), ('clear', True, False))
 
 
-class TCS3200Node(Node):
+class TCS3200Node(SensorNode):
 
     def __init__(self):
         super().__init__('tcs3200_node')

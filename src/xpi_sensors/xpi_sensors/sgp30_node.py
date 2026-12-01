@@ -4,10 +4,10 @@ import board
 import adafruit_sgp30
 
 import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Int32, Float32MultiArray
 
-class SGP30Node(Node):
+class SGP30Node(SensorNode):
     """
     ROS2 Driver for SGP30 Gas Sensor (TVOC and eCO2) via I2C.
     Highly reliable sensor for indoor air quality.

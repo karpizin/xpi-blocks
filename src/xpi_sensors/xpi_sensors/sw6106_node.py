@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import BatteryState
 import smbus2
 
-class SW6106Node(Node):
+class SW6106Node(SensorNode):
     """
     ROS2 Node for SW6106 Power Bank IC (found in Waveshare Battery HAT).
     I2C Address: 0x3C
