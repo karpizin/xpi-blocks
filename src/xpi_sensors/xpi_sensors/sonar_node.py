@@ -1,13 +1,23 @@
 import rclpy
+from rclpy.executors import ExternalShutdownException
 
 from xpi_commons.sensor_node import SensorNode
-from sensor_msgs.msg import Range
+from sensor_msgs.msg import Range, RelativeHumidity, Temperature
 from gpiozero import DistanceSensor, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 import math
 import os
 import time
 from xpi_commons.hardware import hardware_unavailable
+
+
+GPIOZERO_SPEED_OF_SOUND = 343.26   # m/s, what gpiozero assumes (dry air at about 20 degC)
+
+
+def speed_of_sound(temperature_c, relative_humidity=0.0):
+    """m/s in air: 331.4 + 0.606 T + 0.0124 RH[%]. Sound is ~0.17 %/degC faster, so a sonar
+    calibrated at 20 degC reads 2 m as 2.05 m at 5 degC and as 1.96 m at 35 degC."""
+    return 331.4 + 0.606 * temperature_c + 0.0124 * 100.0 * relative_humidity
 
 
 class _SimulatedDistanceSensor:
@@ -18,6 +28,7 @@ class _SimulatedDistanceSensor:
 
     def __init__(self, max_distance):
         self.max_distance = max_distance
+        self.speed_of_sound = GPIOZERO_SPEED_OF_SOUND
 
     @property
     def distance(self):
@@ -45,6 +56,9 @@ class SonarNode(SensorNode):
         self.declare_parameter('update_rate', 10.0)  # Hz
         self.declare_parameter('fov', 0.52) # ~30 degrees in radians
         self.declare_parameter('mock_hardware', False)
+        self.declare_parameter('temperature', 20.0)          # degC, until temperature_topic speaks
+        self.declare_parameter('temperature_topic', '')      # sensor_msgs/Temperature
+        self.declare_parameter('humidity_topic', '')         # sensor_msgs/RelativeHumidity, 0..1
 
         # 2. Config
         trig = self.get_parameter('trigger_pin').value
@@ -79,9 +93,38 @@ class SonarNode(SensorNode):
             self.get_logger().error(f'Failed to init sensor: {e}')
             self.sensor = None
 
-        # 4. Publisher & Timer
+        # 4. Speed of sound from the air temperature (and humidity)
+        self.air_temperature = float(self.get_parameter('temperature').value)
+        self.air_humidity = 0.0
+        if not -40.0 <= self.air_temperature <= 85.0:
+            raise ValueError(f'temperature must be -40..85 degC, got {self.air_temperature}')
+        self.apply_speed_of_sound()
+        self.get_logger().info(f'speed of sound {self.speed:.1f} m/s at {self.air_temperature:g} degC')
+        topic = self.get_parameter('temperature_topic').value
+        if topic:
+            self.create_subscription(Temperature, topic, self.on_temperature, 10)
+        topic = self.get_parameter('humidity_topic').value
+        if topic:
+            self.create_subscription(RelativeHumidity, topic, self.on_humidity, 10)
+
+        # 5. Publisher & Timer
         self.pub = self.create_publisher(Range, '~/range', 10)
         self.timer = self.create_timer(1.0 / rate, self.timer_callback)
+
+    def apply_speed_of_sound(self):
+        self.speed = speed_of_sound(self.air_temperature, self.air_humidity)
+        if self.sensor is not None and hasattr(self.sensor, 'speed_of_sound'):
+            self.sensor.speed_of_sound = self.speed      # gpiozero converts echo time with it
+
+    def on_temperature(self, msg):
+        if -40.0 <= msg.temperature <= 85.0:             # ignore NaN and broken readings
+            self.air_temperature = float(msg.temperature)
+            self.apply_speed_of_sound()
+
+    def on_humidity(self, msg):
+        if 0.0 <= msg.relative_humidity <= 1.0:
+            self.air_humidity = float(msg.relative_humidity)
+            self.apply_speed_of_sound()
 
     def timer_callback(self):
         if not self.sensor:
@@ -114,13 +157,13 @@ def main(args=None):
     node = SonarNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         if node.sensor:
             node.sensor.close()
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
 
 if __name__ == '__main__':
     main()

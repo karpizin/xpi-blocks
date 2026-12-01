@@ -46,6 +46,11 @@ def generate_launch_description():
             description='Frame ID for sensor_msgs messages'
         ),
         DeclareLaunchArgument(
+            'sea_level_pressure',
+            default_value='1013.25',
+            description='Sea-level pressure (QNH) in hPa for ~/altitude'
+        ),
+        DeclareLaunchArgument(
             'mock_hardware',
             default_value='false',
             description='Run in mock mode without real BME280 hardware'
@@ -64,6 +69,7 @@ def generate_launch_description():
                 'osrs_h': LaunchConfiguration('osrs_h'),
                 'mode': LaunchConfiguration('mode'),
                 'frame_id': LaunchConfiguration('frame_id'),
+                'sea_level_pressure': LaunchConfiguration('sea_level_pressure'),
                 'mock_hardware': LaunchConfiguration('mock_hardware')
             }],
             output='screen'

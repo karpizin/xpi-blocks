@@ -20,6 +20,12 @@ def generate_launch_description():
             default_value='1.0',
             description='Polling rate in Hz'
         ),
+        DeclareLaunchArgument(
+            'measure_interval',
+            default_value='0.0',
+            description='Seconds between measurements, sensor asleep in between; 0 = always on'
+        ),
+        DeclareLaunchArgument('mock_hardware', default_value='false'),
         
         Node(
             package='xpi_sensors',
@@ -29,6 +35,8 @@ def generate_launch_description():
                 'serial_port': LaunchConfiguration('serial_port'),
                 'baudrate': LaunchConfiguration('baudrate'),
                 'polling_rate': LaunchConfiguration('polling_rate'),
+                'measure_interval': LaunchConfiguration('measure_interval'),
+                'mock_hardware': LaunchConfiguration('mock_hardware'),
             }],
             output='screen'
         )

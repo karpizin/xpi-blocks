@@ -1,25 +1,27 @@
 from launch import LaunchDescription
-from launch_ros.actions import Node
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+ARGS = {
+    'i2c_bus': '1',
+    'publish_rate': '10.0',
+    'distance_mode': 'long',     # short (1.3 m), medium (3 m), long (4 m)
+    'timing_budget_ms': '50',
+    'roi_width': '16',           # SPADs, 4..16
+    'roi_height': '16',
+    'mock_hardware': 'false',
+}
+
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('i2c_bus', default_value='1'),
-        DeclareLaunchArgument('publish_rate', default_value='10.0'),
-        DeclareLaunchArgument('mode', default_value='2', description='1=Short, 2=Long'),
-        DeclareLaunchArgument('mock_hardware', default_value='false'),
-
+        *[DeclareLaunchArgument(k, default_value=v) for k, v in ARGS.items()],
         Node(
             package='xpi_sensors',
             executable='vl53l1x_node',
             name='vl53l1x',
-            parameters=[{
-                'i2c_bus': LaunchConfiguration('i2c_bus'),
-                'publish_rate': LaunchConfiguration('publish_rate'),
-                'mode': LaunchConfiguration('mode'),
-                'mock_hardware': LaunchConfiguration('mock_hardware'),
-            }],
-            output='screen'
-        )
+            output='screen',
+            parameters=[{k: LaunchConfiguration(k) for k in ARGS}],
+        ),
     ])
