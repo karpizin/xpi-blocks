@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- MLX90640 32×24 thermal camera (`thermal_mlx90640_node`): same topics as the MI48 node (32FC1
+  image, min/max, hot spot), refresh rate, emissivity per frame, flips; reads in a background
+  thread (the Adafruit library's maths is pure Python, ~1–2 frames/s on a Pi 4/5). The MI48 node
+  and it share `thermal_image.py`. test_docs also counts topics created by a node's helper modules.
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
