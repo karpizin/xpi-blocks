@@ -34,7 +34,15 @@ ros2 launch xpi_sensors gps.launch.py
 ```bash
 ros2 topic echo /gps/fix
 ```
-*Output: Latitude, Longitude, Altitude, and Status.*
+Without a receiver: `mock_hardware:=true` (a receiver driving a 20 m circle at 1.5 m/s).
+
+### 3. Fix quality
+```bash
+ros2 topic echo /diagnostics --field status   # or rqt_robot_monitor
+```
+shows e.g. `GPS fix, 3D fix, 9 satellites, HDOP 0.9` with satellites in view, constellations,
+HDOP/VDOP/PDOP and the error estimate; WARN while there is no fix, on dead reckoning or when
+HDOP is above `max_hdop`.
 
 ## ⚙️ ROS2 Parameters
 
@@ -43,9 +51,24 @@ ros2 topic echo /gps/fix
 | `port` | string | `/dev/ttyS0` | Serial port path. |
 | `baudrate` | int | `9600` | Communication speed (default for most GPS). |
 | `frame_id` | string | `gps_link` | TF frame for the sensor. |
+| `uere` | float | `4.0` | m of position error per unit of DOP, for the covariance when the receiver sends no GST. |
+| `max_hdop` | float | `5.0` | Above this the fix is reported as poor (WARN) in `/diagnostics`. |
+| `min_course_speed` | float | `0.3` | m/s; slower than this the course is published as NaN (it is noise when standing still). |
+| `mock_hardware` | bool | `false` | Simulated NMEA receiver. |
 
 ## 🧩 Topics Interface
 
 ### Publishers
-*   `~/fix` (`sensor_msgs/msg/NavSatFix`) - Global coordinates and status.
-*   `~/time_reference` (`sensor_msgs/msg/TimeReference`) - Precise GPS time.
+*   `~/fix` (`sensor_msgs/msg/NavSatFix`) — position; NaN with `STATUS_NO_FIX` while there is no fix.
+    Status: `FIX`, `SBAS_FIX` (DGPS/SBAS), `GBAS_FIX` (RTK fixed or float); `service` from the
+    constellations in view. Covariance: from the receiver's GST sentence when it sends one
+    (`DIAGONAL_KNOWN`, east/north/up), else HDOP/VDOP × `uere` (`APPROXIMATED`).
+*   `~/time_reference` (`sensor_msgs/msg/TimeReference`) — UTC from RMC in `time_ref`, source `gps`.
+*   `~/vel` (`geometry_msgs/msg/TwistStamped`) — velocity over ground, `linear.x` east and
+    `linear.y` north (m/s), as nmea_navsat_driver and robot_localization expect.
+*   `~/speed` (`std_msgs/msg/Float32`) — m/s.
+*   `~/course` (`std_msgs/msg/Float32`) — degrees clockwise from true north; NaN below `min_course_speed`.
+
+Speed and course come from RMC (with its validity flag), or VTG on receivers that send no RMC.
+For a precise error estimate enable GST on the receiver (u-blox: `CFG-MSG` / u-center, Quectel:
+`$PAIR`/`$PQTM` commands).
