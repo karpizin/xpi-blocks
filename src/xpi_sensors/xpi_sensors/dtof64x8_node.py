@@ -9,11 +9,10 @@ import threading
 import time
 
 import numpy as np
-import rclpy
-from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import Image, LaserScan, PointCloud2, PointField, Range
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors import dtof64x8 as dt
 
@@ -141,15 +140,7 @@ class DTof64x8Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = DTof64x8Node()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(DTof64x8Node, args)
 
 
 if __name__ == '__main__':

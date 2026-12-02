@@ -13,10 +13,9 @@ import math
 import threading
 import time
 
-import rclpy
-from rclpy.executors import ExternalShutdownException
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors.thermal_image import ThermalPublisher
 
@@ -150,15 +149,7 @@ class ThermalMLX90640Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ThermalMLX90640Node()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(ThermalMLX90640Node, args)
 
 
 if __name__ == '__main__':

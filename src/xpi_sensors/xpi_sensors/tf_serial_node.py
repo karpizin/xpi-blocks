@@ -6,12 +6,11 @@ readings by signal strength. See benewake.py.
 """
 import math
 
-import rclpy
-from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import Range
 from std_msgs.msg import Float32, Int32
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors import benewake
 
@@ -98,20 +97,13 @@ class TFSerialNode(SensorNode):
 
 
 def main(args=None, name='tf_lidar_node', default_model='tf02_pro', default_frame='tf_lidar_link'):
-    rclpy.init(args=args)
-    node = TFSerialNode(name, default_model, default_frame)
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(TFSerialNode, args, node_kwargs={
+        'name': name, 'default_model': default_model, 'default_frame': default_frame})
 
 
 def main_tfmini_plus(args=None):
     """``tfmini_plus_node``: the same node with the TFmini Plus as default model."""
-    main(args, 'tfmini_plus_node', 'tfmini_plus', 'tfmini_plus_link')
+    return main(args, 'tfmini_plus_node', 'tfmini_plus', 'tfmini_plus_link')
 
 
 if __name__ == '__main__':

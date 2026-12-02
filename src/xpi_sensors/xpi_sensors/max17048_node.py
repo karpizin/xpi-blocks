@@ -4,13 +4,12 @@ the chip's own low-battery alert. See max17048.py for the registers."""
 import math
 import time
 
-import rclpy
-from rclpy.executors import ExternalShutdownException
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import BatteryState
 from std_msgs.msg import Bool, Float32
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 from xpi_commons.i2c_helper import get_smbus
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors import max17048
@@ -147,15 +146,7 @@ class MAX17048Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MAX17048Node()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(MAX17048Node, args)
 
 
 if __name__ == '__main__':

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `run_node` everywhere: the GPS, MAX17048, Benewake (TF-Luna / TFmini / TF02 / TF03), MLX90640 and
+  SEN0682 nodes stop quietly on Ctrl-C / `ros2 launch` and exit 1 with one line on a bad
+  configuration. `run_node` also treats a parameter of the wrong type (`refresh_rate:=7` for a
+  float) or one rejected by its range as a configuration error instead of a traceback, and logs
+  under the executable's node name (`tfmini_plus_node`, not `tf_serial_node`).
 - CI: the arm64 image build no longer fails at random under QEMU (`CMAKE_LIBRARY_ARCHITECTURE`
   passed to CMake instead of detected; one clean retry of the build; `dpkg --audit` after rosdep);
   apt, `rosdep update` and the ROS setup step retry network errors; a failed upload to the GitHub
