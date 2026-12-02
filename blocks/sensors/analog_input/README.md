@@ -178,7 +178,8 @@ This block provides a ROS2 node that subscribes to raw voltage outputs from an A
         *   `ratio` (float, default: 2.0): Total voltage / measured voltage.
     *   **`soil_moisture` specific fields:**
         *   `min_voltage` (float): Voltage reading when sensor is driest.
-        *   `max_voltage` (float): Voltage reading when sensor is wettest.
+        *   `max_voltage` (float): Voltage reading when sensor is wettest. It may be the lower of
+            the two: capacitive probes read lower when wet (e.g. dry 2.6 V, wet 1.3 V).
     *   **`temt6000`, `guva_s12`, `ml8511` specific fields:**
         *   `offset_voltage` (float, default: 0.0)
         *   `scale_factor` (float, default: 1.0)
