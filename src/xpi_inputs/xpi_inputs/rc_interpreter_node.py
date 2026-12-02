@@ -6,6 +6,7 @@ from sensor_msgs.msg import Joy
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Bool, Int32
 import math
+import time
 
 class RCInterpreterNode(Node):
     """
@@ -34,6 +35,10 @@ class RCInterpreterNode(Node):
         self.declare_parameter('expo_throttle', 0.0)
         self.declare_parameter('expo_steering', 0.2)
         self.declare_parameter('deadzone', 0.05)
+        # Without a Joy message for this long (receiver gone, signal lost) one zero Twist is
+        # sent, so the robot stops at once instead of when cmd_vel_mux / the motor watchdog
+        # time out; then the input stays silent and the mux falls back. 0 = off.
+        self.declare_parameter('signal_timeout', 0.3)
         
         # 5. Switch Mapping (msg.buttons or high-index axes)
         # Format: "ch_index:topic:msg_type:threshold"
@@ -46,6 +51,11 @@ class RCInterpreterNode(Node):
         self.max_lin = self.get_parameter('max_linear_speed').value
         self.max_ang = self.get_parameter('max_angular_speed').value
         self.deadzone = self.get_parameter('deadzone').value
+        if not 0.0 <= self.deadzone < 1.0:
+            raise ValueError(f'deadzone must be 0..<1, got {self.deadzone}')
+        self.signal_timeout = float(self.get_parameter('signal_timeout').value)
+        self.last_joy = None            # monotonic time of the last Joy message
+        self.moving = False             # last published Twist was not zero
         
         # --- Publishers ---
         self.cmd_vel_pub = self.create_publisher(Twist, 'cmd_vel/rc', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
@@ -74,7 +84,16 @@ class RCInterpreterNode(Node):
         # --- Subscriber ---
         self.subscription = self.create_subscription(Joy, self.input_topic, self.joy_callback, 10)
         
+        if self.signal_timeout > 0:
+            self.create_timer(min(0.05, self.signal_timeout / 3.0), self._check_signal)
         self.get_logger().info(f"RC Interpreter started. Listening on {self.input_topic}")
+
+    def _check_signal(self, now=None):
+        now = time.monotonic() if now is None else now
+        if self.moving and self.last_joy is not None and now - self.last_joy > self.signal_timeout:
+            self.get_logger().warning(f'RC: no input for {self.signal_timeout:.2f} s, stopping.')
+            self.cmd_vel_pub.publish(Twist())
+            self.moving = False
 
     def apply_expo(self, value, expo):
         """
@@ -99,8 +118,13 @@ class RCInterpreterNode(Node):
         if throttle_idx >= len(msg.axes) or steering_idx >= len(msg.axes):
             return
 
-        raw_throttle = msg.axes[throttle_idx]
-        raw_steering = msg.axes[steering_idx]
+        def axis(i):
+            v = float(msg.axes[i])
+            return max(-1.0, min(1.0, v)) if math.isfinite(v) else 0.0   # NaN would reach the motors
+
+        self.last_joy = time.monotonic()
+        raw_throttle = axis(throttle_idx)
+        raw_steering = axis(steering_idx)
 
         # 2. Apply Processing
         # Throttle
@@ -116,6 +140,7 @@ class RCInterpreterNode(Node):
         twist.linear.x = throttle * self.max_lin
         twist.angular.z = steering * self.max_ang
         self.cmd_vel_pub.publish(twist)
+        self.moving = twist.linear.x != 0.0 or twist.angular.z != 0.0
 
         # 4. Handle Switches
         for sw in self.switches:

@@ -27,6 +27,7 @@ axis_right: 4             # tank: right track (Right Stick Y)
 scale_linear: 1.0         # Max linear speed (m/s)
 scale_angular: 1.5        # Max angular speed (rad/s)
 deadzone: 0.05            # Ignore small stick movements
+signal_timeout: 0.5       # s without a Joy message: one zero Twist (gamepad gone); 0 = off
 ```
 In `tank` mode both sticks forward drive straight at `scale_linear`, opposite sticks spin in
 place at `scale_angular`.
