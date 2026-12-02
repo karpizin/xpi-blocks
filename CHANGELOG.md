@@ -18,6 +18,21 @@
   an LDR or HR202 at the top of the divider read as darkness / 0 % instead of bright / wet;
   APDS-9960 proximity was mapped backwards (a hand on the sensor read as far away; now `+inf`
   for nothing in front). APDS-9960 also gets `mock_hardware` and a clear error without hardware.
+
+- Tests for the L298 driver (DC direction / PWM / limits / NaN, watchdog per motor, stop on exit,
+  stepper sequence, step counts, speed timing, enable pin) and the RC chain (CRSF frames, CRC,
+  resync, failsafe, port loss; RC interpreter and joy mapper). Fixes found by them:
+  - **L298 stepper speed was ignored**: every `~/cmd_speed` ran at full speed (the computed
+    delay was never used) and the step sleep held the lock. The enable pin is now on only while
+    stepping; a bad `driver_mode` is an error instead of `rclpy.shutdown()` from the
+    constructor; mock mode drives gpiozero mock pins instead of skipping the pin writes.
+  - **CRSF failsafe:** with uplink LQ 0 in the link statistics the node no longer publishes the
+    receiver's held / failsafe channels; signal loss is logged; channels are clamped to ±1; a
+    bad CRC resyncs from the next byte; CRC warnings are throttled.
+  - **RC interpreter / joy mapper:** `signal_timeout` sends one zero Twist when the input goes
+    silent; NaN axes count as centred, out-of-range values are clamped; the RC interpreter
+    rejects a deadzone ≥ 1. Joy mapper `axis_as_btn` bindings never worked (they were taken
+    for buttons).
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
