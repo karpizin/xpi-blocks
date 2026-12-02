@@ -274,7 +274,9 @@ static void control_tick() {
 }
 
 #if defined(ARDUINO_ARCH_ESP32)
-// Core 0 (Arduino's loop() is on core 1), above the idle tasks, below the Wi-Fi stack
+// Core 0 (Arduino's loop() is on core 1), above the idle tasks, below the Wi-Fi stack. On the
+// single-core ESP32-C3 both share core 0: the control task's higher priority preempts loop(),
+// and a publish that waits for the link blocks only loop().
 static void control_task(void *) {
     TickType_t wake = xTaskGetTickCount();
     for (;;) {
@@ -351,7 +353,7 @@ static void diag_init() {
     }
     set_str(g_diag_status.name, XPI_NODE_NAME, 0);
 #if defined(ARDUINO_ARCH_ESP32)
-    set_str(g_diag_status.hardware_id, "esp32", 0);
+    set_str(g_diag_status.hardware_id, CONFIG_IDF_TARGET, 0);   // "esp32", "esp32s3", "esp32c3"
 #else
     set_str(g_diag_status.hardware_id, "rp2040", 0);
 #endif

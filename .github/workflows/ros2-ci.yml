@@ -100,7 +100,9 @@ jobs:
           XPI_WIFI_SSID: ci
           XPI_WIFI_PASS: ci
           XPI_AGENT_IP: 192.168.1.10
-        run: pio run -e esp32_serial -e esp32_wifi -e pico_serial -e pico2_serial
+        run: >-
+          pio run -e esp32_serial -e esp32_wifi -e esp32s3_serial -e esp32s3_usb -e esp32s3_wifi
+          -e esp32c3_serial -e esp32c3_usb -e esp32c3_wifi -e pico_serial -e pico2_serial
 
       - name: Build the other options (two-PWM driver, stop button, battery, closed loop)
         env:
@@ -110,6 +112,8 @@ jobs:
         run: |
           PLATFORMIO_BUILD_FLAGS="$OPTIONS -DXPI_PIN_ESTOP=21 -DXPI_PIN_BATTERY=34" pio run -e esp32_serial
           PLATFORMIO_BUILD_FLAGS="$OPTIONS -DXPI_PIN_ESTOP=15 -DXPI_PIN_BATTERY=26" pio run -e pico_serial
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_PIN_ESTOP=21 -DXPI_PIN_BATTERY=1" pio run -e esp32s3_usb
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_PIN_ESTOP=20 -DXPI_PIN_ENC_B2=-1 -DXPI_PIN_BATTERY=4" pio run -e esp32c3_usb
 
   build-and-test:
     needs: [linting, smoke-test]

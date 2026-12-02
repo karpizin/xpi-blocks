@@ -12,6 +12,9 @@
   `rover_mcu.launch.py`, a `micro-ros-agent` service (profile `mcu`) in `docker-compose.yml`,
   host tests of the board-independent logic (`pio test -e native`) and a CI job that builds every
   board.
+- xpi_mcu firmware for the **ESP32-S3** and **ESP32-C3**: builds over the USB-serial chip, native
+  USB (C3 SuperMini, S3 "USB" port) and Wi-Fi; pins for each chip (the C3 defaults to a two-PWM
+  driver for its few GPIOs); `/diagnostics` names the chip; CI builds all of them.
 - `run_node` everywhere: the GPS, MAX17048, Benewake (TF-Luna / TFmini / TF02 / TF03), MLX90640 and
   SEN0682 nodes stop quietly on Ctrl-C / `ros2 launch` and exit 1 with one line on a bad
   configuration. `run_node` also treats a parameter of the wrong type (`refresh_rate:=7` for a
