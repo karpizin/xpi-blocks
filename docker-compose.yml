@@ -41,3 +41,26 @@ services:
     stdin_open: true
     tty: true
     restart: unless-stopped
+
+  # micro-ROS agent for an ESP32 / Raspberry Pi Pico running firmware/xpi_mcu (see
+  # blocks/mcu/xpi_mcu). Off by default; start it with:  docker compose --profile mcu up -d
+  # It turns the board's serial (or UDP) link into ordinary ROS 2 topics on this machine.
+  micro-ros-agent:
+    # The micro-ROS project's own image, for the same ROS 2 distribution as xpi-blocks.
+    image: microros/micro-ros-agent:humble
+    container_name: xpi-micro-ros-agent
+    profiles: [mcu]
+    network_mode: host
+    devices:
+      # The board's USB port. /dev/serial/by-id/usb-... keeps its name when other USB-serial
+      # devices are plugged in; ttyUSB0 is the usual ESP32 DevKit (CP2102/CH340), ttyACM0 the Pico.
+      - /dev/ttyUSB0
+    # Serial at the firmware's XPI_SERIAL_BAUD. For the Wi-Fi firmware use instead
+    #   command: udp4 --port 8888
+    # and remove `devices`. Any machine on the LAN can then talk to the agent (no
+    # authentication): only on a trusted network, or limit UDP 8888 in the host firewall.
+    command: serial --dev /dev/ttyUSB0 -b 115200
+    environment:
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=1      # same as xpi-blocks above, or the two do not see each other
+    restart: unless-stopped

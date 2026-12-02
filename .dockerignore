@@ -7,3 +7,5 @@
 build/
 install/
 log/
+# PlatformIO builds of the micro-ROS firmware: thousands of files, and ROS packages colcon would pick up
+**/.pio

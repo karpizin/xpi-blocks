@@ -50,6 +50,7 @@ This document lists the high-level functional capabilities of the library.
 *   **Sensor Watchdog:** every sensor node reports OK / WARN / ERROR on `/diagnostics`; a threshold on any value (too close, cliff, CO2, battery) becomes a Bool alert that switches a relay or stops the robot through the mux.
 *   **People Nearby:** an mmWave radar (LD2450 / LD6004) stops the robot while a person is closer than a set distance, and lets it go on when they step back (a safety input of the cmd_vel mux).
 *   **One path to the motors:** every velocity source publishes to its input of `cmd_vel_mux`; only the mux output drives the wheels (rover) or the gait (hexapod).
+*   **Microcontroller safety net:** motors on an ESP32 / Pico (micro-ROS) stop by themselves when commands stop, the Pi or the agent goes away, or the board's stop button is pressed.
 *   **Emergency stop:** latched, from a topic or a normally-closed GPIO button, released by a service call; LLM tools refuse motion, PWM and relays while it is active.
 
 ## 💾 Hardware Abstraction
