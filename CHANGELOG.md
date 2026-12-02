@@ -57,6 +57,11 @@
   previous one — the old reader took one frame per tick, so the range lagged further and further
   behind a 100 Hz sensor. `tfmini_plus_node` and `tf_lidar_node` share one implementation
   (`benewake.py`, `tf_serial_node.py`); `tfmini_plus_node` gained `~/temp` and `model`.
+
+- HX711: `~/calibrate` service (known weight from the `calibration_weight` parameter, settable at
+  run time) computes `reference_unit`; the zero offset and `reference_unit` are saved to
+  `calibration_file` (atomically) after every tare and calibration and loaded at start, so a
+  scale weighs correctly without a new tare (`tare_on_start:=false` for scales that start loaded).
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
