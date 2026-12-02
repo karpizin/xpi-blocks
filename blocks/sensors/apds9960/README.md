@@ -59,10 +59,13 @@ ros2 topic echo /apds9960/gesture
 | `enable_color` | bool | `True` | Enable RGB sensing. |
 | `enable_prox` | bool | `True` | Enable Proximity sensing. |
 | `enable_gesture` | bool | `True` | Enable Gesture sensing. |
+| `mock_hardware` | bool | `False` | Simulated sensor: room light, a hand approaching every 6 s, a LEFT swipe now and then. |
 
 ## 🧩 Topics Interface
 
 ### Publishers
 *   `~/color_raw` (`xpi_interfaces/msg/ColorRGBA` or `std_msgs/ColorRGBA`) - Raw RGBC data.
-*   `~/proximity` (`sensor_msgs/msg/Range`) - Proximity distance (simulated in meters or raw units).
+*   `~/proximity` (`sensor_msgs/msg/Range`) - Rough distance from the 0–255 proximity count: 0.20 m
+    when the count is low, down to 0.01 m at 255; `+inf` when nothing is in front. The count
+    depends strongly on the object's reflectivity, so use it as near / far, not as a measurement.
 *   `~/gesture` (`std_msgs/msg/String`) - Recognized gesture name.

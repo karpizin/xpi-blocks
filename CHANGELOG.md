@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **BME280 pressure was wrong on real hardware** (about −2.8 MPa for a normal atmosphere): the
+  last step of the compensation divided by 2^33 and 2^5 instead of Bosch's 2^31 and 2^15. The
+  mock mode does not use the formula, so it went unnoticed; `~/altitude` was wrong with it. Now
+  checked against the datasheet example (100653.27 Pa).
+- Tests against datasheet examples / reference code for BME280 (temperature, pressure, humidity
+  vs Bosch's integer code, calibration unpacking), BMP085, TSL2561, TCS34725, APDS-9960 and every
+  `analog_sensor_interpreter` type. Fixes found by them: TSL2561 read 0 lux for light without
+  infrared (LEDs); `soil_moisture` gave nonsense for capacitive probes (dry voltage above wet);
+  an LDR or HR202 at the top of the divider read as darkness / 0 % instead of bright / wet;
+  APDS-9960 proximity was mapped backwards (a hand on the sensor read as far away; now `+inf`
+  for nothing in front). APDS-9960 also gets `mock_hardware` and a clear error without hardware.
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
