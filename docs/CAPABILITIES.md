@@ -24,7 +24,7 @@ This document lists the high-level functional capabilities of the library.
 *   **Marker Navigation:** ArUco-based precise indoor localization and marker tracking.
 *   **AI Vision:** Scene interpretation, object description, and obstacle detection using multimodal VLMs.
 *   **Microwave Perception:** Motion detection through non-metallic obstacles using **RCWL-0516** Doppler radar.
-*   **Thermal Vision:** 80x62 temperature image with hottest/coldest pixel and hot spot position (Waveshare MI48 camera).
+*   **Thermal Vision:** 80x62 temperature image with hottest/coldest pixel and hot spot position (Waveshare MI48 camera), or 32x24 from the low-cost MLX90640.
 *   **Depth Sensing:** 8x8 multizone ToF (VL53L5CX/VL53L8CX) as a small point cloud.
 
 ## 🗺️ Navigation & Localization

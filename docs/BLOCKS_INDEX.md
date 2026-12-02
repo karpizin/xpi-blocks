@@ -37,6 +37,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[VLM Observer](../blocks/llm/vlm_observer/README.md)** - Scene description using Vision-Language Models.
 *   **[Camera (USB/CSI)](../blocks/sensors/camera/README.md)** - Standard V4L2 camera setup.
 *   **[Thermal Camera 80×62 (MI48)](../blocks/sensors/camera/thermal_mi48/README.md)** - Waveshare thermal HAT/module: temperature image, min/max and hot spot (I2C + SPI).
+*   **[Thermal Camera 32×24 (MLX90640)](../blocks/sensors/camera/thermal_mlx90640/README.md)** - Low-cost thermal camera, same topics as the MI48 (I2C).
 *   **[ArUco Navigation](../blocks/vision/aruco_navigation/README.md)** - Precise visual positioning using fiducial markers.
 *   **[Sonar Trend Analysis](../blocks/llm/sonar_trend_analysis/README.md)** - Intelligent obstacle distance analysis.
 *   **[Sonar Pattern Analysis](../blocks/llm/sonar_pattern_analysis/README.md)** - Identifying movement patterns.
