@@ -37,6 +37,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[VLM Observer](../blocks/llm/vlm_observer/README.md)** - Scene description using Vision-Language Models.
 *   **[Camera (USB/CSI)](../blocks/sensors/camera/README.md)** - Standard V4L2 camera setup.
 *   **[Thermal Camera 80×62 (MI48)](../blocks/sensors/camera/thermal_mi48/README.md)** - Waveshare thermal HAT/module: temperature image, min/max and hot spot (I2C + SPI).
+*   **[Thermal Camera 32×24 (MLX90640)](../blocks/sensors/camera/thermal_mlx90640/README.md)** - Low-cost thermal camera, same topics as the MI48 (I2C).
 *   **[ArUco Navigation](../blocks/vision/aruco_navigation/README.md)** - Precise visual positioning using fiducial markers.
 *   **[Sonar Trend Analysis](../blocks/llm/sonar_trend_analysis/README.md)** - Intelligent obstacle distance analysis.
 *   **[Sonar Pattern Analysis](../blocks/llm/sonar_pattern_analysis/README.md)** - Identifying movement patterns.
@@ -106,6 +107,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[KY-013 Thermistor](../blocks/sensors/ky013/README.md)** - Analog NTC thermistor module.
 *   **[HC-SR04 Sonar](../blocks/sensors/range/README.md)** - Ultrasonic distance measurement (GPIO).
 *   **[LDROBOT LD19 / D300](../blocks/sensors/lidar/ldrobot_ld19/README.md)** - 360° 2D LiDAR scanner for SLAM.
+*   **[DFRobot SEN0682 64×8 dToF](../blocks/sensors/lidar/dfrobot_sen0682/README.md)** - Solid-state LiDAR, 120°×20°, 0.1–5 m: point cloud, depth image, scan and nearest obstacle (UART).
 *   **[VL53L1X ToF Sensor](../blocks/sensors/range/vl53l1x/README.md)** - Precision laser distance measurement (I2C).
 *   **[VL53L5CX / VL53L8CX Multizone ToF](../blocks/sensors/range/vl53lxcx/README.md)** - 8×8 "mini depth camera": PointCloud2, depth image and nearest obstacle (I2C).
 *   **[TFmini Plus LiDAR](../blocks/sensors/range/tfmini_plus/README.md)** - Outdoor long-range distance measurement up to 12m (UART).

@@ -85,6 +85,7 @@ adafruit-circuitpython-ina219
 adafruit-circuitpython-max1704x
 adafruit-circuitpython-mcp230xx
 adafruit-circuitpython-mcp4725
+adafruit-circuitpython-mlx90640      # MLX90640 thermal camera (thermal_mlx90640_node)
 adafruit-circuitpython-pn532
 adafruit-circuitpython-rgb-display
 adafruit-circuitpython-sgp30

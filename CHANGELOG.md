@@ -2,6 +2,67 @@
 
 ## Unreleased
 
+- CI: the arm64 image build no longer fails at random under QEMU (`CMAKE_LIBRARY_ARCHITECTURE`
+  passed to CMake instead of detected; one clean retry of the build; `dpkg --audit` after rosdep);
+  apt, `rosdep update` and the ROS setup step retry network errors; a failed upload to the GitHub
+  Actions cache (HTTP 504) no longer fails a successful build.
+
+- **BME280 pressure was wrong on real hardware** (about −2.8 MPa for a normal atmosphere): the
+  last step of the compensation divided by 2^33 and 2^5 instead of Bosch's 2^31 and 2^15. The
+  mock mode does not use the formula, so it went unnoticed; `~/altitude` was wrong with it. Now
+  checked against the datasheet example (100653.27 Pa).
+- Tests against datasheet examples / reference code for BME280 (temperature, pressure, humidity
+  vs Bosch's integer code, calibration unpacking), BMP085, TSL2561, TCS34725, APDS-9960 and every
+  `analog_sensor_interpreter` type. Fixes found by them: TSL2561 read 0 lux for light without
+  infrared (LEDs); `soil_moisture` gave nonsense for capacitive probes (dry voltage above wet);
+  an LDR or HR202 at the top of the divider read as darkness / 0 % instead of bright / wet;
+  APDS-9960 proximity was mapped backwards (a hand on the sensor read as far away; now `+inf`
+  for nothing in front). APDS-9960 also gets `mock_hardware` and a clear error without hardware.
+
+- Tests for the L298 driver (DC direction / PWM / limits / NaN, watchdog per motor, stop on exit,
+  stepper sequence, step counts, speed timing, enable pin) and the RC chain (CRSF frames, CRC,
+  resync, failsafe, port loss; RC interpreter and joy mapper). Fixes found by them:
+  - **L298 stepper speed was ignored**: every `~/cmd_speed` ran at full speed (the computed
+    delay was never used) and the step sleep held the lock. The enable pin is now on only while
+    stepping; a bad `driver_mode` is an error instead of `rclpy.shutdown()` from the
+    constructor; mock mode drives gpiozero mock pins instead of skipping the pin writes.
+  - **CRSF failsafe:** with uplink LQ 0 in the link statistics the node no longer publishes the
+    receiver's held / failsafe channels; signal loss is logged; channels are clamped to ±1; a
+    bad CRC resyncs from the next byte; CRC warnings are throttled.
+  - **RC interpreter / joy mapper:** `signal_timeout` sends one zero Twist when the input goes
+    silent; NaN axes count as centred, out-of-range values are clamped; the RC interpreter
+    rejects a deadzone ≥ 1. Joy mapper `axis_as_btn` bindings never worked (they were taken
+    for buttons).
+
+- MLX90640 32×24 thermal camera (`thermal_mlx90640_node`): same topics as the MI48 node (32FC1
+  image, min/max, hot spot), refresh rate, emissivity per frame, flips; reads in a background
+  thread (the Adafruit library's maths is pure Python, ~1–2 frames/s on a Pi 4/5). The MI48 node
+  and it share `thermal_image.py`. test_docs also counts topics created by a node's helper modules.
+
+- DFRobot SEN0682 64×8 dToF solid-state LiDAR (`dtof64x8_node`): organized PointCloud2, 32FC1
+  depth image, LaserScan (64 beams over 120°, height band) and nearest obstacle as Range;
+  configurable axes and range limits; frames triggered in a background thread. Protocol in
+  `dtof64x8.py`, with a simulated sensor that goes through the same serial code.
+
+- MAX17048: charging / discharging / full status, `~/charge_rate` (%/h), `~/time_to_empty` and
+  `~/time_to_full`, and the chip's own alert (`low_soc_alert` 1..32 %, optional voltage limits)
+  as a latched `~/low_battery`. Own register driver (`max17048.py`) on smbus instead of Blinka;
+  `i2c_bus`, `frame_id`, `location`, `mock_hardware`; a missing chip stops the node with a clear
+  error. The launch file named the node `battery_gauge`, so the documented `/max17048/...`
+  topics did not exist; it is `max17048` now.
+
+- Benewake LiDARs (TFmini Plus, TF-Luna, TFmini/-S, TF02-Pro, TF03): `frame_rate` set at start
+  (rounded to what the model can do), `min_strength`, no target published as `+inf`, saturated
+  readings dropped, checksums checked, and each message is the median of all frames since the
+  previous one — the old reader took one frame per tick, so the range lagged further and further
+  behind a 100 Hz sensor. `tfmini_plus_node` and `tf_lidar_node` share one implementation
+  (`benewake.py`, `tf_serial_node.py`); `tfmini_plus_node` gained `~/temp` and `model`.
+
+- HX711: `~/calibrate` service (known weight from the `calibration_weight` parameter, settable at
+  run time) computes `reference_unit`; the zero offset and `reference_unit` are saved to
+  `calibration_file` (atomically) after every tare and calibration and loaded at start, so a
+  scale weighs correctly without a new tare (`tare_on_start:=false` for scales that start loaded).
+
 - GPS (`gps_node`): `~/vel` (TwistStamped, east/north), `~/speed`, `~/course` from RMC / VTG;
   fix quality in `/diagnostics` (fix and fix type, satellites used and in view, constellations,
   HDOP/VDOP/PDOP, GST error; WARN without a fix, on dead reckoning or above `max_hdop`);
