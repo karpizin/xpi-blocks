@@ -5,7 +5,6 @@ from std_msgs.msg import Int32, Float32
 from gpiozero import DigitalOutputDevice, PWMOutputDevice, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 import os
-import time
 import threading
 
 from xpi_actuators.motor_safety import DEFAULT_CMD_TIMEOUT_S, CommandWatchdog, sanitize_speed
@@ -81,9 +80,8 @@ class L298DriverNode(Node):
         elif self.driver_mode == 'dc_dual':
             self._init_dc_dual_mode()
         else:
-            self.get_logger().error(f"L298: Invalid driver_mode: {self.driver_mode}. Must be 'stepper' or 'dc_dual'.")
-            rclpy.shutdown()
-            return
+            # used to call rclpy.shutdown() from inside the constructor
+            raise ValueError(f"driver_mode must be 'stepper' or 'dc_dual', not '{self.driver_mode}'")
         
         self.get_logger().info(f'L298: Subscribing to motor commands in {self.driver_mode} mode.')
 
@@ -114,8 +112,7 @@ class L298DriverNode(Node):
             self.stepper_enable_device = None
             if self.stepper_enable_pin is not None:
                 self.stepper_enable_device = DigitalOutputDevice(self.stepper_enable_pin, initial_value=False) # Active high
-                self.pins.append(self.stepper_enable_device)
-                self.stepper_enable_device.on() # Enable the driver
+                self.pins.append(self.stepper_enable_device)    # on only while stepping
             self.get_logger().info(f'L298 Stepper: Initialized on GPIOs {self.stepper_in_pins}.')
         except Exception as e:
             if not self.mock_mode:
@@ -185,10 +182,8 @@ class L298DriverNode(Node):
 
 
     def _set_stepper_pins(self, step):
-        """Sets the state of the motor driver pins according to the step sequence."""
-        if self.mock_mode:
-            # self.get_logger().debug(f'Mock Stepper: Step {step}')
-            return
+        """Sets the state of the motor driver pins according to the step sequence.
+        In mock mode the pins are gpiozero mock pins, so the state is visible to tests."""
         for i in range(4):
             if self.step_sequence[step][i] == 1:
                 self.pins[i].on()
@@ -203,13 +198,12 @@ class L298DriverNode(Node):
             self.get_logger().debug("L298 Stepper: Motor stopped, all pins off.")
 
     def _step_stepper(self, direction):
-        """Performs a single step in the given direction."""
+        """Performs a single step in the given direction (the caller waits between steps)."""
         if direction > 0: # Clockwise
             self.step_index = (self.step_index + 1) % len(self.step_sequence)
         else: # Counter-clockwise
             self.step_index = (self.step_index - 1 + len(self.step_sequence)) % len(self.step_sequence)
         self._set_stepper_pins(self.step_index)
-        time.sleep(self.stepper_step_delay_s)
 
     def _calculate_stepper_delay(self, speed_factor: float) -> float:
         """
@@ -233,36 +227,35 @@ class L298DriverNode(Node):
 
 
     def _stepper_control_thread(self):
-        """Thread for executing steps based on target_steps or current_speed_factor."""
-        self.get_logger().info("L298 Stepper: Control thread started.")
-        if self.stepper_enable_device:
-            self.stepper_enable_device.on() # Enable driver if present
+        """Thread for executing steps based on target_steps or current_speed_factor.
 
+        The wait between steps is the one for the commanded speed, and it happens outside the
+        lock. (It used to sleep the fixed minimum delay inside the lock, so every speed ran at
+        full speed and commands waited for the step.)
+        """
+        self.get_logger().info("L298 Stepper: Control thread started.")
+        enabled = False
         while not self.stop_event.is_set():
             delay = 0.0
             with self.control_lock:
                 if self.target_steps != 0:
                     direction = 1 if self.target_steps > 0 else -1
-                    delay = self._calculate_stepper_delay(1.0) # Move at max speed
-                    
-                    if delay > 0:
-                        self._step_stepper(direction)
-                        self.target_steps -= direction
-                    
+                    delay = self._calculate_stepper_delay(1.0)          # discrete moves: full speed
+                    self.target_steps -= direction
                 elif self.current_speed_factor != 0.0:
                     direction = 1 if self.current_speed_factor > 0 else -1
                     delay = self._calculate_stepper_delay(self.current_speed_factor)
-                    
-                    if delay > 0:
-                        self._step_stepper(direction)
-                else:
-                    self._stop_stepper()
+                if delay > 0:
+                    if not enabled and self.stepper_enable_device:
+                        self.stepper_enable_device.on()
+                    enabled = True
+                    self._step_stepper(direction)
+                elif enabled:
+                    self._stop_stepper()                                   # idle: coils off
                     if self.stepper_enable_device:
-                        self.stepper_enable_device.off() # Disable driver if not moving
-                    time.sleep(0.01) # Small sleep when idle
-                    
-            if delay == 0 and (self.target_steps == 0 and self.current_speed_factor == 0.0):
-                time.sleep(0.01)
+                        self.stepper_enable_device.off()
+                    enabled = False
+            self.stop_event.wait(delay if delay > 0 else 0.01)
 
         self.get_logger().info("L298 Stepper: Control thread stopped.")
         self._stop_stepper()
@@ -297,10 +290,7 @@ class L298DriverNode(Node):
 
     def _set_dc_motor_speed(self, in1_device, in2_device, pwm_device, speed: float):
         speed = sanitize_speed(speed, self.max_speed)  # clamp; NaN/inf -> stop
-
-        if self.mock_mode:
-            self.get_logger().debug(f'L298 Mock DC: Setting motor speed to {speed}')
-            return
+        # in mock mode these are gpiozero mock pins: the state is set (and visible to tests)
 
         if pwm_device: # If PWM pin is provided (L298EN for speed)
             if speed > 0: # Forward
