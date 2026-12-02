@@ -10,13 +10,13 @@ import random
 import threading
 import time
 
-import rclpy
 from geometry_msgs.msg import PointStamped
 from rclpy.node import Node
 from std_msgs.msg import String
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_navigation.dwm1001 import DWM1001, DwmError
+from xpi_commons.run import run_node
 
 # Simulated anchors (id -> x, y) and robot path (circle of SIM_RADIUS around SIM_CENTER)
 SIM_ANCHORS = {'1A01': (0.0, 5.0), '1A02': (5.0, 0.0), '1A03': (5.0, 5.0), '1A04': (0.0, 0.0)}
@@ -121,15 +121,7 @@ class UWBRangingNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = UWBRangingNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(UWBRangingNode, args)
 
 
 if __name__ == '__main__':

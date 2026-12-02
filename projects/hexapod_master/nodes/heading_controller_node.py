@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Imu
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Float32
 import math
+from xpi_commons.run import run_node
 
 class HeadingControllerNode(Node):
     """
@@ -73,15 +73,7 @@ class HeadingControllerNode(Node):
         self.cmd_pub.publish(msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = HeadingControllerNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(HeadingControllerNode, args)
 
 if __name__ == '__main__':
     main()

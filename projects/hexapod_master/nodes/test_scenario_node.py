@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist, Point, Pose
 from std_msgs.msg import Float32, String
 import time
+from xpi_commons.run import run_node
 
 class TestScenarioNode(Node):
     """
@@ -105,11 +105,7 @@ class TestScenarioNode(Node):
         self.cmd_pub.publish(Twist())
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TestScenarioNode()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    return run_node(TestScenarioNode, args)
 
 if __name__ == '__main__':
     main()

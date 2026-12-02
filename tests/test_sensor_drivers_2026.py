@@ -522,11 +522,11 @@ def test_thermal_node_mock_publishes_image(ros):
     node = ThermalMI48Node()
     node.camera.next = 0
     node.timer_callback()
-    img = node.image_pub.messages[-1]
+    img = node.out.image_pub.messages[-1]
     assert (img.width, img.height, img.encoding) == (80, 62, '32FC1')
     assert len(img.data) == 80 * 62 * 4
-    hot = node.hot_pub.messages[-1].point
-    assert hot.z == pytest.approx(node.max_pub.messages[-1].temperature)
+    hot = node.out.hot_pub.messages[-1].point
+    assert hot.z == pytest.approx(node.out.max_pub.messages[-1].temperature)
     assert 30 < hot.z < 35 and 0 <= hot.x < 80 and 0 <= hot.y < 62
 
 
@@ -543,7 +543,7 @@ def test_thermal_node_drops_bad_frame(ros):
             pass
     node.camera = Bad()
     node.timer_callback()
-    assert node.bad_frames == 1 and not node.image_pub.messages
+    assert node.bad_frames == 1 and not node.out.image_pub.messages
 
 
 def test_thermal_node_rejects_bad_fps(ros):

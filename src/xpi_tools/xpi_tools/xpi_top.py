@@ -118,18 +118,18 @@ class XPITopApp(App):
 def main(args=None):
     rclpy.init(args=args)
     monitor_node = SensorMonitor()
-    
-    # Run ROS in a separate thread
+
+    # ROS in a separate thread, the TUI in the main thread
     thread = threading.Thread(target=rclpy.spin, args=(monitor_node,), daemon=True)
     thread.start()
-    
-    # Run TUI
-    app = XPITopApp(monitor_node)
-    app.run()
-    
-    # Cleanup
-    monitor_node.destroy_node()
-    rclpy.shutdown()
+    try:
+        XPITopApp(monitor_node).run()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        monitor_node.destroy_node()
+        rclpy.try_shutdown()
+
 
 if __name__ == "__main__":
     main()

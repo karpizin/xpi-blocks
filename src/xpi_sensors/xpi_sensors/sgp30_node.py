@@ -2,11 +2,11 @@
 import math
 import time
 
-import rclpy
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import blinka_i2c
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Int32, Float32MultiArray
+from xpi_commons.run import run_node
 
 class _SimulatedSGP30:
     """mock_hardware: eCO2 400-1000 ppm, TVOC 0-200 ppb, raw signals."""
@@ -93,15 +93,7 @@ class SGP30Node(SensorNode):
             self.get_logger().warning(f"Error reading SGP30: {e}", throttle_duration_sec=10.0)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = SGP30Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(SGP30Node, args)
 
 if __name__ == '__main__':
     main()

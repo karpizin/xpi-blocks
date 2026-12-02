@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 import time
-import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor  # not exported by rclpy.parameter
 from std_msgs.msg import Float32
 from gpiozero import Servo
+from xpi_commons.run import run_node
 
 class ESCDriverNode(Node):
     """
@@ -76,15 +76,7 @@ class ESCDriverNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ESCDriverNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(ESCDriverNode, args)
 
 if __name__ == '__main__':
     main()

@@ -1,13 +1,12 @@
 import json
 import time
 
-import rclpy
-from rclpy.executors import ExternalShutdownException
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
 from std_msgs.msg import String
 
 from xpi_comms.mqtt_common import DEFAULT_PASSWORD_ENV, MqttConfigError, connected_ok, make_client, mqtt_settings
+from xpi_commons.run import run_node
 
 CLIENT_ID = 'xpi_robot'
 
@@ -117,24 +116,7 @@ class MQTTGatewayNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    try:
-        node = MQTTGatewayNode()
-    except MqttConfigError as e:
-        error = str(e)
-    else:
-        error = None
-    if error:
-        rclpy.logging.get_logger('mqtt_gateway_node').fatal(error)
-        rclpy.try_shutdown()
-        return
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(MQTTGatewayNode, args, config_errors=(MqttConfigError,))
 
 if __name__ == '__main__':
     main()

@@ -2,11 +2,11 @@
 import math
 import time
 
-import rclpy
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import blinka_i2c
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32MultiArray, MultiArrayDimension, Int32
+from xpi_commons.run import run_node
 
 READY_TIMEOUT = 5.0     # s for the first sample after start (drive mode 1: one per second)
 
@@ -99,15 +99,7 @@ class CCS811Node(SensorNode):
             self.get_logger().warning(f"Error reading CCS811: {e}", throttle_duration_sec=10.0)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = CCS811Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(CCS811Node, args)
 
 if __name__ == '__main__':
     main()

@@ -1,4 +1,3 @@
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
@@ -6,6 +5,7 @@ from cv_bridge import CvBridge
 import cv2
 import threading
 from xpi_llm.llm_clients import llm_client_factory, parse_think
+from xpi_commons.run import run_node
 
 class VLMObserverNode(Node):
     """
@@ -128,15 +128,7 @@ class VLMObserverNode(Node):
             self.is_processing = False
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = VLMObserverNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(VLMObserverNode, args)
 
 if __name__ == '__main__':
     main()

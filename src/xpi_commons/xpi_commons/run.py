@@ -1,0 +1,67 @@
+"""``run_node``: the ``main()`` of every xpi node.
+
+    def main(args=None):
+        return run_node(MyNode, args)
+
+It replaces the init / spin / destroy / shutdown boilerplate and gets the edge cases right:
+
+* Ctrl-C (SIGINT) and ``ros2 launch`` stopping the node (SIGTERM; rclpy then raises
+  ExternalShutdownException from spin) both end quietly, without a traceback;
+* a node that cannot find its hardware (``hardware_unavailable`` already logged why) or whose
+  parameters are invalid (ValueError, plus ``config_errors``) exits with code 1 and one fatal
+  log line instead of a traceback;
+* ``cleanup(node)`` (close a port, stop a stream) runs before the node is destroyed, also when
+  spin ended with an error, and a failing cleanup does not keep the node from shutting down;
+* ``rclpy.try_shutdown()``: no "rcl_shutdown already called" error after a signal.
+"""
+import re
+
+import rclpy
+from rclpy.executors import ExternalShutdownException
+
+from xpi_commons.hardware import HardwareUnavailableError
+
+
+# The exception that made the last run_node() return 1, for tests (they cannot see it otherwise).
+last_error = None
+
+
+def run_node(node_cls, args=None, *, cleanup=None, config_errors=(), node_kwargs=None):
+    """Create ``node_cls(**node_kwargs)``, spin it until shutdown; returns the exit code."""
+    global last_error
+    last_error = None
+    node = None
+    try:
+        rclpy.init(args=args)
+        try:
+            node = node_cls(**(node_kwargs or {}))
+        except HardwareUnavailableError as e:
+            last_error = e
+            return 1                                    # the node has logged the reason
+        except (ValueError, *config_errors) as e:
+            last_error = e
+            rclpy.logging.get_logger(_logger_name(node_cls)).fatal(f'invalid configuration: {e}')
+            return 1
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        if node is not None:
+            if cleanup is not None:
+                try:
+                    cleanup(node)
+                except Exception as e:  # noqa: BLE001 - still destroy the node
+                    node.get_logger().warning(f'cleanup failed: {e}')
+            node.destroy_node()
+        rclpy.try_shutdown()
+    return 0
+
+
+def _logger_name(node_cls):
+    """For the log line of a node that could not be created: its module (``vl53l1x_node``),
+    or the class name in snake case for a script run directly."""
+    module = node_cls.__module__.rsplit('.', 1)[-1]
+    if module not in ('__main__', '') and not module.startswith('test'):
+        return module
+    name = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1_\2', node_cls.__name__)
+    return re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', name).lower()

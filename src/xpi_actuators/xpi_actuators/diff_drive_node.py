@@ -9,12 +9,12 @@ Defaults fit tb6612_driver_node started with `ros2 run` (motor A = left, motor B
 """
 import time
 
-import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from std_msgs.msg import Float32
 
 from xpi_actuators.diff_drive import DiffDriveKinematics, ramp
+from xpi_commons.run import run_node
 
 
 class DiffDriveNode(Node):
@@ -84,15 +84,7 @@ class DiffDriveNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = DiffDriveNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(DiffDriveNode, args)
 
 
 if __name__ == '__main__':

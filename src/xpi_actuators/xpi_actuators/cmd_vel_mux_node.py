@@ -22,7 +22,6 @@ robot while a person is too close and lets it go on when they step back.
 import os
 import time
 
-import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
@@ -31,6 +30,7 @@ from std_srvs.srv import Trigger
 
 from xpi_actuators.cmd_vel_mux import TwistMux, parse_inputs, parse_safety_inputs
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 # Highest priority first: a person holding the RC transmitter or gamepad beats everything,
 # then the web/BLE teleop, then autonomous sources.
@@ -185,15 +185,7 @@ class CmdVelMuxNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = CmdVelMuxNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(CmdVelMuxNode, args)
 
 
 if __name__ == '__main__':

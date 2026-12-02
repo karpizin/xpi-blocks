@@ -1,7 +1,6 @@
 import json
 import time
 
-import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import Image
@@ -11,6 +10,7 @@ from rcl_interfaces.msg import ParameterDescriptor  # not exported by rclpy.para
 from xpi_actuators.lib import led_strips
 from xpi_actuators.lib.led_effects import LedEffects
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 try:
     import rpi_ws281x
@@ -338,15 +338,7 @@ class WS2812DriverNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = WS2812DriverNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(WS2812DriverNode, args)
 
 if __name__ == '__main__':
     main()

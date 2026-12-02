@@ -10,7 +10,6 @@ import json
 import os
 
 import numpy as np
-import rclpy
 import yaml
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav_msgs.msg import Odometry
@@ -19,6 +18,7 @@ from scipy.optimize import least_squares
 from std_msgs.msg import String
 
 from xpi_navigation.range_pose_graph import RangePoseGraph
+from xpi_commons.run import run_node
 
 
 def load_beacons(path):
@@ -195,24 +195,7 @@ class BLESLAMNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    try:
-        node = BLESLAMNode()
-    except (ValueError, FileNotFoundError) as e:   # configuration error: say what, no traceback
-        error = str(e)
-    else:
-        error = None
-    if error:
-        rclpy.logging.get_logger('ble_slam_node').fatal(error)
-        rclpy.try_shutdown()
-        return
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(BLESLAMNode, args, config_errors=(FileNotFoundError,))
 
 
 if __name__ == '__main__':

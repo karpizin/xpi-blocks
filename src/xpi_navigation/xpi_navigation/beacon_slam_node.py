@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 import numpy as np
 from scipy.optimize import minimize
 from nav_msgs.msg import Odometry
 from std_msgs.msg import String # For simplified map output in v1
 import json
+from xpi_commons.run import run_node
 
 class BeaconSLAMNode(Node):
     def __init__(self):
@@ -101,15 +101,7 @@ class BeaconSLAMNode(Node):
             # self.get_logger().info("Map Optimized")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BeaconSLAMNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(BeaconSLAMNode, args)
 
 if __name__ == '__main__':
     main()

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String, ColorRGBA, Float32
 import time
+from xpi_commons.run import run_node
 
 class StatusIndicatorNode(Node):
     def __init__(self):
@@ -119,15 +119,7 @@ class StatusIndicatorNode(Node):
         self.speed_pub.publish(s_msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = StatusIndicatorNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(StatusIndicatorNode, args)
 
 if __name__ == '__main__':
     main()

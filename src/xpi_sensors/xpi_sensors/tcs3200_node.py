@@ -14,11 +14,11 @@ import random
 import threading
 import time
 
-import rclpy
 from gpiozero import Device, DigitalInputDevice, DigitalOutputDevice
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import ColorRGBA, Int32MultiArray
+from xpi_commons.run import run_node
 
 # S0, S1 for each output scaling (%)
 SCALING = {2: (False, True), 20: (True, False), 100: (True, True)}
@@ -132,15 +132,7 @@ class TCS3200Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TCS3200Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(TCS3200Node, args)
 
 
 if __name__ == '__main__':

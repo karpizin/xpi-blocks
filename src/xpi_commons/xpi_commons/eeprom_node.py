@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import UInt8MultiArray
+from xpi_commons.run import run_node
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import blinka_i2c
@@ -72,15 +72,7 @@ class EEPROMNode(Node):
             return None
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = EEPROMNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(EEPROMNode, args)
 
 if __name__ == '__main__':
     main()

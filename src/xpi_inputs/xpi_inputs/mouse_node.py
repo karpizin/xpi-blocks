@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Joy
 from evdev import ecodes, InputDevice, list_devices
 import threading
+from xpi_commons.run import run_node
 
 class MouseNode(Node):
     def __init__(self):
@@ -150,15 +150,7 @@ class MouseNode(Node):
         self.pub_joy.publish(joy)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MouseNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MouseNode, args)
 
 if __name__ == '__main__':
     main()

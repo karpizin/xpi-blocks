@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
@@ -10,6 +9,7 @@ from PIL import ImageDraw, ImageFont
 import json
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 
 class _SimulatedDisplay:
@@ -144,15 +144,7 @@ class TFTDisplayNode(Node):
             self.get_logger().warn(f"Command Error: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TFTDisplayNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(TFTDisplayNode, args)
 
 if __name__ == '__main__':
     main()

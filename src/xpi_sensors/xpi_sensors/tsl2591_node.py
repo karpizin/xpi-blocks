@@ -2,13 +2,13 @@
 import math
 import time
 
-import rclpy
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import blinka_i2c
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from std_msgs.msg import Float32
+from xpi_commons.run import run_node
 
 GAINS = {'LOW': 'GAIN_LOW', 'MEDIUM': 'GAIN_MED', 'HIGH': 'GAIN_HIGH', 'MAX': 'GAIN_MAX'}
 INTEGRATION_TIMES = ('100MS', '200MS', '300MS', '400MS', '500MS', '600MS')
@@ -117,15 +117,7 @@ class TSL2591Node(SensorNode):
             self.get_logger().warning(f"Error reading TSL2591: {e}", throttle_duration_sec=10.0)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TSL2591Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(TSL2591Node, args)
 
 if __name__ == '__main__':
     main()

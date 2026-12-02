@@ -2,11 +2,11 @@
 import math
 import time
 
-import rclpy
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import blinka_i2c
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity
+from xpi_commons.run import run_node
 
 class _SimulatedHTU21D:
     """mock_hardware: 21-25 degC, 40-60 %RH, slowly changing."""
@@ -87,15 +87,7 @@ class HTU21DNode(SensorNode):
             self.get_logger().warning(f"Error reading HTU21D: {e}", throttle_duration_sec=10.0)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = HTU21DNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(HTU21DNode, args)
 
 if __name__ == '__main__':
     main()

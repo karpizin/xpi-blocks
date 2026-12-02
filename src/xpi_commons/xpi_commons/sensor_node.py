@@ -148,9 +148,22 @@ class SensorNode(Node):
                                       f'(limit {self._threshold.describe()})')
 
     # --- diagnostics -------------------------------------------------------------------------
+    def extra_diagnostics(self):
+        """Override to add device-specific state: (level, message, [(key, value), ...]) or None.
+
+        The status takes the higher of the two levels (OK / WARN / ERROR); the message starts
+        with this one and the values are listed first."""
+        return None
+
     def diagnostic_status(self, now=None):
         now = time.monotonic() if now is None else now
         level, message = self._health.status(now)
+        extra = self.extra_diagnostics()
+        extra_values = []
+        if extra is not None:
+            x_level, x_message, extra_values = extra
+            message = x_message if message in ('ok', 'starting') else f'{x_message}; {message}'
+            level = max(level, x_level)
         mock = False
         try:
             mock = self.has_parameter(MOCK_PARAMETER) and bool(self.get_parameter(MOCK_PARAMETER).value)
@@ -163,7 +176,7 @@ class SensorNode(Node):
         st.name = self.get_fully_qualified_name().lstrip('/')
         st.hardware_id = st.name
         st.message = message
-        values = self._health.values(now)
+        values = list(extra_values) + self._health.values(now)
         if self._threshold is not None:
             values.append(('alert', f"{'ON' if self._threshold.active else 'off'} "
                                     f'({self._alert_topic or self._alert_source} '

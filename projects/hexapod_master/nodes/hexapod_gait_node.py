@@ -3,7 +3,6 @@ import os
 import sys
 from pathlib import Path
 
-import rclpy
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
 from geometry_msgs.msg import Twist, Point
@@ -14,6 +13,7 @@ from xpi_commons.estop import DEFAULT_ESTOP_TOPIC, EstopMonitor
 # Add paths
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 from gait_engine import GaitEngine
+from xpi_commons.run import run_node
 
 LEG_NAMES = ['rf', 'rm', 'rb', 'lf', 'lm', 'lb']
 
@@ -176,15 +176,7 @@ class HexapodGaitNode(Node):
             self.leg_pubs[name].publish(msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = HexapodGaitNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(HexapodGaitNode, args)
 
 if __name__ == '__main__':
     main()

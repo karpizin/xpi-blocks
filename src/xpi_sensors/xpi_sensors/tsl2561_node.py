@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from xpi_commons.i2c_helper import get_smbus
+from xpi_commons.run import run_node
 
 class TSL2561Node(SensorNode):
     def __init__(self):
@@ -73,82 +73,28 @@ class TSL2561Node(SensorNode):
         self.write_reg(self.REG_TIMING, timing_val)
 
     def calculate_lux(self, ch0, ch1):
-        # Simplified Lux Calculation (CS Package, T, FN, and CL Package)
-        # Based on Datasheet logic
-        
+        """Lux from the raw channels (datasheet formula, T / FN / CL package).
+
+        The formula holds for the nominal 402 ms and 16x gain, so the counts are scaled to that
+        first: x402/13.7 or x402/101 for the shorter integration times, x16 at gain 1x.
+        """
         if ch0 == 0:
             return 0.0
-
         ratio = ch1 / ch0
-        
-        # Scaling based on Integration Time
-        # Default is 402ms (Scale = 1.0). If faster, we need to scale up raw values if we want raw normalization,
-        # but the Lux formula usually relies on the ratio, which is time-invariant.
-        # However, absolute counts depend on time.
-        # The standard C code libraries usually normalize counts to 402ms equivalents before formula, 
-        # or use different coefficients. 
-        # Here we use a standard approximation for 402ms/16x or adapt.
-        # Actually, simpler method: Use the Adafruit/Sparkfun logic which handles scale.
-        
-        # Normalizing counts to 402ms and 16x gain equivalent is good practice, 
-        # but let's stick to the ratio formula which handles the physics.
-        
-        # Coefficients for T, FN, CL packages (Default mostly)
-        lux = 0.0
-        
-        if 0 < ratio <= 0.50:
-            lux = 0.0304 * ch0 - 0.062 * ch0 * (ratio**1.4)
-        elif 0.50 < ratio <= 0.61:
+        scale = 402.0 / {0: 13.7, 1: 101.0, 2: 402.0}.get(self.integ_time, 402.0)
+        if not self.gain_16x:
+            scale *= 16
+        ch0, ch1 = ch0 * scale, ch1 * scale
+        if ratio <= 0.50:            # includes 0: no infrared at all (LED light)
+            lux = 0.0304 * ch0 - 0.062 * ch0 * (ratio ** 1.4)
+        elif ratio <= 0.61:
             lux = 0.0224 * ch0 - 0.031 * ch1
-        elif 0.61 < ratio <= 0.80:
+        elif ratio <= 0.80:
             lux = 0.0128 * ch0 - 0.0153 * ch1
-        elif 0.80 < ratio <= 1.30:
+        elif ratio <= 1.30:
             lux = 0.00146 * ch0 - 0.00112 * ch1
         else:
             lux = 0.0
-            
-        # Adjust for Gain and Time if they are NOT standard settings in the formula assumptions?
-        # The formula above typically assumes no scaling needed if inputs are raw counts, 
-        # BUT the constants change based on integration time/gain scaling.
-        # Let's apply a simple scalar correction if we are not at 402ms/16x?
-        # Actually, standard formula works on RAW counts provided they are not saturated.
-        # We just need to handle clipping.
-        
-        # Scale adjustment factor
-        # If Integ = 13ms, counts are very low -> Lux formula yields low value.
-        # We need to scale calculated Lux by (402 / current_ms) and (16 / current_gain)?
-        # Let's verify standard lib behavior: usually they Normalize Raw Data first.
-        
-        # Scale map
-        ms_map = {0: 13.7, 1: 101.0, 2: 402.0}
-        integ_ms = ms_map.get(self.integ_time, 402.0)
-        
-        # If gain is 1x (Low), we need to multiply result by 16 compared to High Gain context?
-        # Or multiply RAW data by 16?
-        # Let's Normalize RAW data to "Nominal 402ms, 16x" equivalent roughly.
-        
-        scale = 402.0 / integ_ms
-        if not self.gain_16x:
-            scale *= 16
-            
-        # Apply scaling to raw counts
-        ch0_norm = ch0 * scale
-        ch1_norm = ch1 * scale
-        
-        # Recalculate ratio with normalized
-        # Ratio is identical (scale cancels out), but Ch0 magnitude changes.
-        
-        if 0 < ratio <= 0.50:
-            lux = 0.0304 * ch0_norm - 0.062 * ch0_norm * (ratio**1.4)
-        elif 0.50 < ratio <= 0.61:
-            lux = 0.0224 * ch0_norm - 0.031 * ch1_norm
-        elif 0.61 < ratio <= 0.80:
-            lux = 0.0128 * ch0_norm - 0.0153 * ch1_norm
-        elif 0.80 < ratio <= 1.30:
-            lux = 0.00146 * ch0_norm - 0.00112 * ch1_norm
-        else:
-            lux = 0.0
-            
         return max(0.0, lux)
 
     def read_sensor(self):
@@ -174,15 +120,7 @@ class TSL2561Node(SensorNode):
             self.get_logger().warning(f"Error reading TSL2561: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TSL2561Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(TSL2561Node, args)
 
 if __name__ == '__main__':
     main()

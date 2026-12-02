@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import sys
 import os
-import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Point
 from sensor_msgs.msg import JointState
@@ -10,6 +9,7 @@ from std_msgs.msg import Header
 # Add path to scripts to import math
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 from leg_kinematics import LegKinematics
+from xpi_commons.run import run_node
 
 class LegIKViewerNode(Node):
     def __init__(self):
@@ -63,15 +63,7 @@ class LegIKViewerNode(Node):
         return self.get_clock().now().to_msg()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = LegIKViewerNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(LegIKViewerNode, args)
 
 if __name__ == '__main__':
     main()

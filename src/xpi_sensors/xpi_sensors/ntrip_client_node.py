@@ -7,6 +7,7 @@ import time
 import rclpy
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String
+from xpi_commons.run import run_node
 
 class NtripClientNode(SensorNode):
     """
@@ -106,11 +107,7 @@ class NtripClientNode(SensorNode):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = NtripClientNode()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    return run_node(NtripClientNode, args)
 
 if __name__ == '__main__':
     main()

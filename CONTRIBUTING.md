@@ -30,6 +30,11 @@ We recommend using [Conventional Commits](https://www.conventionalcommits.org/):
     parameter must have an effect (`tests/test_parameters_used.py`).
 *   Hardware nodes take `mock_hardware`; without it a missing device is an error
     (`xpi_commons.hardware.hardware_unavailable`), never silent simulated data.
+*   `main()` is one line: `return run_node(MyNode, args)` (`xpi_commons.run`). It ends quietly on
+    Ctrl-C and when `ros2 launch` stops the node, turns missing hardware and invalid parameters
+    (raise `ValueError` in `__init__`) into one fatal log line and exit code 1, and runs an
+    optional `cleanup=lambda node: ...` before the node is destroyed. Sensor nodes derive from
+    `xpi_commons.sensor_node.SensorNode` (docs/SENSOR_DIAGNOSTICS.md).
 *   Anything that moves the robot publishes `geometry_msgs/Twist` on its own `cmd_vel/<name>`
     input of `cmd_vel_mux`, never straight to a motor driver.
 *   Timing-critical GPIO (pulse trains, bit-banging, edge counting) belongs in `src/xpi_realtime` (C++).

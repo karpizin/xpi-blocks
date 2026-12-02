@@ -1,4 +1,3 @@
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32
@@ -6,6 +5,7 @@ from sensor_msgs.msg import Temperature, Illuminance, Range, RelativeHumidity
 import json
 import math
 import numpy as np
+from xpi_commons.run import run_node
 
 class AnalogSensorInterpreterNode(SensorNode):
     """
@@ -125,16 +125,22 @@ class AnalogSensorInterpreterNode(SensorNode):
                     pub.publish(temp_msg)
 
                 elif sensor_type == 'ldr':
-                    # LDR Light Sensor
+                    # LDR Light Sensor: 3.3V -> LDR -> ADC -> R_ref -> GND
                     R_ref = config.get('R_ref', 10000.0)
                     V_supply = config.get('V_supply', 3.3)
-                    
-                    if voltage >= V_supply or voltage <= 0:
-                         resistance_ldr = float('inf') if voltage <= 0 else 0.0
+
+                    if voltage <= 0:
+                        lux = 0.0                       # LDR at infinite resistance: dark
+                    elif voltage >= V_supply:
+                        # LDR at ~0 ohm: brighter than the divider can tell. This used to be
+                        # published as 0 lux, i.e. darkness.
+                        self.get_logger().warning(
+                            f'channel {channel}: LDR saturated (bright light); use a smaller R_ref',
+                            throttle_duration_sec=30.0)
+                        continue
                     else:
-                         resistance_ldr = R_ref * (V_supply / voltage - 1)
-                    
-                    lux = config.get('lux_factor', 500000.0) / resistance_ldr if resistance_ldr > 0 else 0.0
+                        resistance_ldr = R_ref * (V_supply / voltage - 1)
+                        lux = config.get('lux_factor', 500000.0) / resistance_ldr
                     illum_msg = Illuminance()
                     illum_msg.header.stamp = current_time
                     illum_msg.header.frame_id = f'{self.frame_id}_ch{channel}'
@@ -169,12 +175,15 @@ class AnalogSensorInterpreterNode(SensorNode):
                     pub.publish(Float32(data=source_voltage))
 
                 elif sensor_type == 'soil_moisture':
-                    # Capacitive Soil Moisture
-                    min_v = config.get('min_voltage', 0.8)
-                    max_v = config.get('max_voltage', 2.5)
-                    
-                    moisture_percent = np.interp(voltage, [min_v, max_v], [0.0, 100.0])
-                    # Ensure 0-100 clamp
+                    # min_voltage: reading when dry, max_voltage: when wet. Either may be the
+                    # larger one: capacitive probes read *lower* when wet (dry ~2.5 V, wet
+                    # ~1.2 V), resistive ones higher. np.interp needs ascending points and gave
+                    # nonsense for the capacitive case.
+                    dry_v = config.get('min_voltage', 0.8)
+                    wet_v = config.get('max_voltage', 2.5)
+                    if wet_v == dry_v:
+                        raise ValueError('min_voltage and max_voltage must differ')
+                    moisture_percent = (voltage - dry_v) / (wet_v - dry_v) * 100.0
                     moisture_percent = max(0.0, min(100.0, moisture_percent))
                     pub.publish(Float32(data=moisture_percent))
 
@@ -183,19 +192,20 @@ class AnalogSensorInterpreterNode(SensorNode):
                     R_ref = config.get('R_ref', 10000.0) 
                     V_supply = config.get('V_supply', 3.3)
                     
-                    if voltage >= V_supply or voltage <= 0.01:
-                        resistance = float('inf') if voltage <= 0.01 else 0.0
+                    if voltage <= 0.01:
+                        # open circuit: no current through the sensor at all
+                        self.get_logger().warning(f'channel {channel}: HR202 reads 0 V (disconnected?)',
+                                                  throttle_duration_sec=30.0)
+                        continue
+                    if voltage >= V_supply:
+                        humidity_pct = 90.0         # ~0 ohm: wetter than the table (it read 0 %)
                     else:
                         resistance = R_ref * (V_supply - voltage) / voltage
-                    
-                    if resistance <= 0 or math.isinf(resistance):
-                        humidity_pct = 0.0
-                    else:
                         # Logarithmic approximation
                         log_r = math.log10(resistance)
                         rh_points = [20.0, 40.0, 60.0, 80.0, 90.0]
                         log_r_points = [6.5, 5.5, 4.5, 3.8, 3.5]
-                        humidity_pct = np.interp(log_r, log_r_points[::-1], rh_points[::-1])
+                        humidity_pct = float(np.interp(log_r, log_r_points[::-1], rh_points[::-1]))
                     
                     humidity_pct = max(0.0, min(100.0, humidity_pct))
                     
@@ -261,18 +271,11 @@ class AnalogSensorInterpreterNode(SensorNode):
                     pub.publish(Float32(data=float(ppm)))
 
             except Exception as e:
-                self.get_logger().error(f"Error interpreting channel {channel} ({sensor_type}): {e}")
+                self.get_logger().error(f"Error interpreting channel {channel} ({sensor_type}): {e}",
+                                        throttle_duration_sec=30.0)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = AnalogSensorInterpreterNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(AnalogSensorInterpreterNode, args)
 
 if __name__ == '__main__':
     main()

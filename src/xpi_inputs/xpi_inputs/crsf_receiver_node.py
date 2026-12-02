@@ -1,10 +1,10 @@
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Joy
 import serial
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class CrsfReceiverNode(Node):
     """
@@ -19,12 +19,14 @@ class CrsfReceiverNode(Node):
         self.declare_parameter('baud_rate', 420000) # CRSF standard baud rate
         self.declare_parameter('publish_rate', 100.0) # Hz, CRSF is faster than SBUS
         self.declare_parameter('mock_hardware', False) # For testing without real UART
+        self.declare_parameter('signal_timeout', 0.25)  # s without an RC frame = signal lost
 
         # 2. Read Parameters
         self.uart_port = self.get_parameter('uart_port').value
         self.baud_rate = self.get_parameter('baud_rate').value
         self.publish_rate = self.get_parameter('publish_rate').value
         self.mock_mode = self.get_parameter('mock_hardware').value
+        self.signal_timeout = float(self.get_parameter('signal_timeout').value)
 
         self.ser = None
         if not self.mock_mode:
@@ -60,9 +62,15 @@ class CrsfReceiverNode(Node):
 
         # CRSF Frame types
         self.CRSF_FRAMETYPE_RC_CHANNELS_PACKET = 0x16
+        self.CRSF_FRAMETYPE_LINK_STATISTICS = 0x14
 
         self.rx_buffer = bytearray()
         self.last_frame_time = time.monotonic()
+        # Failsafe: a receiver may keep sending RC frames after the link is gone (failsafe
+        # positions, "hold"), but its link statistics then report uplink LQ 0. While that
+        # is so, no Joy is published, so the cmd_vel chain stops instead of driving on.
+        self.link_quality = None       # uplink LQ % from the last LINK_STATISTICS frame
+        self.signal_lost = False
 
     def timer_callback(self):
         if self.mock_mode:
@@ -87,7 +95,7 @@ class CrsfReceiverNode(Node):
                     full_packet_len = packet_len + 2 # Add sync and length bytes
                     
                     if full_packet_len > self.CRSF_MAX_PACKET_LEN or packet_len < 2:
-                        self.get_logger().warn(f"CRSF: Invalid packet length {packet_len}. Resyncing.")
+                        self.get_logger().debug(f"CRSF: Invalid packet length {packet_len}. Resyncing.")
                         self.rx_buffer.pop(0) # Remove sync byte and try again
                         continue
 
@@ -104,7 +112,11 @@ class CrsfReceiverNode(Node):
                     calculated_crc = self._crc8_poly(packet[2:full_packet_len-1]) # Exclude sync, length, and actual CRC
                     
                     if expected_crc != calculated_crc:
-                        self.get_logger().warn(f"CRSF: CRC mismatch. Expected 0x{expected_crc:02X}, got 0x{calculated_crc:02X}. Packet type 0x{packet[2]:02X}.")
+                        self.get_logger().warning(
+                            f"CRSF: CRC mismatch. Expected 0x{expected_crc:02X}, got 0x{calculated_crc:02X}. "
+                            f"Packet type 0x{packet[2]:02X}.", throttle_duration_sec=5.0)
+                        # only the sync byte is known bad: resync from the next byte
+                        self.rx_buffer = packet[1:] + self.rx_buffer
                         continue
                     
                     # Process valid packet
@@ -113,14 +125,32 @@ class CrsfReceiverNode(Node):
 
                     if packet_type == self.CRSF_FRAMETYPE_RC_CHANNELS_PACKET:
                         self.process_rc_channels_packet(payload)
-                    # else:
-                        # self.get_logger().debug(f"CRSF: Unhandled packet type 0x{packet_type:02X} with length {packet_len}")
-                        
+                    elif packet_type == self.CRSF_FRAMETYPE_LINK_STATISTICS and len(payload) >= 3:
+                        self.process_link_statistics(payload)
+                self._check_signal()
             except serial.SerialException as e:
                 # Never switch to simulated sticks at runtime: stop publishing (motor
                 # watchdogs then stop the robot) and try to reopen the port.
                 self.get_logger().error(f'CRSF: Serial read error: {e}. No CRSF data is published until the port is back.')
                 self.ser.close()
+
+    def process_link_statistics(self, payload):
+        """LINK_STATISTICS: uplink RSSI ant 1, ant 2, uplink LQ (%), SNR, ... LQ 0 = link lost."""
+        lq = payload[2]
+        if lq == 0 and self.link_quality not in (None, 0):
+            self.get_logger().warning('CRSF: link lost (uplink LQ 0): not publishing RC channels')
+        elif lq > 0 and self.link_quality == 0:
+            self.get_logger().info(f'CRSF: link back (LQ {lq} %)')
+        self.link_quality = lq
+
+    def _check_signal(self):
+        """Log once when RC frames stop arriving (publishing stops by itself then)."""
+        silent = time.monotonic() - self.last_frame_time > self.signal_timeout
+        if silent and not self.signal_lost:
+            self.get_logger().warning(f'CRSF: no RC frame for {self.signal_timeout:.2f} s, signal lost.')
+        elif not silent and self.signal_lost:
+            self.get_logger().info('CRSF: signal back.')
+        self.signal_lost = silent
 
     def _try_reopen(self):
         now = time.monotonic()
@@ -177,10 +207,14 @@ class CrsfReceiverNode(Node):
         
         # CRSF raw channel range is 172 (min) to 1811 (max), center 992
         # Normalize to -1.0 to 1.0
+        self.last_frame_time = time.monotonic()
+        if self.link_quality == 0:
+            return                      # failsafe values from a lost link: do not drive on them
+
         norm_channels = []
         for ch_val in channels:
-            # Map 172-992-1811 to -1.0-0.0-1.0
-            norm_channels.append((ch_val - 992.0) / 819.0) # 1811-992 = 819
+            # Map 172-992-1811 to -1.0-0.0-1.0 (raw 0..2047 is possible: clamp)
+            norm_channels.append(max(-1.0, min(1.0, (ch_val - 992.0) / 819.0)))  # 1811-992 = 819
 
         joy_msg = Joy()
         joy_msg.header.stamp = self.get_clock().now().to_msg()
@@ -188,7 +222,6 @@ class CrsfReceiverNode(Node):
         joy_msg.buttons = [] # CRSF typically doesn't send failsafe/frame_lost as explicit flags in RC_CHANNELS
         
         self.joy_publisher.publish(joy_msg)
-        self.last_frame_time = time.monotonic()
 
     def _crc8_poly(self, data):
         """
@@ -233,15 +266,7 @@ class CrsfReceiverNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = CrsfReceiverNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(CrsfReceiverNode, args)
 
 if __name__ == '__main__':
     main()

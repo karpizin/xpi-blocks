@@ -9,7 +9,6 @@ import math
 import os
 import time
 
-import rclpy
 from sensor_msgs.msg import MagneticField
 from std_msgs.msg import Float32
 from std_srvs.srv import Trigger
@@ -18,6 +17,7 @@ from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors.mag_calibration import MagCalibration, MagCalibrator, heading_deg
+from xpi_commons.run import run_node
 
 LSB_PER_GAUSS = 12000.0            # +-2 G range (datasheet: 12000 LSB/G at 2 G, 3000 at 8 G)
 UT_PER_LSB = 100.0 / LSB_PER_GAUSS  # 1 G = 100 uT
@@ -174,15 +174,7 @@ class QMC5883LNode(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = QMC5883LNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(QMC5883LNode, args)
 
 
 if __name__ == '__main__':

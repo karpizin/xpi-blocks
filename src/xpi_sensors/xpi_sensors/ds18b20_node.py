@@ -1,10 +1,10 @@
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature
 import glob
 from xpi_commons.hardware import hardware_unavailable
 import time
+from xpi_commons.run import run_node
 
 class DS18B20Node(SensorNode):
     """
@@ -110,15 +110,7 @@ class DS18B20Node(SensorNode):
             self.get_logger().warn('DS18B20: Could not read temperature.')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = DS18B20Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(DS18B20Node, args)
 
 if __name__ == '__main__':
     main()

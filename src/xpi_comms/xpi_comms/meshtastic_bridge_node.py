@@ -3,7 +3,6 @@
 ROS2 Node for Meshtastic Bridge.
 Connects the XPI robot event bus with the LoRa Mesh network.
 """
-import rclpy
 from rclpy.node import Node
 import json
 
@@ -14,6 +13,7 @@ from xpi_comms.consensus_engine import ConsensusEngine
 
 from std_msgs.msg import String
 from sensor_msgs.msg import NavSatFix
+from xpi_commons.run import run_node
 
 class MeshtasticBridgeNode(Node):
     def __init__(self):
@@ -120,15 +120,7 @@ class MeshtasticBridgeNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MeshtasticBridgeNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MeshtasticBridgeNode, args)
 
 if __name__ == '__main__':
     main()

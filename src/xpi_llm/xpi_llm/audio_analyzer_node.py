@@ -1,4 +1,3 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String, Float32
 from .llm_clients import llm_client_factory
@@ -6,6 +5,7 @@ import sounddevice as sd
 import scipy.io.wavfile as wav
 import io
 import threading
+from xpi_commons.run import run_node
 
 class AudioPatternAnalyzer(Node):
     def __init__(self):
@@ -112,15 +112,7 @@ class AudioPatternAnalyzer(Node):
             self.last_analysis_time = self.get_clock().now().nanoseconds / 1e9
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = AudioPatternAnalyzer()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(AudioPatternAnalyzer, args)
 
 if __name__ == '__main__':
     main()

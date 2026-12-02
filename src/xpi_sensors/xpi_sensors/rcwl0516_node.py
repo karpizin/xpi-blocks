@@ -5,14 +5,13 @@ The module holds OUT high for about 2 s after each detection and reacts to anyth
 also behind thin walls, fans and curtains included; ``trigger_count`` > 1 filters single
 false triggers.
 """
-import rclpy
-from rclpy.executors import ExternalShutdownException
 from std_msgs.msg import Bool
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors.pir_node import SimulatedMotion
 from xpi_sensors.presence import PresenceOutput
+from xpi_commons.run import run_node
 
 
 class RCWL0516Node(SensorNode):
@@ -70,15 +69,7 @@ class RCWL0516Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = RCWL0516Node()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(RCWL0516Node, args)
 
 
 if __name__ == '__main__':

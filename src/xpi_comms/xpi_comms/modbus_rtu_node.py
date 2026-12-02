@@ -2,9 +2,9 @@
 import json
 import minimalmodbus
 import serial
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
+from xpi_commons.run import run_node
 
 class ModbusRTUNode(Node):
     def __init__(self):
@@ -84,15 +84,7 @@ class ModbusRTUNode(Node):
         self.data_pub.publish(msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ModbusRTUNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(ModbusRTUNode, args)
 
 if __name__ == '__main__':
     main()

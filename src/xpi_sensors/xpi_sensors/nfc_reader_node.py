@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 import time
 
-import rclpy
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import blinka_i2c
 
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String, Bool
+from xpi_commons.run import run_node
 
 class _SimulatedPN532:
     """mock_hardware: a tag held to the reader for 3 s every 10 s."""
@@ -104,15 +104,7 @@ class NFCReaderNode(SensorNode):
             self.get_logger().error(f"Critical NFC Error: {e}", throttle_duration_sec=10.0)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = NFCReaderNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(NFCReaderNode, args)
 
 if __name__ == '__main__':
     main()

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-import rclpy
+import math
+import time
+
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor
 from geometry_msgs.msg import Twist
 from sensor_msgs.msg import Joy
 from std_msgs.msg import Bool, Float32, Int32
+from xpi_commons.run import run_node
 
 class JoyMapperNode(Node):
     def __init__(self):
@@ -24,6 +27,9 @@ class JoyMapperNode(Node):
         self.declare_parameter('scale_angular', 1.0)
         self.declare_parameter('deadzone', 0.05)
         self.declare_parameter('input_topic', 'joy')
+        # Without a Joy message for this long (gamepad out of range, joy_node gone) one zero
+        # Twist is sent; then the input stays silent and cmd_vel_mux falls back. 0 = off.
+        self.declare_parameter('signal_timeout', 0.5)
 
         # 2. Button/Axis Bindings
         # Format: List of strings "type:index:topic:msg_type:scale/toggle_state"
@@ -47,10 +53,16 @@ class JoyMapperNode(Node):
         self.prev_buttons = []  # To detect rising edge
         self.axis_states = {}
 
+        self.signal_timeout = float(self.get_parameter('signal_timeout').value)
+        self.last_joy = None
+        self.moving = False
+
         # --- Setup Drive Publisher ---
         if self.drive_enabled:
             self.pub_cmd_vel = self.create_publisher(Twist, 'cmd_vel/gamepad', 10)  # cmd_vel_mux input (blocks/actuators/cmd_vel_mux): the e-stop and the priorities apply
             self.get_logger().info("Drive mixing enabled (cmd_vel)")
+            if self.signal_timeout > 0:
+                self.create_timer(min(0.05, self.signal_timeout / 3.0), self._check_signal)
 
         # --- Subscribe to Joy input ---
         input_topic = self.get_parameter('input_topic').value
@@ -100,7 +112,15 @@ class JoyMapperNode(Node):
             except Exception as e:
                 self.get_logger().error(f"Failed to parse binding '{binding}': {e}")
 
+    def _check_signal(self, now=None):
+        now = time.monotonic() if now is None else now
+        if self.moving and self.last_joy is not None and now - self.last_joy > self.signal_timeout:
+            self.get_logger().warning(f'Gamepad: no input for {self.signal_timeout:.2f} s, stopping.')
+            self.pub_cmd_vel.publish(Twist())
+            self.moving = False
+
     def joy_callback(self, msg):
+        self.last_joy = time.monotonic()
         # Init prev_buttons on first run
         if not self.prev_buttons:
             self.prev_buttons = [0] * len(msg.buttons)
@@ -119,7 +139,8 @@ class JoyMapperNode(Node):
 
             # Deadzone
             dz = self.get_parameter('deadzone').value
-            a, b = (0.0 if abs(v) < dz else v for v in (msg.axes[first], msg.axes[second]))
+            a, b = (0.0 if not math.isfinite(v) or abs(v) < dz else max(-1.0, min(1.0, v))
+                    for v in (msg.axes[first], msg.axes[second]))
             if self.drive_type == 'tank':
                 # Left/right track speeds -> forward speed and turn rate (left turn positive)
                 lin_val, ang_val = (a + b) / 2.0, (b - a) / 2.0
@@ -131,6 +152,7 @@ class JoyMapperNode(Node):
             twist.angular.z = ang_val * self.get_parameter('scale_angular').value
             
             self.pub_cmd_vel.publish(twist)
+            self.moving = twist.linear.x != 0.0 or twist.angular.z != 0.0
 
         # --- 2. Bindings Handling ---
         for item in self.parsed_bindings:
@@ -139,8 +161,9 @@ class JoyMapperNode(Node):
             pub = item['pub']
             param = item['param']
 
-            # --- Buttons ---
-            if 'btn' in b_type:
+            # --- Buttons --- ('axis_as_btn' contains 'btn' too: it used to land here and was
+            # never handled, because its index is an axis index)
+            if b_type in ('momentary_btn', 'toggle_btn'):
                 if idx >= len(msg.buttons):
                     continue
                 
@@ -162,7 +185,7 @@ class JoyMapperNode(Node):
                         self.get_logger().info(f"Toggled {item['topic']} to {m.data}")
 
             # --- Axes ---
-            elif 'axis' in b_type:
+            elif b_type in ('axis', 'axis_as_btn'):
                 if idx >= len(msg.axes):
                     continue
                 val = msg.axes[idx]
@@ -196,15 +219,7 @@ class JoyMapperNode(Node):
         self.prev_buttons = list(msg.buttons)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = JoyMapperNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(JoyMapperNode, args)
 
 if __name__ == '__main__':
     main()
