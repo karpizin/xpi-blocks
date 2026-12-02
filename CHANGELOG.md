@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- CI: the arm64 image build no longer fails at random under QEMU (`CMAKE_LIBRARY_ARCHITECTURE`
+  passed to CMake instead of detected; one clean retry of the build; `dpkg --audit` after rosdep);
+  apt, `rosdep update` and the ROS setup step retry network errors; a failed upload to the GitHub
+  Actions cache (HTTP 504) no longer fails a successful build.
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
