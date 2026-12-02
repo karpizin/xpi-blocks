@@ -79,3 +79,10 @@ The node supports layered drawing via the `~/cmd_in` topic. This allows you to p
 
 ## ⚠️ Performance Note
 The display update is done via Python and `PIL`. For a 240x240 display, expect around **10-15 FPS**. This is sufficient for status screens and "faces", but not for high-speed video.
+
+## ⚙️ More Parameters
+
+*   `mock_hardware` (bool, default: `false`): run without the device — no panel; frames are drawn in memory.
+
+Without `mock_hardware` a missing or unreachable device stops the node with one clear
+error (what was not found where) instead of leaving it running without data.

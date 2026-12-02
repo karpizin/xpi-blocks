@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- TSL2591, HTU21D, AS7341, CCS811, SGP30, PN532 NFC reader, EEPROM, MCP4725 and the TFT display:
+  a missing device or library now stops the node with one clear error (`hardware_unavailable`)
+  instead of logging and idling; `mock_hardware` for each; `i2c_bus` is honoured (it was
+  ignored by HTU21D, missing elsewhere); Blinka is imported only on hardware. Fixes: CCS811
+  waited forever for its first sample, the EEPROM node passed `size=` to the library (a
+  TypeError, so it never started), TSL2591 published 0 lux when saturated, invalid
+  `gain` / `integration_time` / `display_type` were silently replaced; read errors are throttled.
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5

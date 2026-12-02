@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import board
-import adafruit_24lc32 as adafruit_eeprom
-
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import UInt8MultiArray
+
+from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.i2c_helper import blinka_i2c
 
 class EEPROMNode(Node):
     """
@@ -19,6 +19,8 @@ class EEPROMNode(Node):
         self.declare_parameter('size', 32768) # Bits? No, library uses bytes. 32kbits = 4096 bytes.
         # AT24C32 = 4096 bytes, AT24C64 = 8192 bytes, AT24C256 = 32768 bytes.
         self.declare_parameter('eeprom_type', 'AT24C256') 
+        self.declare_parameter('i2c_bus', 1)
+        self.declare_parameter('mock_hardware', False)   # a bytearray instead of the chip
         
         self.address = self.get_parameter('i2c_address').value
         self.size = self.get_parameter('size').value
@@ -29,14 +31,19 @@ class EEPROMNode(Node):
         # Subscribers
         self.create_subscription(UInt8MultiArray, '~/write_raw', self._write_callback, 10)
         
-        self.eeprom = None
-        try:
-            i2c = board.I2C()
-            # The library handles page writing and address sizing
-            self.eeprom = adafruit_eeprom.EEPROM_I2C(i2c, address=self.address, size=self.size)
-            self.get_logger().info(f"Initialized {self.get_parameter('eeprom_type').value} EEPROM ({self.size} bytes) at 0x{self.address:02X}")
-        except Exception as e:
-            self.get_logger().error(f"Failed to init EEPROM: {e}")
+        bus = int(self.get_parameter('i2c_bus').value)
+        if self.get_parameter('mock_hardware').value:
+            self.eeprom = bytearray(b'\xff' * self.size)    # erased EEPROM reads 0xFF
+            self.get_logger().warning('EEPROM: running in MOCK mode (in memory, lost on exit)')
+        else:
+            try:
+                import adafruit_24lc32 as adafruit_eeprom
+                # The library handles page writing and address sizing
+                self.eeprom = adafruit_eeprom.EEPROM_I2C(blinka_i2c(bus), address=self.address,
+                                                         max_size=self.size)
+            except Exception as e:  # noqa: BLE001 - library missing, no device
+                hardware_unavailable(self, f'EEPROM at 0x{self.address:02X} on I2C bus {bus}', e)
+        self.get_logger().info(f"Initialized {self.get_parameter('eeprom_type').value} EEPROM ({self.size} bytes) at 0x{self.address:02X}")
 
     def _write_callback(self, msg):
         """

@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-import board
-import adafruit_mcp4725
-
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32
+
+from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.i2c_helper import blinka_i2c
+
+
+class _SimulatedDAC:
+    """mock_hardware: remembers the value; ~/cmd_* still logs what would be output."""
+    raw_value = 0
 
 class MCP4725Node(Node):
     """
@@ -17,18 +22,27 @@ class MCP4725Node(Node):
         # Parameters
         self.declare_parameter('i2c_address', 0x62) # Default is 0x62, can be 0x63
         self.declare_parameter('vcc', 3.3) # Reference voltage for conversion
+        self.declare_parameter('i2c_bus', 1)
+        self.declare_parameter('mock_hardware', False)
         
         self.address = self.get_parameter('i2c_address').value
         self.vcc = self.get_parameter('vcc').value
 
+        if not self.vcc > 0:
+            raise ValueError(f'vcc must be > 0 V, got {self.vcc}')
+        bus = int(self.get_parameter('i2c_bus').value)
+
         # Hardware Init
-        try:
-            i2c = board.I2C()
-            self.dac = adafruit_mcp4725.MCP4725(i2c, address=self.address)
-            self.get_logger().info(f"MCP4725 DAC initialized at 0x{self.address:02X} (VCC: {self.vcc}V)")
-        except Exception as e:
-            self.get_logger().error(f"Failed to initialize MCP4725: {e}")
-            return
+        if self.get_parameter('mock_hardware').value:
+            self.dac = _SimulatedDAC()
+            self.get_logger().warning('MCP4725: running in MOCK mode')
+        else:
+            try:
+                import adafruit_mcp4725
+                self.dac = adafruit_mcp4725.MCP4725(blinka_i2c(bus), address=self.address)
+            except Exception as e:  # noqa: BLE001 - library missing, no device
+                hardware_unavailable(self, f'MCP4725 DAC at 0x{self.address:02X} on I2C bus {bus}', e)
+        self.get_logger().info(f"MCP4725 DAC initialized at 0x{self.address:02X} (VCC: {self.vcc}V)")
 
         # Subscriber
         # Expects a normalized value from 0.0 to 1.0 (0V to VCC)
@@ -55,12 +69,15 @@ class MCP4725Node(Node):
             self.dac.raw_value = raw_value
             # self.get_logger().debug(f"DAC set to raw: {raw_value}")
         except Exception as e:
-            self.get_logger().warn(f"DAC Write Error: {e}")
+            self.get_logger().warning(f"DAC Write Error: {e}", throttle_duration_sec=10.0)
 
     def destroy_node(self):
         # Reset to 0V on exit for safety
         if hasattr(self, 'dac'):
-            self.dac.raw_value = 0
+            try:
+                self.dac.raw_value = 0
+            except Exception as e:  # noqa: BLE001 - the bus may already be gone
+                self.get_logger().warning(f'could not set the DAC to 0 V on exit: {e}')
         super().destroy_node()
 
 def main(args=None):
