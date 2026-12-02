@@ -108,3 +108,7 @@ Derive from `SensorNode` instead of `rclpy.node.Node` and call `super().__init__
 and log as usual. Warnings and errors logged through `self.get_logger()` count as problems, so
 log a failed read as a warning (throttled), not silently. Set `DIAGNOSTICS_EVENT_DRIVEN = True`
 on the class if the node publishes only on change.
+
+Device state that the topics alone do not show (a GPS fix, a sensor's self-test) goes into the
+same status: override `extra_diagnostics()` and return `(level, message, [(key, value), ...])`
+— the status takes the higher level, and its message and values come first.

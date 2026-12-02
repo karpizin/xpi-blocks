@@ -4,18 +4,16 @@ HAT and the Thermal-44/90 Camera Modules. I2C for setup, SPI for frames, DATA_RE
 Publishes a 32FC1 image in degC, the hottest and coldest pixel and the hot spot position.
 The USB versions of the camera use a different protocol and are not covered.
 """
-import array
 import math
 import time
 
-from geometry_msgs.msg import PointStamped
 from xpi_commons.sensor_node import SensorNode
-from sensor_msgs.msg import Image, Temperature
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_sensors import mi48
 from xpi_commons.run import run_node
+from xpi_sensors.thermal_image import ThermalPublisher
 
 
 class _SimulatedCamera:
@@ -85,10 +83,7 @@ class ThermalMI48Node(SensorNode):
                 hardware_unavailable(self, f'MI48 thermal camera at 0x{address:02X} on I2C bus '
                                            f'{bus_id}', e)
 
-        self.image_pub = self.create_publisher(Image, '~/image', 10)
-        self.max_pub = self.create_publisher(Temperature, '~/max_temperature', 10)
-        self.min_pub = self.create_publisher(Temperature, '~/min_temperature', 10)
-        self.hot_pub = self.create_publisher(PointStamped, '~/hotspot', 10)
+        self.out = ThermalPublisher(self, self.frame_id)
         self.bad_frames = 0
         # poll a bit faster than the frame rate; DATA_READY says when a frame is there
         self.create_timer(1.0 / min(100.0, 3.0 * fps), self.timer_callback)
@@ -153,27 +148,7 @@ class ThermalMI48Node(SensorNode):
         self.publish(pixels)
 
     def publish(self, pixels):
-        stamp = self.get_clock().now().to_msg()
-        img = Image()
-        img.header.stamp, img.header.frame_id = stamp, self.frame_id
-        img.height, img.width = mi48.HEIGHT, mi48.WIDTH
-        img.encoding = '32FC1'
-        img.is_bigendian = 0
-        img.step = 4 * mi48.WIDTH
-        img.data = array.array('f', pixels).tobytes()
-        self.image_pub.publish(img)
-
-        hot = max(range(len(pixels)), key=pixels.__getitem__)
-        for pub, value in ((self.max_pub, pixels[hot]), (self.min_pub, min(pixels))):
-            t = Temperature()
-            t.header.stamp, t.header.frame_id = stamp, self.frame_id
-            t.temperature = float(value)
-            pub.publish(t)
-        p = PointStamped()
-        p.header.stamp, p.header.frame_id = stamp, self.frame_id
-        p.point.x, p.point.y = float(hot % mi48.WIDTH), float(hot // mi48.WIDTH)
-        p.point.z = float(pixels[hot])
-        self.hot_pub.publish(p)
+        self.out.publish(pixels, mi48.WIDTH, mi48.HEIGHT)
 
     def _close(self):
         if self.spi is not None:

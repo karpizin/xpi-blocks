@@ -53,6 +53,15 @@ The primary UART (`/dev/ttyS0` or `/dev/serial0`) on Raspberry Pi needs to be co
 *   `baud_rate` (int, default: `420000`): Standard CRSF baud rate.
 *   `publish_rate` (float, default: `100.0`): Frequency to publish `Joy` messages.
 *   `mock_hardware` (bool, default: `false`): Run in mock mode for testing.
+*   `signal_timeout` (float, default: `0.25`): seconds without an RC frame before "signal lost" is logged.
+
+### Signal loss and failsafe
+*   When RC frames stop (receiver set to "no pulses"), nothing is published: the RC
+    interpreter sends one stop and `cmd_vel_mux` / the motor watchdogs take it from there.
+*   Some receivers keep sending their failsafe or held channels after the link is gone. Their
+    link statistics then report uplink LQ 0, and while that is so the node publishes **no**
+    `Joy` — the robot does not drive on held sticks.
+*   CRC-checked (CRC-8/DVB-S2); a bad frame is skipped and the stream resynchronised.
 
 ## ✅ Verification
 1.  Launch the driver with your CRSF receiver connected and powered on.

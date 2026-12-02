@@ -226,8 +226,10 @@ class BME280Node(SensorNode):
         if var1 == 0:
             return 0  # Avoid division by zero
         pressure_pa = ((1048576.0 - adc_P) - (var2 / 4096.0)) * 6250.0 / var1
-        var1 = (dig_P9 * (((pressure_pa / 256.0) * (pressure_pa / 256.0)) / 8192.0)) / 16.0
-        var2 = ((pressure_pa * dig_P8) / 32.0)
+        # Bosch: var1 = P9 * p^2 / 2^31, var2 = p * P8 / 2^15 (this read p^2 / 2^33 and
+        # p * P8 / 2^5, which gave about -2.8 MPa for a normal atmosphere)
+        var1 = dig_P9 * pressure_pa * pressure_pa / 2147483648.0
+        var2 = pressure_pa * dig_P8 / 32768.0
         pressure_pa = pressure_pa + ((var1 + var2 + dig_P7) / 16.0)
         return pressure_pa
 

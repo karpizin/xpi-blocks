@@ -68,7 +68,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # setup-ros downloads ros2-apt-source from GitHub releases; that download fails now and
+      # then (HTTP 5xx / 618) and curl does not retry those. One more try after a pause.
       - name: Setup ROS 2
+        id: setup_ros
+        continue-on-error: true
+        uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: humble
+
+      - name: Wait before retrying Setup ROS 2
+        if: steps.setup_ros.outcome == 'failure'
+        run: sleep 60
+
+      - name: Setup ROS 2 (retry)
+        if: steps.setup_ros.outcome == 'failure'
         uses: ros-tooling/setup-ros@v0.7
         with:
           required-ros-distributions: humble
@@ -80,8 +94,8 @@ jobs:
           # gpiozero at the image's version (2.x; Ubuntu's python3-gpiozero 1.6 has no Pi 5
           # support and is not used anywhere else any more); the package tests use its mock pins
           pip install -c requirements-amd64.lock gpiozero
-          # Install dependencies from package.xml
-          rosdep update
+          # Install dependencies from package.xml (rosdep update fetches from GitHub: retried)
+          for attempt in 1 2 3; do rosdep update && break; sleep 15; done
           rosdep install --from-paths src --ignore-src -r -y
 
       - name: Build Workspace
@@ -150,4 +164,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ github.workflow }}
-          cache-to: type=gha,scope=${{ github.workflow }},mode=max
+          # The cache service answers 504 now and then; a failed cache upload must not fail
+          # a build that succeeded (the next run just has less cache).
+          cache-to: type=gha,scope=${{ github.workflow }},mode=max,ignore-error=true

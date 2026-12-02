@@ -1,6 +1,7 @@
 # Waveshare 80×62 Thermal Camera (MI48)
 
-A long-wave infrared camera with **80 × 62 pixels**, much finer than the 32 × 24 of an MLX90640.
+A long-wave infrared camera with **80 × 62 pixels**, much finer than the 32 × 24 of an
+[MLX90640](../thermal_mlx90640/README.md).
 It combines microbolometer and thermopile pixels, needs no shutter (no clicking, no image freeze)
 and measures −20 to 400 °C at up to 25 frames per second. Inside: Meridian Innovation's MI48
 image processor and a SenXor array.

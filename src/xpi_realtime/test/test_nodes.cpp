@@ -2,6 +2,9 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -215,7 +218,7 @@ TEST_F(Ros, Hx711TareAndWeight)
     sim.push(1500);
   }
   auto node = std::make_shared<Hx711Node>(opts({{"tare_samples", 3}, {"publish_rate", 50.0},
-      {"reference_unit", 10.0}}), chip);
+      {"reference_unit", 10.0}, {"calibration_file", ""}}), chip);
   exec_->add_node(node);
   float weight = -1.0f;
   auto sub = helper_->create_subscription<std_msgs::msg::Float32>("/hx711_node/weight", 10,
@@ -224,9 +227,60 @@ TEST_F(Ros, Hx711TareAndWeight)
   exec_->remove_node(node);
 }
 
+TEST_F(Ros, Hx711CalibrateSaveAndLoad)
+{
+  const std::string file = ::testing::TempDir() + "xpi_hx711_test/calibration.yaml";
+  std::remove(file.c_str());
+  {
+    auto chip = std::make_shared<FakeGpioChip>();
+    Hx711Sim sim(chip, 5, 6);
+    for (int i = 0; i < 30; ++i) {
+      sim.push(1000);   // empty scale; used up within ~0.3 s
+    }
+    auto node = std::make_shared<Hx711Node>(opts({{"tare_samples", 3}, {"publish_rate", 100.0},
+        {"tare_on_start", false}, {"calibration_file", file}}), chip);
+    std::string msg;
+    EXPECT_FALSE(node->calibrate(500.0, 2s, msg));
+    EXPECT_NE(msg.find("tare the empty scale first"), std::string::npos) << msg;
+    ASSERT_TRUE(node->tare(5s));
+    EXPECT_DOUBLE_EQ(node->offset(), 1000.0);
+    EXPECT_FALSE(node->calibrate(0.0, 2s, msg));                 // no weight given
+    EXPECT_FALSE(node->calibrate(500.0, 5s, msg));               // nothing on the scale
+    EXPECT_NE(msg.find("did not change"), std::string::npos) << msg;
+    for (int i = 0; i < 400; ++i) {
+      sim.push(26000);   // 500 g on the scale
+    }
+    std::this_thread::sleep_for(1500ms);   // the reading thread may be waiting on an empty queue
+    ASSERT_TRUE(node->calibrate(500.0, 5s, msg)) << msg;
+    EXPECT_NEAR(node->reference_unit(), 50.0, 1e-9);            // (26000 - 1000) / 500
+  }
+  std::ifstream in(file);
+  std::stringstream text;
+  text << in.rdbuf();
+  EXPECT_NE(text.str().find("offset: 1000"), std::string::npos) << text.str();
+  EXPECT_NE(text.str().find("reference_unit: 50"), std::string::npos) << text.str();
+
+  // a new node takes both from the file and weighs at once, without a tare
+  auto chip = std::make_shared<FakeGpioChip>();
+  Hx711Sim sim(chip, 5, 6);
+  for (int i = 0; i < 200; ++i) {
+    sim.push(11000);
+  }
+  auto node = std::make_shared<Hx711Node>(opts({{"publish_rate", 50.0}, {"tare_on_start", false},
+      {"calibration_file", file}}), chip);
+  EXPECT_DOUBLE_EQ(node->reference_unit(), 50.0);
+  exec_->add_node(node);
+  float weight = -1.0f;
+  auto sub = helper_->create_subscription<std_msgs::msg::Float32>("/hx711_node/weight", 10,
+      [&](std_msgs::msg::Float32::ConstSharedPtr m) {weight = m->data;});
+  EXPECT_TRUE(spin_until([&] {return weight == 200.0f;}, 5s)) << weight;   // (11000 - 1000) / 50
+  exec_->remove_node(node);
+}
+
 TEST_F(Ros, Hx711MockPublishesRaw)
 {
-  auto node = std::make_shared<Hx711Node>(opts({{"mock_hardware", true}, {"tare_samples", 1}}));
+  auto node = std::make_shared<Hx711Node>(opts({{"mock_hardware", true}, {"tare_samples", 1},
+      {"calibration_file", ""}}));
   exec_->add_node(node);
   int32_t raw = 0;
   auto sub = helper_->create_subscription<std_msgs::msg::Int32>("/hx711_node/raw", 10,
