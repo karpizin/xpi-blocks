@@ -19,6 +19,7 @@ adafruit-blinka==10.4.0
     #   adafruit-circuitpython-max1704x
     #   adafruit-circuitpython-mcp230xx
     #   adafruit-circuitpython-mcp4725
+    #   adafruit-circuitpython-mlx90640
     #   adafruit-circuitpython-pn532
     #   adafruit-circuitpython-register
     #   adafruit-circuitpython-requests
@@ -58,6 +59,7 @@ adafruit-circuitpython-busdevice==5.2.17
     #   adafruit-circuitpython-max1704x
     #   adafruit-circuitpython-mcp230xx
     #   adafruit-circuitpython-mcp4725
+    #   adafruit-circuitpython-mlx90640
     #   adafruit-circuitpython-pn532
     #   adafruit-circuitpython-register
     #   adafruit-circuitpython-rgb-display
@@ -83,6 +85,8 @@ adafruit-circuitpython-mcp230xx==2.6.2
     # via -r requirements.txt
 adafruit-circuitpython-mcp4725==1.4.21
     # via -r requirements.txt
+adafruit-circuitpython-mlx90640==1.3.9
+    # via -r requirements.txt
 adafruit-circuitpython-pn532==2.4.9
     # via -r requirements.txt
 adafruit-circuitpython-register==1.13.0
@@ -93,6 +97,7 @@ adafruit-circuitpython-register==1.13.0
     #   adafruit-circuitpython-ccs811
     #   adafruit-circuitpython-ina219
     #   adafruit-circuitpython-max1704x
+    #   adafruit-circuitpython-mlx90640
     #   circuitpython-vl53lxcx
 adafruit-circuitpython-requests==4.1.18
     # via adafruit-circuitpython-typing
