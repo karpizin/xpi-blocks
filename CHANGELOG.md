@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- CI: the arm64 image build no longer fails at random under QEMU (`CMAKE_LIBRARY_ARCHITECTURE`
+  passed to CMake instead of detected; one clean retry of the build; `dpkg --audit` after rosdep);
+  apt, `rosdep update` and the ROS setup step retry network errors; a failed upload to the GitHub
+  Actions cache (HTTP 504) no longer fails a successful build.
+
 - **BME280 pressure was wrong on real hardware** (about −2.8 MPa for a normal atmosphere): the
   last step of the compensation divided by 2^33 and 2^5 instead of Bosch's 2^31 and 2^15. The
   mock mode does not use the formula, so it went unnoticed; `~/altitude` was wrong with it. Now
