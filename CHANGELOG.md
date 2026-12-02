@@ -38,6 +38,11 @@
   image, min/max, hot spot), refresh rate, emissivity per frame, flips; reads in a background
   thread (the Adafruit library's maths is pure Python, ~1–2 frames/s on a Pi 4/5). The MI48 node
   and it share `thermal_image.py`. test_docs also counts topics created by a node's helper modules.
+
+- DFRobot SEN0682 64×8 dToF solid-state LiDAR (`dtof64x8_node`): organized PointCloud2, 32FC1
+  depth image, LaserScan (64 beams over 120°, height band) and nearest obstacle as Range;
+  configurable axes and range limits; frames triggered in a background thread. Protocol in
+  `dtof64x8.py`, with a simulated sensor that goes through the same serial code.
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5

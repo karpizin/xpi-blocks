@@ -77,6 +77,7 @@ setup(
             'ltr390_node = xpi_sensors.ltr390_node:main',
             'vl53l1x_node = xpi_sensors.vl53l1x_node:main',
             'vl53lxcx_node = xpi_sensors.vl53lxcx_node:main',
+            'dtof64x8_node = xpi_sensors.dtof64x8_node:main',
             'wind_vane_digital_node = xpi_sensors.wind_vane_digital_node:main',
             'wind_vane_node = xpi_sensors.wind_vane_node:main',
             'yamnet_node = xpi_sensors.yamnet_node:main',

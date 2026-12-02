@@ -61,6 +61,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **ST VL53L5CX / VL53L8CX Multizone ToF (8x8)** -> `xpi_sensors/vl53lxcx_node`
 *   **TF-Luna / TFmini Plus (Lidar Range)** -> `xpi_sensors/tfmini_plus_node`
 *   **LDROBOT LD19 / D300 (360 Lidar)** -> `xpi_realtime/ld19_node` (C++)
+*   **DFRobot SEN0682 64x8 dToF Solid-State LiDAR** -> `xpi_sensors/dtof64x8_node`
 *   **RCWL-0516 Doppler Radar** -> `xpi_sensors/rcwl0516_node`
 *   **PIR Motion Sensors (HC-SR501, AM312)** -> `xpi_sensors/pir_node`
 *   **HX711 (Load Cell / Weight Sensor)** -> `xpi_sensors/hx711_node`
@@ -110,8 +111,6 @@ New modules from the 2025–2026 market survey (AliExpress, DFRobot, Waveshare, 
     decode the coordinates (LD2450 and LD6004 are done).
 *   **Feetech STS / SCS bus servos (STS3215, SO-101 / LeRobot arm)** - Position, load and
     temperature of each servo on one half-duplex UART bus.
-*   **DFRobot SEN0682 64x8 dToF solid-state LiDAR** - 120°x20° point cloud up to 5 m over UART/USB,
-    built like the VL53L5CX node (PointCloud2 + nearest obstacle).
 *   **HUSKYLENS 2 (Kendryte K230)** - On-camera detection (YOLO, faces, tags) over UART/I2C into
     ROS topics; its own MCP service fits next to `mcp_server_node`.
 *   **Quectel LG290P quad-band RTK** - Check and extend `gps_rtk_node` for the low-cost Waveshare
