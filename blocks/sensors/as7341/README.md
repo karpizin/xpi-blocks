@@ -58,3 +58,11 @@ ros2 topic echo /as7341/spectrum
 *   `~/spectrum` (`std_msgs/msg/Float32MultiArray`)
     *   Layout: `[F1, F2, F3, F4, F5, F6, F7, F8, Clear, NIR]`
     *   Values are raw 16-bit counts.
+
+## ⚙️ More Parameters
+
+*   `i2c_bus` (int, default: `1`): I2C bus (`/dev/i2c-N`); other than 1 needs `adafruit-extended-bus`.
+*   `mock_hardware` (bool, default: `false`): run without the device — simulated warm-white light.
+
+Without `mock_hardware` a missing or unreachable device stops the node with one clear
+error (what was not found where) instead of leaving it running without data.

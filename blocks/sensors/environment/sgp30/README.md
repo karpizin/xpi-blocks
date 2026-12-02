@@ -44,3 +44,11 @@ ros2 run xpi_sensors sgp30_node
 ## ⚠️ Warm-up and Calibration
 *   **Warm-up:** The sensor requires approximately 15 seconds after power-up before it returns valid IAQ (Indoor Air Quality) data.
 *   **Baseline:** The SGP30 maintains an internal baseline. For best results, the sensor should be run continuously.
+
+## ⚙️ More Parameters
+
+*   `i2c_bus` (int, default: `1`): I2C bus (`/dev/i2c-N`); other than 1 needs `adafruit-extended-bus`.
+*   `mock_hardware` (bool, default: `false`): run without the device — simulated eCO2 400–1000 ppm, TVOC 0–200 ppb.
+
+Without `mock_hardware` a missing or unreachable device stops the node with one clear
+error (what was not found where) instead of leaving it running without data.

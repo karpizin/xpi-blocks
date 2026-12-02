@@ -62,3 +62,12 @@ This block currently implements the **basic driver**. For professional-grade acc
 2.  **Baseline Management:**
     *   The sensor "learns" its baseline (clean air reference) over time (24h+). This is lost on power cycle.
     *   *Plan:* Add ROS2 Services (`save_baseline`, `restore_baseline`) to save calibration data to disk and restore it on startup to avoid the 20-minute warm-up drift.
+
+## ⚙️ More Parameters
+
+*   `i2c_bus` (int, default: `1`): I2C bus (`/dev/i2c-N`); other than 1 needs `adafruit-extended-bus`.
+*   `i2c_address` (int, default: `0x5A`): I2C address; 0x5B with ADDR high.
+*   `mock_hardware` (bool, default: `false`): run without the device — simulated eCO2 400–1200 ppm, TVOC 0–300 ppb.
+
+Without `mock_hardware` a missing or unreachable device stops the node with one clear
+error (what was not found where) instead of leaving it running without data.

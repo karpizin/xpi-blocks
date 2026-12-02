@@ -65,3 +65,11 @@ ros2 topic pub --once /eeprom_node/write_raw std_msgs/msg/UInt8MultiArray "{data
 1.  **Write Cycles:** EEPROMs have a limited lifespan (usually 1,000,000 writes). Avoid writing in a high-frequency loop (e.g., 10Hz). Only write when data actually changes.
 2.  **Page Alignment:** The underlying library handles page-aligned writing, but be aware that writing large blocks takes time (~5ms per page).
 3.  **Write Protect (WP):** If you cannot write to the chip, check the **WP** pin. It must be pulled to GND to enable writes. If it is High (VCC), the memory is read-only.
+
+## ⚙️ More Parameters
+
+*   `i2c_bus` (int, default: `1`): I2C bus (`/dev/i2c-N`); other than 1 needs `adafruit-extended-bus`.
+*   `mock_hardware` (bool, default: `false`): run without the device — an in-memory EEPROM (erased, 0xFF), lost on exit.
+
+Without `mock_hardware` a missing or unreachable device stops the node with one clear
+error (what was not found where) instead of leaving it running without data.

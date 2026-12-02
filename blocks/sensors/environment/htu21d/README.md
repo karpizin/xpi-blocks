@@ -45,3 +45,10 @@ ros2 run xpi_sensors htu21d_node
 ### Parameters
 *   `polling_rate` (float, default: `1.0`): Frequency of measurements in Hz.
 *   `i2c_bus` (int, default: `1`): I2C bus index.
+
+## ⚙️ More Parameters
+
+*   `mock_hardware` (bool, default: `false`): run without the device — simulated 21–25 °C, 40–60 %RH.
+
+Without `mock_hardware` a missing or unreachable device stops the node with one clear
+error (what was not found where) instead of leaving it running without data.

@@ -1,12 +1,37 @@
 #!/usr/bin/env python3
-import board
-import adafruit_tsl2591
+import math
+import time
 
 
+from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.i2c_helper import blinka_i2c
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from std_msgs.msg import Float32
 from xpi_commons.run import run_node
+
+GAINS = {'LOW': 'GAIN_LOW', 'MEDIUM': 'GAIN_MED', 'HIGH': 'GAIN_HIGH', 'MAX': 'GAIN_MAX'}
+INTEGRATION_TIMES = ('100MS', '200MS', '300MS', '400MS', '500MS', '600MS')
+
+
+class _SimulatedTSL2591:
+    """mock_hardware: daylight through a window, 50-500 lux."""
+
+    def __init__(self):
+        self.t0 = time.monotonic()
+
+    @property
+    def lux(self):
+        return 275.0 + 225.0 * math.sin((time.monotonic() - self.t0) / 20.0)
+
+    @property
+    def infrared(self):
+        return int(self.lux * 4)
+
+    @property
+    def visible(self):
+        return int(self.lux * 20)
+
 
 class TSL2591Node(SensorNode):
     """
@@ -21,6 +46,8 @@ class TSL2591Node(SensorNode):
         self.declare_parameter('gain', 'MEDIUM') # LOW, MEDIUM, HIGH, MAX
         self.declare_parameter('integration_time', '100MS') # 100MS, 200MS, 300MS, 400MS, 500MS, 600MS
         self.declare_parameter('frame_id', 'tsl2591_link')
+        self.declare_parameter('i2c_bus', 1)
+        self.declare_parameter('mock_hardware', False)
         
         self.polling_rate = self.get_parameter('polling_rate').value
         self.frame_id = self.get_parameter('frame_id').value
@@ -34,52 +61,31 @@ class TSL2591Node(SensorNode):
         # Let's use Float32 for IR raw counts to avoid confusion with Lux.
         self.ir_raw_pub = self.create_publisher(Float32, '~/infrared_raw', 10)
 
+        if gain_str not in GAINS:
+            raise ValueError(f"gain must be one of {', '.join(GAINS)}, not '{gain_str}'")
+        if int_time_str not in INTEGRATION_TIMES:
+            raise ValueError(f"integration_time must be one of {', '.join(INTEGRATION_TIMES)}, "
+                             f"not '{int_time_str}'")
+        bus = int(self.get_parameter('i2c_bus').value)
+
         # Hardware Init
-        try:
-            i2c = board.I2C()
-            self.sensor = adafruit_tsl2591.TSL2591(i2c)
-            
-            # Set Gain
-            if gain_str == 'LOW':
-                self.sensor.gain = adafruit_tsl2591.GAIN_LOW
-            elif gain_str == 'MEDIUM':
-                self.sensor.gain = adafruit_tsl2591.GAIN_MED
-            elif gain_str == 'HIGH':
-                self.sensor.gain = adafruit_tsl2591.GAIN_HIGH
-            elif gain_str == 'MAX':
-                self.sensor.gain = adafruit_tsl2591.GAIN_MAX
-            else:
-                self.get_logger().warn(f"Unknown gain '{gain_str}', using MEDIUM.")
-
-            # Set Integration Time
-            if int_time_str == '100MS':
-                self.sensor.integration_time = adafruit_tsl2591.INTEGRATIONTIME_100MS
-            elif int_time_str == '200MS':
-                self.sensor.integration_time = adafruit_tsl2591.INTEGRATIONTIME_200MS
-            elif int_time_str == '300MS':
-                self.sensor.integration_time = adafruit_tsl2591.INTEGRATIONTIME_300MS
-            elif int_time_str == '400MS':
-                self.sensor.integration_time = adafruit_tsl2591.INTEGRATIONTIME_400MS
-            elif int_time_str == '500MS':
-                self.sensor.integration_time = adafruit_tsl2591.INTEGRATIONTIME_500MS
-            elif int_time_str == '600MS':
-                self.sensor.integration_time = adafruit_tsl2591.INTEGRATIONTIME_600MS
-            else:
-                self.get_logger().warn(f"Unknown integration time '{int_time_str}', using 100MS.")
-
-            self.get_logger().info(f"TSL2591 Initialized. Gain: {gain_str}, Int. Time: {int_time_str}")
-
-        except Exception as e:
-            self.get_logger().error(f"Failed to initialize TSL2591: {e}")
-            self.sensor = None
-            return
+        if self.get_parameter('mock_hardware').value:
+            self.sensor = _SimulatedTSL2591()
+            self.get_logger().warning('TSL2591: running in MOCK mode')
+        else:
+            try:
+                import adafruit_tsl2591
+                self.sensor = adafruit_tsl2591.TSL2591(blinka_i2c(bus))
+                self.sensor.gain = getattr(adafruit_tsl2591, GAINS[gain_str])
+                self.sensor.integration_time = getattr(adafruit_tsl2591,
+                                                       f'INTEGRATIONTIME_{int_time_str}')
+            except Exception as e:  # noqa: BLE001 - library missing, no device at 0x29
+                hardware_unavailable(self, f'TSL2591 at 0x29 on I2C bus {bus}', e)
+        self.get_logger().info(f"TSL2591 Initialized. Gain: {gain_str}, Int. Time: {int_time_str}")
 
         self.timer = self.create_timer(1.0 / self.polling_rate, self.timer_callback)
 
     def timer_callback(self):
-        if not self.sensor:
-            return
-            
         try:
             # Read data
             lux = self.sensor.lux
@@ -92,7 +98,11 @@ class TSL2591Node(SensorNode):
             lux_msg = Illuminance()
             lux_msg.header.stamp = current_time
             lux_msg.header.frame_id = self.frame_id
-            lux_msg.illuminance = float(lux) if lux is not None else 0.0
+            if lux is None:          # saturated: published as 0 before, which reads as darkness
+                self.get_logger().warning('TSL2591 saturated: lower gain / integration_time',
+                                          throttle_duration_sec=10.0)
+                return
+            lux_msg.illuminance = float(lux)
             self.lux_pub.publish(lux_msg)
             
             # IR (Raw)
@@ -104,7 +114,7 @@ class TSL2591Node(SensorNode):
             self.get_logger().debug(f"Lux: {lux:.2f}, IR: {infrared}, Visible: {visible}")
 
         except Exception as e:
-            self.get_logger().warn(f"Error reading TSL2591: {e}")
+            self.get_logger().warning(f"Error reading TSL2591: {e}", throttle_duration_sec=10.0)
 
 def main(args=None):
     return run_node(TSL2591Node, args)
