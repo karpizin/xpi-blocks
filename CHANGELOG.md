@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- CI: the arm64 image build no longer fails at random under QEMU (`CMAKE_LIBRARY_ARCHITECTURE`
+  passed to CMake instead of detected; one clean retry of the build; `dpkg --audit` after rosdep);
+  apt, `rosdep update` and the ROS setup step retry network errors; a failed upload to the GitHub
+  Actions cache (HTTP 504) no longer fails a successful build.
+
+- **BME280 pressure was wrong on real hardware** (about −2.8 MPa for a normal atmosphere): the
+  last step of the compensation divided by 2^33 and 2^5 instead of Bosch's 2^31 and 2^15. The
+  mock mode does not use the formula, so it went unnoticed; `~/altitude` was wrong with it. Now
+  checked against the datasheet example (100653.27 Pa).
+- Tests against datasheet examples / reference code for BME280 (temperature, pressure, humidity
+  vs Bosch's integer code, calibration unpacking), BMP085, TSL2561, TCS34725, APDS-9960 and every
+  `analog_sensor_interpreter` type. Fixes found by them: TSL2561 read 0 lux for light without
+  infrared (LEDs); `soil_moisture` gave nonsense for capacitive probes (dry voltage above wet);
+  an LDR or HR202 at the top of the divider read as darkness / 0 % instead of bright / wet;
+  APDS-9960 proximity was mapped backwards (a hand on the sensor read as far away; now `+inf`
+  for nothing in front). APDS-9960 also gets `mock_hardware` and a clear error without hardware.
+
 - Tests for the L298 driver (DC direction / PWM / limits / NaN, watchdog per motor, stop on exit,
   stepper sequence, step counts, speed timing, enable pin) and the RC chain (CRSF frames, CRC,
   resync, failsafe, port loss; RC interpreter and joy mapper). Fixes found by them:
