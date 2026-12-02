@@ -1,4 +1,3 @@
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu, Temperature
@@ -8,6 +7,7 @@ import time
 import math
 from xpi_commons.hardware import hardware_unavailable
 from xpi_sensors import imu_fusion
+from xpi_commons.run import run_node
 
 class MPU6050Node(SensorNode):
     """
@@ -239,16 +239,7 @@ class MPU6050Node(SensorNode):
         self.temp_publisher.publish(temp_msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MPU6050Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.bus.close() # Close I2C bus
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MPU6050Node, args, cleanup=lambda node: node.bus.close())
 
 if __name__ == '__main__':
     main()

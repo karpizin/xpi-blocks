@@ -1,4 +1,3 @@
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String
 import numpy as np
@@ -8,6 +7,7 @@ import urllib.request
 import os
 import json
 import csv
+from xpi_commons.run import run_node
 
 class YamnetNode(SensorNode):
     DIAGNOSTICS_EVENT_DRIVEN = True   # publishes only on change / detection
@@ -114,16 +114,7 @@ class YamnetNode(SensorNode):
             self.get_logger().debug(f"Detected: {results[0]['class']} ({results[0]['score']:.2f})")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = YamnetNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.stream.stop()
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(YamnetNode, args, cleanup=lambda node: node.stream.stop())
 
 if __name__ == '__main__':
     main()

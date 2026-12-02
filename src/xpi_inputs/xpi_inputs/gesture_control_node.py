@@ -10,11 +10,11 @@ import time
 from collections import deque
 
 import numpy as np
-import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from sensor_msgs.msg import Image, Joy
 from std_msgs.msg import String
+from xpi_commons.run import run_node
 
 MODEL_URL = ('https://storage.googleapis.com/mediapipe-models/hand_landmarker/'
              'hand_landmarker/float16/1/hand_landmarker.task')
@@ -221,20 +221,7 @@ class GestureControlNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    try:
-        node = GestureControlNode()
-    except FileNotFoundError as e:
-        rclpy.logging.get_logger('gesture_control_node').error(str(e))
-        rclpy.try_shutdown()
-        return
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(GestureControlNode, args, config_errors=(FileNotFoundError,))
 
 
 if __name__ == '__main__':

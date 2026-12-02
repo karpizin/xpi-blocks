@@ -1,10 +1,10 @@
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Joy
 import serial
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class CrsfReceiverNode(Node):
     """
@@ -266,15 +266,7 @@ class CrsfReceiverNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = CrsfReceiverNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(CrsfReceiverNode, args)
 
 if __name__ == '__main__':
     main()

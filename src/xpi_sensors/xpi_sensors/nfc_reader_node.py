@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String, Bool
+from xpi_commons.run import run_node
 
 class NFCReaderNode(SensorNode):
     """
@@ -87,15 +87,7 @@ class NFCReaderNode(SensorNode):
             self.get_logger().error(f"Critical NFC Error: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = NFCReaderNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(NFCReaderNode, args)
 
 if __name__ == '__main__':
     main()

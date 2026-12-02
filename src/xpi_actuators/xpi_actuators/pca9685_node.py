@@ -1,9 +1,9 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32MultiArray
 from xpi_commons.i2c_helper import get_smbus
 import math
 import time
+from xpi_commons.run import run_node
 
 class PCA9685Node(Node):
     """
@@ -108,17 +108,7 @@ class PCA9685Node(Node):
                 self.set_pwm(i, 0, off_tick)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = PCA9685Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        # Optional: Turn off all outputs on exit?
-        # node.set_all_pwm(0, 0)
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(PCA9685Node, args)
 
 if __name__ == '__main__':
     main()

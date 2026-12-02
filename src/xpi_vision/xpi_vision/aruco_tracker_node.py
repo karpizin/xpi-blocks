@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 import cv2
 import numpy as np
@@ -7,6 +6,7 @@ from sensor_msgs.msg import Image, CameraInfo
 from geometry_msgs.msg import PoseArray, Pose, Quaternion
 from cv_bridge import CvBridge
 from tf_transformations import quaternion_from_matrix
+from xpi_commons.run import run_node
 
 class ArucoTrackerNode(Node):
     def __init__(self):
@@ -101,15 +101,7 @@ class ArucoTrackerNode(Node):
         self.debug_pub.publish(self.bridge.cv2_to_imgmsg(cv_img, encoding="bgr8"))
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ArucoTrackerNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(ArucoTrackerNode, args)
 
 if __name__ == '__main__':
     main()

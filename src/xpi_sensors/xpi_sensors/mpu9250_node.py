@@ -1,4 +1,3 @@
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu, MagneticField, Temperature
@@ -7,6 +6,7 @@ import time
 import math
 from xpi_commons.hardware import hardware_unavailable
 from xpi_sensors import imu_fusion
+from xpi_commons.run import run_node
 
 # Try to import the hardware library
 try:
@@ -148,15 +148,7 @@ class MPU9250Node(SensorNode):
             self.get_logger().error(f'Error reading MPU9250: {e}')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MPU9250Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MPU9250Node, args)
 
 if __name__ == '__main__':
     main()

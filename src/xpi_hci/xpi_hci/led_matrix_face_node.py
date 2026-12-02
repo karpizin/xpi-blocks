@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Image as ImageMsg
 from std_msgs.msg import UInt8MultiArray
 from cv_bridge import CvBridge
 import cv2
+from xpi_commons.run import run_node
 
 class LEDMatrixFaceNode(Node):
     def __init__(self):
@@ -42,15 +42,7 @@ class LEDMatrixFaceNode(Node):
         self.pub.publish(out_msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = LEDMatrixFaceNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(LEDMatrixFaceNode, args)
 
 if __name__ == '__main__':
     main()

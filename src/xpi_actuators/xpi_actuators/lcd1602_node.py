@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 from RPLCD.i2c import CharLCD
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String, Empty
+from xpi_commons.run import run_node
 
 class LCD1602Node(Node):
     def __init__(self):
@@ -84,19 +84,16 @@ class LCD1602Node(Node):
         except Exception as e:
             self.get_logger().warn(f"LCD Error: {e}")
 
+def _blank(node):
+    """Display off on exit (it used to happen only on Ctrl-C, not when launch stopped the node)."""
+    if node.lcd:
+        node.lcd.clear()
+        node.lcd.backlight_enabled = False
+        node.lcd.close(clear=True)
+
+
 def main(args=None):
-    rclpy.init(args=args)
-    node = LCD1602Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        if node.lcd:
-            node.lcd.clear()
-            node.lcd.backlight_enabled = False
-            node.lcd.close(clear=True)
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(LCD1602Node, args, cleanup=_blank)
 
 if __name__ == '__main__':
     main()

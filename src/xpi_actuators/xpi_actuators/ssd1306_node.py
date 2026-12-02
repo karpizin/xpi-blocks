@@ -1,10 +1,10 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String, Int8MultiArray
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from xpi_commons.i2c_helper import get_smbus, MockSMBus
 import logging
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 try:
     from luma.core.interface.serial import i2c
@@ -222,15 +222,7 @@ class SSD1306Node(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = SSD1306Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(SSD1306Node, args)
 
 if __name__ == '__main__':
     main()

@@ -3,9 +3,9 @@ import time
 import board
 import adafruit_ccs811
 
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32MultiArray, MultiArrayDimension, Int32
+from xpi_commons.run import run_node
 
 class CCS811Node(SensorNode):
     def __init__(self):
@@ -68,15 +68,7 @@ class CCS811Node(SensorNode):
             self.get_logger().warning(f"Error reading CCS811: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = CCS811Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(CCS811Node, args)
 
 if __name__ == '__main__':
     main()

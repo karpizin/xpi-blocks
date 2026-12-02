@@ -1,4 +1,3 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import UInt8, Int8MultiArray
 from gpiozero import LEDBarGraph, Device
@@ -6,6 +5,7 @@ from gpiozero.pins.mock import MockFactory, MockPWMPin
 import os
 import logging
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class LEDBarNode(Node):
     """
@@ -151,15 +151,7 @@ class MockLEDBarGraph:
         self.get_logger().debug('MockLEDBarGraph: Closed.')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = LEDBarNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(LEDBarNode, args)
 
 if __name__ == '__main__':
     main()

@@ -2,9 +2,9 @@
 import board
 from adafruit_as7341 import AS7341
 
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32MultiArray, MultiArrayDimension
+from xpi_commons.run import run_node
 
 class AS7341Node(SensorNode):
     def __init__(self):
@@ -82,15 +82,7 @@ class AS7341Node(SensorNode):
             self.get_logger().warning(f"Error reading AS7341: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = AS7341Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(AS7341Node, args)
 
 if __name__ == '__main__':
     main()

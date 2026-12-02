@@ -7,12 +7,12 @@ The USB versions of the camera use a different protocol and are not covered.
 import math
 import time
 
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_sensors import mi48
+from xpi_commons.run import run_node
 from xpi_sensors.thermal_image import ThermalPublisher
 
 
@@ -173,15 +173,7 @@ class ThermalMI48Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ThermalMI48Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(ThermalMI48Node, args)
 
 
 if __name__ == '__main__':

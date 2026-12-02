@@ -2,11 +2,11 @@ import math
 import threading
 import time
 
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Joy
 
 from xpi_inputs.ppm_decoder import PpmDecoder
+from xpi_commons.run import run_node
 
 try:
     import pigpio
@@ -155,15 +155,7 @@ class PpmReceiverNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = PpmReceiverNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(PpmReceiverNode, args)
 
 
 if __name__ == '__main__':

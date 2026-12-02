@@ -1,4 +1,3 @@
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32
@@ -6,6 +5,7 @@ from sensor_msgs.msg import Temperature, Illuminance, Range, RelativeHumidity
 import json
 import math
 import numpy as np
+from xpi_commons.run import run_node
 
 class AnalogSensorInterpreterNode(SensorNode):
     """
@@ -275,15 +275,7 @@ class AnalogSensorInterpreterNode(SensorNode):
                                         throttle_duration_sec=30.0)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = AnalogSensorInterpreterNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(AnalogSensorInterpreterNode, args)
 
 if __name__ == '__main__':
     main()

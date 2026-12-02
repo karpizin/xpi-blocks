@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32
@@ -8,6 +7,7 @@ from gpiozero.pins.mock import MockFactory, MockPWMPin
 import os
 import time
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class AnemometerNode(SensorNode):
     """
@@ -88,15 +88,7 @@ class AnemometerNode(SensorNode):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = AnemometerNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(AnemometerNode, args)
 
 if __name__ == '__main__':
     main()

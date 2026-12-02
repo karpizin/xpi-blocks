@@ -6,8 +6,6 @@ See battery.py for how the state of charge is estimated.
 import math
 import time
 
-import rclpy
-from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import BatteryState
 from std_msgs.msg import Float32, Float64
 from std_srvs.srv import Trigger
@@ -15,6 +13,7 @@ from std_srvs.srv import Trigger
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors.battery import CHEMISTRIES, IDLE_CURRENT, TECHNOLOGY, BatteryEstimator
+from xpi_commons.run import run_node
 
 # Full-scale shunt voltage of each PGA setting (adafruit_ina219.Gain values 0..3)
 SHUNT_RANGES_V = (0.04, 0.08, 0.16, 0.32)
@@ -177,15 +176,7 @@ class INA219Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = INA219Node()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(INA219Node, args)
 
 
 if __name__ == '__main__':

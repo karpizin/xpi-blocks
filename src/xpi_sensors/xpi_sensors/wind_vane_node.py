@@ -1,8 +1,8 @@
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32, String
 import bisect
+from xpi_commons.run import run_node
 
 V_TABLE = 3.3  # supply voltage the mapping below was measured at
 
@@ -83,15 +83,7 @@ class WindVaneNode(SensorNode):
         self.get_logger().debug(f"V={v:.3f} -> {name} ({angle} deg)")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = WindVaneNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(WindVaneNode, args)
 
 if __name__ == '__main__':
     main()

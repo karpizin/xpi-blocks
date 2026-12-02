@@ -6,13 +6,13 @@ PM1, PM2.5 and PM10 in ug/m3 over I2C (address 0x57) or UART (Modbus RTU). The b
 import math
 import time
 
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Bool, Float32
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_sensors import bmv080_gravity as bmv
+from xpi_commons.run import run_node
 
 
 class _SimulatedModule:
@@ -147,15 +147,7 @@ class BMV080Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BMV080Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(BMV080Node, args)
 
 
 if __name__ == '__main__':

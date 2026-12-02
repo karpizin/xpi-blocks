@@ -1,10 +1,10 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool
 from gpiozero import DigitalOutputDevice, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 import os
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class RelayNode(Node):
     """
@@ -65,17 +65,7 @@ class RelayNode(Node):
             self.get_logger().warn('Hardware not initialized, ignoring command.')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = RelayNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        if node.device:
-            node.device.close()
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(RelayNode, args, cleanup=lambda node: node.device and node.device.close())
 
 if __name__ == '__main__':
     main()

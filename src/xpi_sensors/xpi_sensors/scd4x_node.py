@@ -8,8 +8,6 @@ ambient-pressure compensation. See scd4x.py for the commands.
 import math
 import time
 
-import rclpy
-from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import FluidPressure, RelativeHumidity, Temperature
 from std_msgs.msg import Int32
 
@@ -17,6 +15,7 @@ from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors import scd4x
+from xpi_commons.run import run_node
 
 
 class _SimulatedBus:
@@ -169,15 +168,7 @@ class SCD4xNode(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = SCD4xNode()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(SCD4xNode, args)
 
 
 if __name__ == '__main__':

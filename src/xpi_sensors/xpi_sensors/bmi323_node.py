@@ -9,7 +9,6 @@ import math
 import os
 import time
 
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu, MagneticField, Temperature
 from std_msgs.msg import Float32
@@ -19,6 +18,7 @@ from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_sensors import bmi323, bmm350, imu_fusion
 from xpi_sensors.mag_calibration import MagCalibration, MagCalibrator, heading_deg
+from xpi_commons.run import run_node
 
 
 class _SimulatedBus:
@@ -265,15 +265,7 @@ class BMI323Node(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BMI323Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(BMI323Node, args)
 
 
 if __name__ == '__main__':

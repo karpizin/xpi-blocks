@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import UInt8MultiArray
 import spidev
 import time
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 class W25QxxNode(Node):
     """
@@ -138,15 +138,7 @@ class W25QxxNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = W25QxxNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(W25QxxNode, args)
 
 if __name__ == '__main__':
     main()

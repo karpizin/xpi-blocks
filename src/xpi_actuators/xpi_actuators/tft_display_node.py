@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
@@ -12,6 +11,7 @@ import json
 import board
 import digitalio
 from adafruit_rgb_display import st7789, st7735
+from xpi_commons.run import run_node
 
 class TFTDisplayNode(Node):
     """
@@ -145,15 +145,7 @@ class TFTDisplayNode(Node):
             self.get_logger().warn(f"Command Error: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TFTDisplayNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(TFTDisplayNode, args)
 
 if __name__ == '__main__':
     main()

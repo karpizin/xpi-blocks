@@ -2,11 +2,11 @@
 import math
 import time
 
-import rclpy
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String, ColorRGBA
 from sensor_msgs.msg import Range
+from xpi_commons.run import run_node
 
 # Gesture codes of the apds9960 library (apds9960/const.py); here so the module loads without it
 APDS9960_DIR_LEFT, APDS9960_DIR_RIGHT, APDS9960_DIR_UP = 1, 2, 3
@@ -168,15 +168,7 @@ class APDS9960Node(SensorNode):
         return None
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = APDS9960Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(APDS9960Node, args)
 
 if __name__ == '__main__':
     main()

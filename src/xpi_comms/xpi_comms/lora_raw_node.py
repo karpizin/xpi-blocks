@@ -15,12 +15,12 @@ bandwidth, coding rate and sync word.
 import queue
 import threading
 
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32, Int32, String, UInt8MultiArray
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_comms.sx127x import MAX_PAYLOAD, Sx127x, time_on_air
+from xpi_commons.run import run_node
 
 
 def open_spi(bus, cs, speed_hz):
@@ -203,15 +203,7 @@ class LoRaRawNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = LoRaRawNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(LoRaRawNode, args)
 
 
 if __name__ == '__main__':

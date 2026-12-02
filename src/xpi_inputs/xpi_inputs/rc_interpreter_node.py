@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor
 from sensor_msgs.msg import Joy
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Bool, Int32
 import math
+from xpi_commons.run import run_node
 import time
 
 class RCInterpreterNode(Node):
@@ -160,15 +160,7 @@ class RCInterpreterNode(Node):
                     sw['pub'].publish(Int32(data=1 if new_state else 0))
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = RCInterpreterNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(RCInterpreterNode, args)
 
 if __name__ == '__main__':
     main()

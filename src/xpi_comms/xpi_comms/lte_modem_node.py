@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String, Int32
 from sensor_msgs.msg import NavSatFix
 import serial
 import time
 import re
+from xpi_commons.run import run_node
 
 class LTEModemNode(Node):
     """
@@ -159,15 +159,7 @@ class LTEModemNode(Node):
             pass
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = LTEModemNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(LTEModemNode, args)
 
 if __name__ == '__main__':
     main()

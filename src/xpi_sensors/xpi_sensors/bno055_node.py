@@ -1,7 +1,6 @@
 import json
 import os
 
-import rclpy
 
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu
@@ -12,6 +11,7 @@ import time
 import math
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import blinka_i2c
+from xpi_commons.run import run_node
 
 # Try to import the hardware library
 try:
@@ -273,15 +273,7 @@ class BNO055Node(SensorNode):
             self.get_logger().error(f'Error reading BNO055: {e}')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BNO055Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(BNO055Node, args)
 
 if __name__ == '__main__':
     main()

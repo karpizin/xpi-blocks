@@ -12,13 +12,13 @@ from the left, the digit index the module uses (e.g. [2, 1, 0, 5, 4, 3]).
 """
 import datetime
 
-import rclpy
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Bool, Float64, String, UInt8, UInt8MultiArray
 
 from xpi_actuators.lib import segment_text as st
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 try:
     import tm1637
@@ -195,15 +195,7 @@ class TM1637Node(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TM1637Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(TM1637Node, args)
 
 
 if __name__ == '__main__':
