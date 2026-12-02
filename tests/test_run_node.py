@@ -98,6 +98,36 @@ def test_invalid_configuration(ros, spin_raises):
     assert run.last_error is None
 
 
+class FloatParam(Node):
+    def __init__(self):
+        super().__init__('float_param')
+        self.declare_parameter('refresh_rate', 4.0)
+
+
+def test_wrong_parameter_type_is_a_config_error(ros, spin_raises):
+    """``refresh_rate:=7`` (an integer for a float parameter): one fatal line, exit 1."""
+    ros.OVERRIDES['refresh_rate'] = 7
+    assert run.run_node(FloatParam) == 1
+    assert type(run.last_error).__name__ == 'InvalidParameterTypeException'
+    assert any('invalid configuration' in r['msg'] and 'refresh_rate' in r['msg'] for r in ros.LOG)
+    ros.OVERRIDES['refresh_rate'] = 7.0
+    spin_raises(KeyboardInterrupt())
+    assert run.run_node(FloatParam) == 0
+
+
+def test_converted_nodes_use_run_node(ros):
+    """The nodes converted last: main() goes through run_node (wrong type -> exit 1, no traceback)."""
+    from xpi_sensors import thermal_mlx90640_node, tf_serial_node
+    ros.OVERRIDES['mock_hardware'] = True
+    ros.OVERRIDES['refresh_rate'] = 7
+    assert thermal_mlx90640_node.main() == 1
+    ros.OVERRIDES['model'] = 'tf9000'
+    ros.LOG.clear()
+    assert tf_serial_node.main_tfmini_plus() == 1          # node_kwargs reach the node
+    assert isinstance(run.last_error, ValueError)
+    assert any(r['node'] == 'tfmini_plus_node' and 'tf9000' in r['msg'] for r in ros.LOG)
+
+
 def test_custom_config_errors(ros):
     with pytest.raises(CustomError):
         run.run_node(CustomConfig)
@@ -115,10 +145,7 @@ def test_every_node_main_uses_run_node():
     import pathlib
     import re
     root = pathlib.Path(__file__).resolve().parents[1]
-    allowed = {'mcp_server_node.py', 'xpi_top.py',          # own threads / main loop
-               # converted when their open PRs are merged
-               'gps_node.py', 'max17048_node.py', 'tf_serial_node.py', 'tfmini_plus_node.py',
-               'thermal_mlx90640_node.py', 'dtof64x8_node.py'}
+    allowed = {'mcp_server_node.py', 'xpi_top.py'}          # own threads / main loop
     offenders = []
     for path in list(root.glob('src/*/*/*.py')) + list(root.glob('projects/*/nodes/*.py')):
         text = path.read_text()

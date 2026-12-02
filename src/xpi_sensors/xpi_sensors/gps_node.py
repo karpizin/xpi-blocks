@@ -9,13 +9,12 @@ import math
 import time
 
 import pynmea2
-import rclpy
 from geometry_msgs.msg import TwistStamped
-from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import NavSatFix, NavSatStatus, TimeReference
 from std_msgs.msg import Float32
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors.gnss import GnssState
 
@@ -223,15 +222,7 @@ class GPSNode(SensorNode):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = GPSNode()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(GPSNode, args)
 
 
 if __name__ == '__main__':

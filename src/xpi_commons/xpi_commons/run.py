@@ -8,7 +8,8 @@ It replaces the init / spin / destroy / shutdown boilerplate and gets the edge c
 * Ctrl-C (SIGINT) and ``ros2 launch`` stopping the node (SIGTERM; rclpy then raises
   ExternalShutdownException from spin) both end quietly, without a traceback;
 * a node that cannot find its hardware (``hardware_unavailable`` already logged why) or whose
-  parameters are invalid (ValueError, plus ``config_errors``) exits with code 1 and one fatal
+  parameters are invalid (ValueError; a parameter of the wrong type, e.g. ``rate:=7`` for a
+  float, or rejected by a parameter range; plus ``config_errors``) exits with code 1 and one fatal
   log line instead of a traceback;
 * ``cleanup(node)`` (close a port, stop a stream) runs before the node is destroyed, also when
   spin ended with an error, and a failing cleanup does not keep the node from shutting down;
@@ -17,10 +18,16 @@ It replaces the init / spin / destroy / shutdown boilerplate and gets the edge c
 import re
 
 import rclpy
+from rclpy.exceptions import (InvalidParameterTypeException, InvalidParameterValueException,
+                              ParameterUninitializedException)
 from rclpy.executors import ExternalShutdownException
 
 from xpi_commons.hardware import HardwareUnavailableError
 
+
+# Raised while declaring parameters from a wrong command line / YAML: the user's input, not a bug.
+_PARAMETER_ERRORS = (InvalidParameterTypeException, InvalidParameterValueException,
+                     ParameterUninitializedException)
 
 # The exception that made the last run_node() return 1, for tests (they cannot see it otherwise).
 last_error = None
@@ -38,9 +45,9 @@ def run_node(node_cls, args=None, *, cleanup=None, config_errors=(), node_kwargs
         except HardwareUnavailableError as e:
             last_error = e
             return 1                                    # the node has logged the reason
-        except (ValueError, *config_errors) as e:
+        except (ValueError, *_PARAMETER_ERRORS, *config_errors) as e:
             last_error = e
-            rclpy.logging.get_logger(_logger_name(node_cls)).fatal(f'invalid configuration: {e}')
+            rclpy.logging.get_logger(_logger_name(node_cls, node_kwargs)).fatal(f'invalid configuration: {e}')
             return 1
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
@@ -57,9 +64,13 @@ def run_node(node_cls, args=None, *, cleanup=None, config_errors=(), node_kwargs
     return 0
 
 
-def _logger_name(node_cls):
-    """For the log line of a node that could not be created: its module (``vl53l1x_node``),
+def _logger_name(node_cls, node_kwargs=None):
+    """For the log line of a node that could not be created: the node name passed in
+    ``node_kwargs`` (one class behind several executables), else its module (``vl53l1x_node``),
     or the class name in snake case for a script run directly."""
+    for key in ('name', 'node_name'):
+        if isinstance((node_kwargs or {}).get(key), str):
+            return node_kwargs[key]
     module = node_cls.__module__.rsplit('.', 1)[-1]
     if module not in ('__main__', '') and not module.startswith('test'):
         return module
