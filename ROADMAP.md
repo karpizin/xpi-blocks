@@ -55,6 +55,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **Bosch BNO055 Absolute Orientation** -> `xpi_sensors/bno055_node`
 *   **Bosch BMI323 IMU + BMM350 Magnetometer** -> `xpi_sensors/bmi323_node`
 *   **Waveshare 80x62 Thermal Camera (MI48)** -> `xpi_sensors/thermal_mi48_node`
+*   **MLX90640 32x24 Thermal Camera** -> `xpi_sensors/thermal_mlx90640_node`
 *   **UWB Ranging (Qorvo DWM1001, PANS firmware)** -> `xpi_navigation/uwb_ranging_node`
 *   **ST VL53L1X Time-of-Flight (ToF)** -> `xpi_sensors/vl53l1x_node`
 *   **ST VL53L5CX / VL53L8CX Multizone ToF (8x8)** -> `xpi_sensors/vl53lxcx_node`
@@ -115,7 +116,6 @@ New modules from the 2025–2026 market survey (AliExpress, DFRobot, Waveshare, 
 *   **Quectel LG290P quad-band RTK** - Check and extend `gps_rtk_node` for the low-cost Waveshare
     board (L1/L2/L5/E6, RTCM 3 base mode).
 *   **Victron VE.Direct Driver** - Support for high-end solar controllers.
-*   **MLX90640 Thermal Camera** - 32x24 pixel IR array (cheaper than the 80x62 MI48).
 *   **3D / Depth Perception Expansion** - Next step after the current RTK and 2D LiDAR baseline.
 
 ## 📋 Backlog (Future Supported Sensors)

@@ -226,9 +226,25 @@ def test_documented_parameters_exist(doc):
     assert not wrong, 'defaults differ: ' + '; '.join(wrong)
 
 
+def _helper_sources(path, text):
+    """Modules of the node's own package it imports (``from xpi_sensors.thermal_image import``,
+    ``from xpi_sensors import presence``): topics created by shared helpers count too."""
+    pkg = path.parent.name
+    names = re.findall(rf'^from {pkg}\.(\w+) import', text, re.M)
+    for group in re.findall(rf'^from {pkg} import ([\w, ]+)', text, re.M):
+        names += [n.strip() for n in group.split(',')]
+    out = []
+    for name in dict.fromkeys(names):
+        helper = path.parent / f'{name}.py'
+        if helper.exists() and not name.endswith('_node'):
+            out.append(helper.read_text())
+    return out
+
+
 def _node_source(node):
     for path in SRC.glob(f'*/*/{node}.py'):
-        return path.read_text()
+        text = path.read_text()
+        return '\n'.join([text] + _helper_sources(path, text))
     cpp = SRC / 'xpi_realtime' / 'src' / f'{node}.cpp'
     if cpp.exists():
         return cpp.read_text() + (cpp.parent / 'stepper_node_base.cpp').read_text() \
