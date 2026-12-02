@@ -62,6 +62,15 @@
   run time) computes `reference_unit`; the zero offset and `reference_unit` are saved to
   `calibration_file` (atomically) after every tare and calibration and loaded at start, so a
   scale weighs correctly without a new tare (`tare_on_start:=false` for scales that start loaded).
+
+- GPS (`gps_node`): `~/vel` (TwistStamped, east/north), `~/speed`, `~/course` from RMC / VTG;
+  fix quality in `/diagnostics` (fix and fix type, satellites used and in view, constellations,
+  HDOP/VDOP/PDOP, GST error; WARN without a fix, on dead reckoning or above `max_hdop`);
+  NavSatFix status SBAS/GBAS, NaN position without a fix, covariance from GST or DOP × `uere`;
+  `~/time_reference` now carries the GPS time (it was empty); non-blocking reads, `mock_hardware`,
+  and a missing port stops the node with a clear error. New `gnss.py`.
+- SensorNode: `extra_diagnostics()` lets a node add device state (level, message, values) to
+  its `/diagnostics` status.
 ### LED strips: WS2812 over SPI, current limit, matrices
 - `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
   `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
