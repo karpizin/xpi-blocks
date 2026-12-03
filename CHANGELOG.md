@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `run_node`: a second Ctrl-C while a node shuts down is ignored. `ros2 launch` forwards the
+  SIGINT the terminal already sent to every process, so each node got two, and the second raised
+  KeyboardInterrupt inside `destroy_node` (a traceback per node, and a cleanup that could be
+  cut short). Python's Ctrl-C handler is back afterwards; `XPI_KEEP_SIGINT=1` keeps the old
+  behaviour to break out of a hanging cleanup.
 - `run_node` everywhere: the GPS, MAX17048, Benewake (TF-Luna / TFmini / TF02 / TF03), MLX90640 and
   SEN0682 nodes stop quietly on Ctrl-C / `ros2 launch` and exit 1 with one line on a bad
   configuration. `run_node` also treats a parameter of the wrong type (`refresh_rate:=7` for a

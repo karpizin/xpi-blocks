@@ -13,9 +13,16 @@ It replaces the init / spin / destroy / shutdown boilerplate and gets the edge c
   log line instead of a traceback;
 * ``cleanup(node)`` (close a port, stop a stream) runs before the node is destroyed, also when
   spin ended with an error, and a failing cleanup does not keep the node from shutting down;
-* ``rclpy.try_shutdown()``: no "rcl_shutdown already called" error after a signal.
+* ``rclpy.try_shutdown()``: no "rcl_shutdown already called" error after a signal;
+* a second Ctrl-C while shutting down is ignored. ``ros2 launch`` forwards the SIGINT that the
+  terminal already sent to the whole process group, so every node gets two; the second one used
+  to raise KeyboardInterrupt inside ``destroy_node`` / ``cleanup`` and print a traceback (and
+  could skip the cleanup).
 """
+import os
 import re
+import signal
+import threading
 
 import rclpy
 from rclpy.exceptions import (InvalidParameterTypeException, InvalidParameterValueException,
@@ -53,15 +60,37 @@ def run_node(node_cls, args=None, *, cleanup=None, config_errors=(), node_kwargs
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        if node is not None:
-            if cleanup is not None:
-                try:
-                    cleanup(node)
-                except Exception as e:  # noqa: BLE001 - still destroy the node
-                    node.get_logger().warning(f'cleanup failed: {e}')
-            node.destroy_node()
-        rclpy.try_shutdown()
+        restore = _ignore_sigint()
+        try:
+            if node is not None:
+                if cleanup is not None:
+                    try:
+                        cleanup(node)
+                    except Exception as e:  # noqa: BLE001 - still destroy the node
+                        node.get_logger().warning(f'cleanup failed: {e}')
+                node.destroy_node()
+            rclpy.try_shutdown()
+        finally:
+            restore()
     return 0
+
+
+def _ignore_sigint():
+    """Ignore SIGINT while the node shuts down; returns the function that undoes it.
+
+    Only the main thread may change signal handlers (a node run from a test thread keeps them).
+    Afterwards Python's own handler comes back (Ctrl-C = KeyboardInterrupt), not rclpy's, which
+    belongs to the context that has just been shut down. Set XPI_KEEP_SIGINT=1 to keep the
+    second SIGINT, e.g. to break out of a cleanup that hangs.
+    """
+    if threading.current_thread() is not threading.main_thread() or os.environ.get('XPI_KEEP_SIGINT'):
+        return lambda: None
+    previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+    def restore():
+        # None: the handler was installed outside Python (rclpy's C handler)
+        signal.signal(signal.SIGINT, previous if previous is not None else signal.default_int_handler)
+    return restore
 
 
 def _logger_name(node_cls, node_kwargs=None):
