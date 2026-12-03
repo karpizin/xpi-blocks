@@ -76,8 +76,8 @@ class SparkleEffectsMixin:
         if self.step >= 1.0:
             shift_amount = int(self.step)
             self.step -= shift_amount
-            
-            for _ in range(shift_amount):
+            # more shifts than pixels only clears the strip again
+            for _ in range(min(shift_amount, self.num_pixels)):
                 for i in range(self.num_pixels - 1, 0, -1):
                     if self.pixels[i-1] != (0,0,0):
                         self.pixels[i] = self.pixels[i-1]
