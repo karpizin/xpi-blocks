@@ -43,7 +43,8 @@ Defaults (change them in [`include/config.h`](../../../firmware/xpi_mcu/include/
 | Motor B PWM / IN1 / IN2 | 33 / 32 / 13 | 6 / 7 / 8 | PWMB / BIN1 / BIN2 |
 | Encoder A: A / B | 18 / 19 | 10 / 11 | |
 | Encoder B: A / B | 16 / 17 | 12 / 13 | |
-| Stop button (to GND), off by default | 21 | 15 | |
+| Stop button (to GND), off by default | 23 | 15 | |
+| I2C SDA / SCL (IMU, VL53L0X, PCA9685) | 21 / 22 | 20 / 21 | |
 | Battery divider, off by default | 34 (ADC1) | 26 (ADC0) | |
 | Status LED | 2 | on-board | |
 
@@ -56,6 +57,7 @@ ESP32-S3 and ESP32-C3:
 | Encoder A: A / B | 17 / 18 | 0 / 1 | |
 | Encoder B: A / B | 8 / 9 | 3 / 4 | |
 | Stop button (to GND), off by default | 21 | 20 (`esp32c3_usb` / `_wifi` only: in `esp32c3_serial` 20 / 21 are the serial link) | |
+| I2C SDA / SCL (IMU, VL53L0X, PCA9685) | 11 / 12 | 8 / 9 | |
 | Battery divider, off by default | 1 (ADC1) | none free: give up an encoder pin (`-DXPI_PIN_ENC_B2=-1 -DXPI_PIN_BATTERY=4`) | |
 | Status LED | none (the on-board LED is RGB) | none | |
 
@@ -68,7 +70,7 @@ ESP32-S3 and ESP32-C3:
 * DRV8833 / L9110S / BTS7960 (two PWM inputs per motor): build with
   `-DXPI_MOTOR_DRIVER=XPI_DRIVER_PWM_PWM`; IN1 / IN2 above are then the two PWM inputs.
 * L298N: works with the default mode (ENA = PWM); it is happier at `-DXPI_PWM_FREQ_HZ=2000`.
-* Stop button: enable it with `-DXPI_PIN_ESTOP=21` (pin from the tables). Normally closed to GND, so a broken
+* Stop button: enable it with `-DXPI_PIN_ESTOP=23` (pin from the tables). Normally closed to GND, so a broken
   wire also stops the motors, as with `estop_gpio` of the mux; a normally-open button:
   `-DXPI_ESTOP_NORMALLY_CLOSED=0`.
 * Battery: `-DXPI_PIN_BATTERY=34` (pin from the tables) with the divider from the battery to GND, its middle
@@ -108,7 +110,9 @@ Names start with `XPI_NODE_NAME` (`xpi_mcu`); give a second board another name.
 | `/xpi_mcu/motor_a/ticks`, `motor_b/ticks` | `std_msgs/Int32` | from the board | Cumulative X4 encoder counts, 50 Hz; what `diff_drive_odometry_node` reads. |
 | `/xpi_mcu/estop` | `std_msgs/Bool` | from the board | Stop button pressed or not yet re-armed; at once on change and every second. |
 | `/xpi_mcu/battery_voltage` | `std_msgs/Float32` | from the board | V at the battery, 2 Hz (with `XPI_PIN_BATTERY` set). |
-| `/diagnostics` | `diagnostic_msgs/DiagnosticArray` | from the board | 1 Hz: uptime, agent reconnects, battery, e-stop, longest gap between control steps, encoder errors. |
+| `/diagnostics` | `diagnostic_msgs/DiagnosticArray` | from the board | 1 Hz: uptime, agent reconnects, battery, e-stop, longest gap between control steps, encoder errors, one key per module. |
+
+The [peripheral modules](#-peripheral-modules) add `imu`, `range`, `servos`, `leds`, `gpio_out`, `gpio_in` and `adc`.
 
 ## 🛡️ Safety on the board
 Everything here runs on the microcontroller, so it holds when the Pi, the agent, the Docker
@@ -141,6 +145,100 @@ The loop is feed-forward (`XPI_FEEDFORWARD`, duty at full command) plus PI (`XPI
 100 Hz, with anti-windup. A wheel that counts backwards while driving forward:
 `-DXPI_INVERT_ENC_A=1`; a motor that turns the wrong way: `-DXPI_INVERT_A=1`.
 
+## 🧩 Peripheral modules
+Optional parts of the same firmware, each switched on with build flags (in `platformio.ini`
+`build_flags`, or `PLATFORMIO_BUILD_FLAGS` in the shell). A module that is off is not compiled.
+All of them run on the micro-ROS side of the board, never in the control loop, so none of them
+can delay a motor stop. Pins are not set by default: pick free ones from the tables above. Lists
+of pins go in braces: `-DXPI_SERVO_PINS="{12,14}"`.
+
+A module's state is one key in `/diagnostics` (`imu: ok, 0 read errors`, `range: ok, 0.42 m`...).
+
+### IMU: `<node>/imu` (`sensor_msgs/Imu`)
+| Flag | Chip | Orientation |
+|---|---|---|
+| `-DXPI_IMU=XPI_IMU_MPU6050` | MPU6050, MPU6500, MPU9250 (as 6-axis), clones | **Madgwick filter on the board** (gyro + accelerometer, 100 Hz): roll and pitch held by gravity, yaw from the gyro only, so it drifts (its covariance says so). The gyro bias is measured during the first ~2 s: keep the robot still after power-on; if it moves, the measurement starts again. |
+| `-DXPI_IMU=XPI_IMU_BNO055 -DXPI_I2C_HZ=100000` | BNO055 | The chip's own 9-axis fusion, absolute yaw from its magnetometer. It stretches the I2C clock: 100 kHz. |
+
+Sampled at 100 Hz, published at `XPI_IMU_HZ` (20), best effort, frame `XPI_IMU_FRAME` (`imu_link`).
+A missing chip is retried every 2 s. Over USB serial at 115200 baud about 20 Imu messages per
+second fit next to the motor topics; for more, raise `XPI_SERIAL_BAUD` (and `-b` of the agent) to
+460800 or 921600, or use native USB / Wi-Fi. Tune the filter with `-DXPI_MADGWICK_BETA=0.05`
+(smoother, slower to follow gravity) ... `0.3`.
+
+### Range sensor and obstacle gate: `<node>/range` (`sensor_msgs/Range`)
+| Flag | Sensor | Notes |
+|---|---|---|
+| `-DXPI_RANGE=XPI_RANGE_HCSR04 -DXPI_PIN_TRIG=.. -DXPI_PIN_ECHO=..` | HC-SR04 (ultrasound, 2 cm - 4 m) | Echo timed with interrupts (no busy waiting), a ping every 60 ms. **ECHO is 5 V**: a divider (1k / 2k), or the 3.3 V HC-SR04P / RCWL-1601. `XPI_AIR_TEMP_C` corrects the speed of sound. |
+| `-DXPI_RANGE=XPI_RANGE_VL53L0X` | VL53L0X (laser, 3 cm - 2 m) | On the I2C bus (0x29), ~30 readings/s. |
+
+Median of the last 5 readings (drops single bad echoes). No echo / nothing seen = `+inf`, closer
+than the sensor can measure = `-inf`, as `sensor_msgs/Range` defines them.
+
+**Obstacle gate** (`-DXPI_OBSTACLE_STOP_MM=250 -DXPI_OBSTACLE_SLOW_MM=600`), for a sensor looking
+forward: in the control loop, closer than STOP removes the forward part of the wheel commands,
+so the robot can still turn on the spot and reverse away; between STOP and SLOW the forward speed
+is scaled down. A reading older than 300 ms (sensor dead or unplugged) counts as an obstacle.
+The status LED turns orange and `/diagnostics` says `blocking` while it limits the motion. Like
+the other limits on the board, it holds without the Pi.
+
+### Servos: `<node>/servos` (`std_msgs/Float32MultiArray`, degrees)
+| Flag | Where |
+|---|---|
+| `-DXPI_SERVO=XPI_SERVO_DIRECT -DXPI_SERVO_PINS="{12,14}"` | On the board's pins: up to 4 (ESP32-C3: 2). ESP32: LEDC channels 4-7 at 50 Hz; Pico: PIO. |
+| `-DXPI_SERVO=XPI_SERVO_PCA9685 -DXPI_SERVO_COUNT=6` | Up to 16 on a PCA9685 board (I2C, `XPI_PCA9685_ADDR` 0x40), e.g. a hexapod leg set. |
+
+```bash
+ros2 topic pub --once /xpi_mcu/servos std_msgs/msg/Float32MultiArray "{data: [90.0, 45.0]}"
+ros2 topic pub --once /xpi_mcu/servos std_msgs/msg/Float32MultiArray "{data: [.nan, 120.0]}"   # move only the second
+```
+* No pulse until a servo's first command, so nothing jumps at power-on; a shorter array or NaN
+  leaves the other servos where they are. Servos hold their position when the agent is lost.
+* `XPI_SERVO_MIN_US` / `XPI_SERVO_MAX_US` (500 / 2500 us = 0 / 180 deg; many servos want 1000 /
+  2000), `XPI_SERVO_SPEED_DPS` limits the speed (deg/s) so a new angle is approached smoothly.
+* Power the servos from their own 5-6 V supply, never from the board; common GND.
+
+### LED strip: `<node>/leds` (`std_msgs/ColorRGBA`)
+`-DXPI_PIN_LEDS=15 -DXPI_LED_COUNT=8`: WS2812 / SK6812. The message colours the strip (r, g, b
+0..1, `a` = brightness). With `XPI_LED_STATUS` (on) the first LED shows the board: blue blinking =
+waiting for the agent, green = connected, red blinking = e-stop, orange = obstacle gate active.
+`XPI_LED_MAX_BRIGHTNESS` (0.3) caps the current; values go through a gamma curve, so 0.5 looks
+half as bright. Data in through a 3.3 -> 5 V level shifter (or the first LED at ~4.5 V) on long strips.
+
+```bash
+ros2 topic pub --once /xpi_mcu/leds std_msgs/msg/ColorRGBA "{r: 1.0, g: 0.4, b: 0.0, a: 1.0}"
+```
+
+### GPIO and ADC
+| Flags | Topic | |
+|---|---|---|
+| `-DXPI_GPIO_OUT_PINS="{25,26}"` | `<node>/gpio_out` (`std_msgs/UInt32`, to the board) | Bit i drives pin i. **All outputs go low when the agent is lost** (relays, pumps); `-DXPI_GPIO_OUT_HOLD=1` keeps them. |
+| `-DXPI_GPIO_IN_PINS="{4,5}"` | `<node>/gpio_in` (`std_msgs/UInt32`) | Pull-up inputs, debounced (20 ms), bit i = pin i; on every change and once a second. |
+| `-DXPI_ADC_PINS="{35,36}"` | `<node>/adc` (`std_msgs/Float32MultiArray`) | Volts at the pin, smoothed, `XPI_ADC_HZ` (10). ESP32: ADC1 pins only with Wi-Fi. |
+
+```bash
+ros2 topic pub --once /xpi_mcu/gpio_out std_msgs/msg/UInt32 "{data: 1}"    # first output high
+```
+
+### Examples (built by CI)
+Two environments in `platformio.ini` show the modules together; copy one and change the pins:
+
+* **`example_esp32_rover`** (ESP32 DevKit, USB serial at 921600): stop button, MPU6050 + Madgwick,
+  HC-SR04 with the obstacle gate (stop at 25 cm, slow from 60 cm), two pan / tilt servos, an
+  8-LED status strip, one relay output, one bumper input, one analog channel. Agent: `-b 921600`.
+* **`example_pico_arm`** (Pico, USB): 6 servos on a PCA9685 with a 90 deg/s rate limit, BNO055,
+  VL53L0X, a 12-LED strip and two limit-switch inputs; open-loop motors.
+
+```bash
+pio run -e example_esp32_rover -t upload
+```
+
+### micro-ROS limits
+The firmware is built for up to 10 publishers and 6 subscriptions (`xpi.meta`), enough for every
+module at once. The micro-ROS library is compiled once per build environment: after changing a
+`.meta` file run `pio run -e <env> -t clean_libmicroros`. The build stops with a clear message if
+the library was built with smaller limits than the modules need.
+
 ## 📶 USB serial or Wi-Fi
 * **USB serial** (default): simplest and the most robust; the agent runs with
   `serial --dev /dev/ttyUSB0 -b 115200` (boards with a USB-serial chip: ESP32 DevKit, S3 "UART"
@@ -153,8 +251,11 @@ The loop is feed-forward (`XPI_FEEDFORWARD`, duty at full command) plus PI (`XPI
   the motors if commands stop arriving.
 
 ## 🧪 Tests
-The board-independent logic (quadrature decoding, speed estimate, PID, watchdog, reconnection,
-battery) is in `firmware/xpi_mcu/lib/xpi_core` and tested on the PC: `pio test -e native`.
+The board-independent logic is in `firmware/xpi_mcu/lib/xpi_core` and tested on the PC with
+`pio test -e native`: quadrature decoding, speed estimate, PID, watchdog, reconnection and battery
+(`xpi_core.h`); Madgwick filter, gyro bias, MPU6050 / BNO055 conversions, median, EMA, debounce,
+HC-SR04 timing, obstacle gate, servo pulse and rate limit, PCA9685 and LED colour maths
+(`xpi_filters.h`).
 CI runs these tests and builds every board.
 
 ## ✅ Verification

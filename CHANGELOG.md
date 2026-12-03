@@ -29,6 +29,15 @@
 - xpi_mcu firmware for the **ESP32-S3** and **ESP32-C3**: builds over the USB-serial chip, native
   USB (C3 SuperMini, S3 "USB" port) and Wi-Fi; pins for each chip (the C3 defaults to a two-PWM
   driver for its few GPIOs); `/diagnostics` names the chip; CI builds all of them.
+- xpi_mcu **peripheral modules**, each behind a build flag and running on the micro-ROS side
+  (never in the control loop): IMU (MPU6050 with a Madgwick filter and gyro-bias calibration on
+  the board, or BNO055 fusion) -> `sensor_msgs/Imu`; range (HC-SR04 timed by interrupts, or
+  VL53L0X; median filter) -> `sensor_msgs/Range`, with an **obstacle gate** in the control loop
+  (no forward motion closer than STOP, slower up to SLOW, turning and reversing allowed, stale
+  sensor = obstacle); servos on pins or a PCA9685 with a rate limit; a WS2812 strip with a status
+  LED; GPIO outputs (off when the agent is lost), debounced inputs and ADC channels. Two example
+  environments (`example_esp32_rover`, `example_pico_arm`); the build refuses a micro-ROS library
+  compiled with too few publishers / subscriptions; 17 more host tests for the filters.
 - `run_node` everywhere: the GPS, MAX17048, Benewake (TF-Luna / TFmini / TF02 / TF03), MLX90640 and
   SEN0682 nodes stop quietly on Ctrl-C / `ros2 launch` and exit 1 with one line on a bad
   configuration. `run_node` also treats a parameter of the wrong type (`refresh_rate:=7` for a
