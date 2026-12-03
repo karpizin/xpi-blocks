@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `run_node`: a second Ctrl-C while a node shuts down is ignored. `ros2 launch` forwards the
+  SIGINT the terminal already sent to every process, so each node got two, and the second raised
+  KeyboardInterrupt inside `destroy_node` (a traceback per node, and a cleanup that could be
+  cut short). Python's Ctrl-C handler is back afterwards; `XPI_KEEP_SIGINT=1` keeps the old
+  behaviour to break out of a hanging cleanup.
+
 - WS2812 driver / LED effects survive bad input: NaN or inf on `~/set_speed` made 78 of the 118
   effects raise on every frame and stopped the driver's timer; it is now ignored (logged), and
   the effect library itself treats a non-finite speed as 0 and a non-finite colour channel as 0.
