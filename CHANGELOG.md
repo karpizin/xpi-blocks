@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- `run_node`: a second Ctrl-C while a node shuts down is ignored. `ros2 launch` forwards the
+  SIGINT the terminal already sent to every process, so each node got two, and the second raised
+  KeyboardInterrupt inside `destroy_node` (a traceback per node, and a cleanup that could be
+  cut short). Python's Ctrl-C handler is back afterwards; `XPI_KEEP_SIGINT=1` keeps the old
+  behaviour to break out of a hanging cleanup.
+
+- WS2812 driver / LED effects survive bad input: NaN or inf on `~/set_speed` made 78 of the 118
+  effects raise on every frame and stopped the driver's timer; it is now ignored (logged), and
+  the effect library itself treats a non-finite speed as 0 and a non-finite colour channel as 0.
+  NaN on `~/set_color` raised in the callback: ignored; channels outside 0..1 are clamped.
+  A negative speed crashed `fire` / `blue_fire` (negative `randint` range). Speed is limited to
+  +-1000 (a huge value made `meteor_rain` loop for seconds per frame). `initial_speed` /
+  `initial_color` are checked at start (invalid configuration instead of a crash later).
+
 - **micro-ROS smart block for ESP32 and Raspberry Pi Pico** (`firmware/xpi_mcu`,
   `blocks/mcu/xpi_mcu`): PlatformIO firmware (ESP32 USB serial or Wi-Fi, Pico, Pico 2) for two DC
   motors (TB6612 / L298N / DRV8833-style drivers) with quadrature encoders on interrupts, a

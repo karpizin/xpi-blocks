@@ -50,8 +50,8 @@ This node controls addressable RGB LED strips (WS2812B, SK6812, etc.) and includ
 | :--- | :--- | :--- | :--- |
 | `~/set_effect` | `std_msgs/String` | Input | Set effect name (e.g., `blink`, `fire`, `rainbow_cycle`). An unknown name is refused with a warning; the current effect keeps running. |
 | `~/available_effects` | `std_msgs/String` (latched) | Output | JSON list of every effect name. |
-| `~/set_speed` | `std_msgs/Float32` | Input | Adjust effect speed (Hz or multiplier). |
-| `~/set_color` | `std_msgs/ColorRGBA` | Input | Set base color for effects (Solid, Breathe, Wipe). |
+| `~/set_speed` | `std_msgs/Float32` | Input | Adjust effect speed (Hz or multiplier). Limited to ±1000; NaN / inf is ignored (logged). |
+| `~/set_color` | `std_msgs/ColorRGBA` | Input | Set base color for effects (Solid, Breathe, Wipe); r, g, b 0..1, clamped. A NaN / inf channel ignores the message (logged). |
 
 ### Parameters
 *   `led_count` (int, default: `30`): Number of LEDs.
