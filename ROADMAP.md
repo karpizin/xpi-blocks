@@ -22,6 +22,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 
 ### Communication & Comms (Wireless & Wired)
 *   **Serial Bridge (UART / Arduino / ESP32)** -> `xpi_comms/serial_bridge`
+*   **micro-ROS firmware (ESP32 / Raspberry Pi Pico)** -> `firmware/xpi_mcu`, `xpi_projects/rover_mcu.launch.py`
 *   **MQTT Bridge (Standardized Telemetry)** -> `xpi_comms/mqtt_bridge_node`
 *   **Web Virtual Joystick (Browser + WebSocket)** -> `xpi_inputs/web_joystick_node`
 *   **LoRa Raw Radio (SX1276/SX1278)** -> `xpi_comms/lora_raw_node`

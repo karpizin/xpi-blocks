@@ -11,6 +11,7 @@
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>xpi_actuators</exec_depend>
   <exec_depend>xpi_inputs</exec_depend>
+  <exec_depend>xpi_navigation</exec_depend>
   <exec_depend>xpi_realtime</exec_depend>  <!-- C++ nodes started by launch files here -->
   <exec_depend>xpi_sensors</exec_depend>
 

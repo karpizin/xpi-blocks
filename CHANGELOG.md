@@ -15,6 +15,17 @@
   A negative speed crashed `fire` / `blue_fire` (negative `randint` range). Speed is limited to
   +-1000 (a huge value made `meteor_rain` loop for seconds per frame). `initial_speed` /
   `initial_color` are checked at start (invalid configuration instead of a crash later).
+
+- **micro-ROS smart block for ESP32 and Raspberry Pi Pico** (`firmware/xpi_mcu`,
+  `blocks/mcu/xpi_mcu`): PlatformIO firmware (ESP32 USB serial or Wi-Fi, Pico, Pico 2) for two DC
+  motors (TB6612 / L298N / DRV8833-style drivers) with quadrature encoders on interrupts, a
+  100 Hz feed-forward + PI speed loop, an emergency-stop button, a battery divider and
+  `/diagnostics`. Topics fit the existing blocks: `diff_drive_node` drives it, the encoder counts
+  feed `diff_drive_odometry_node`, the button latches `cmd_vel_mux_node`. On the board: command
+  watchdog, motors stop when the agent is lost, re-arm only after zero commands, reconnection.
+  `rover_mcu.launch.py`, a `micro-ros-agent` service (profile `mcu`) in `docker-compose.yml`,
+  host tests of the board-independent logic (`pio test -e native`) and a CI job that builds every
+  board.
 - `run_node` everywhere: the GPS, MAX17048, Benewake (TF-Luna / TFmini / TF02 / TF03), MLX90640 and
   SEN0682 nodes stop quietly on Ctrl-C / `ros2 launch` and exit 1 with one line on a bad
   configuration. `run_node` also treats a parameter of the wrong type (`refresh_rate:=7` for a

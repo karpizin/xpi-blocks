@@ -7,6 +7,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 
 ## 📦 Projects (Integrated Systems)
 *   **Rover (TB6612)** - `ros2 launch xpi_projects rover_tb6612.launch.py`: motor driver + [diff drive](../blocks/actuators/diff_drive/README.md) + [cmd_vel mux with emergency stop](../blocks/actuators/cmd_vel_mux/README.md).
+*   **Rover with a microcontroller** - `ros2 launch xpi_projects rover_mcu.launch.py`: motors, encoders and the stop button on an [ESP32 / Pico over micro-ROS](../blocks/mcu/xpi_mcu/README.md); diff drive, mux and odometry on the Pi.
 *   **[Hexapod](../projects/hexapod_master/README.md)** - Six-legged walker: IK, gaits, terrain adaptation, emergency stop ([operations guide](../projects/hexapod_master/docs/OPERATIONS_GUIDE.md)).
 *   **[Smart Motor Unit](../projects/smart_motor/README.md)** - Closed-loop motor control (Driver + Encoder + Current).
 *   **[Weather Station](../projects/weather_station/README.md)** - Integrated environment monitor (BME280 + CCS811 + MAX44009).
@@ -46,6 +47,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[MQTT Bridge](../blocks/comms/mqtt_bridge/README.md)** - Bidirectional gateway to Home Assistant / IoT (Smart Gateway with JSON support), TLS and password from a file or the environment.
 *   **[Raw LoRa (SX1276/SX1278)](../blocks/comms/lora_raw/README.md)** - Low-level long-range SPI radio communication.
 *   **[HC-12 Wireless Serial](../blocks/comms/hc12/README.md)** - Long-range 433MHz wireless UART bridge.
+*   **[ESP32 / Pico smart block (micro-ROS)](../blocks/mcu/xpi_mcu/README.md)** - Firmware for a microcontroller next to the Pi: two motors with an encoder speed loop, stop button, battery; watchdogs on the board; USB serial or Wi-Fi.
 *   **[Universal Serial Bridge](../blocks/comms/serial_bridge/README.md)** - Bidirectional UART communication (Arduino/ESP32).
 *   **[Modbus RTU Master](../blocks/comms/modbus_rtu/README.md)** - Generic RS-485 reader for industrial sensors.
 *   **[LTE / 4G Modem](../blocks/comms/lte_4g/README.md)** - Cellular communication, SMS and GPS (SIM7600).

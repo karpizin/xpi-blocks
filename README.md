@@ -47,6 +47,7 @@ Each "Block" in this library is atomic and includes:
 ## 📂 Repository Structure
 *   **`src/`**: ROS2 packages categorized by function (actuators, sensors, vision, etc.).
 *   **`blocks/`**: Individual block documentation, diagrams, and specifications.
+*   **`firmware/`**: micro-ROS firmware for an ESP32 / Raspberry Pi Pico next to the Pi ([xpi_mcu](blocks/mcu/xpi_mcu/README.md)).
 *   **`projects/`**: Integrated systems (e.g., Hexapod, Weather Station, Swarm Net).
 *   **`docs/`**: Technical guides on AI, Lidar strategy, Testing, and Deployment.
 *   **`scripts/`**: Setup utilities and udev rules.

@@ -16,7 +16,7 @@ import pytest
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SRC = REPO / 'src'
 DOCS = sorted(p for p in REPO.rglob('*.md')
-              if not {'.git', 'node_modules', 'build', 'install', 'log'} & set(p.relative_to(REPO).parts))
+              if not {'.git', 'node_modules', 'build', 'install', 'log', '.pio'} & set(p.relative_to(REPO).parts))
 PACKAGES = {p.name for p in SRC.iterdir() if (p / 'package.xml').exists()}
 
 
