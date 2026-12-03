@@ -1,4 +1,5 @@
 import json
+import math
 import time
 
 from rclpy.node import Node
@@ -8,7 +9,7 @@ from std_msgs.msg import ColorRGBA, String, Float32
 
 from rcl_interfaces.msg import ParameterDescriptor  # not exported by rclpy.parameter
 from xpi_actuators.lib import led_strips
-from xpi_actuators.lib.led_effects import LedEffects
+from xpi_actuators.lib.led_effects import MAX_SPEED, LedEffects
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
 
@@ -132,9 +133,13 @@ class WS2812DriverNode(Node):
         if not LedEffects.has_effect(self.current_effect):
             raise ValueError(f"initial_effect '{self.current_effect}' does not exist; "
                              f"effects: {', '.join(LedEffects.effect_names())}")
-        self.effect_speed = self.get_parameter('initial_speed').value
-        ic = self.get_parameter('initial_color').value
-        self.current_color = (ic[0], ic[1], ic[2])
+        self.effect_speed = float(self.get_parameter('initial_speed').value)
+        if not math.isfinite(self.effect_speed):
+            raise ValueError(f'initial_speed must be a finite number, not {self.effect_speed}')
+        ic = list(self.get_parameter('initial_color').value)
+        if len(ic) != 3 or not all(isinstance(c, (int, float)) and math.isfinite(c) and 0 <= c <= 255 for c in ic):
+            raise ValueError(f'initial_color must be [r, g, b] with values 0..255, not {ic}')
+        self.current_color = tuple(int(c) for c in ic)
 
         # Initialize Logic
         self.effects_lib = LedEffects(self.led_count)
@@ -196,15 +201,24 @@ class WS2812DriverNode(Node):
         self.get_logger().info(f"Switched effect to: {self.current_effect}")
 
     def cb_set_speed(self, msg):
-        self.effect_speed = msg.data
+        if not math.isfinite(msg.data):
+            self.get_logger().warning(f'~/set_speed: {msg.data} ignored, keeping {self.effect_speed:g}',
+                                      throttle_duration_sec=5.0)
+            return
+        if abs(msg.data) > MAX_SPEED:
+            self.get_logger().warning(f'~/set_speed: {msg.data:g} limited to {MAX_SPEED:g}',
+                                      throttle_duration_sec=5.0)
+        self.effect_speed = max(-MAX_SPEED, min(MAX_SPEED, float(msg.data)))
 
     def cb_set_color(self, msg):
-        # Setting a solid color implies switching to 'solid' effect or 'blink' etc base color
-        # We update the stored color. If the current effect uses it, it will change.
-        # If we want to force 'solid' mode on color set:
-        self.current_color = (int(msg.r * 255), int(msg.g * 255), int(msg.b * 255))
-        # Optional: Force solid effect if user sets color manually?
-        # self.current_effect = 'solid' 
+        """The colour the effects use (r, g, b 0..1; outside that range is clamped). The effect
+        stays: setting a colour does not switch to 'solid'."""
+        rgb = (msg.r, msg.g, msg.b)
+        if not all(math.isfinite(c) for c in rgb):
+            self.get_logger().warning(f'~/set_color: ({msg.r}, {msg.g}, {msg.b}) is not a colour, ignored',
+                                      throttle_duration_sec=5.0)
+            return
+        self.current_color = tuple(int(round(max(0.0, min(1.0, c)) * 255)) for c in rgb)
 
     def _open_strip(self):
         rgbw = self.strip_type in led_strips.RGBW_TYPES

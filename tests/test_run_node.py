@@ -42,6 +42,55 @@ def test_signals_end_quietly(ros, spin_raises, exc):
     assert len(calls) == 1 and closed == calls and Spins.destroyed == 1
 
 
+def test_second_sigint_during_shutdown_is_ignored(ros, spin_raises):
+    """ros2 launch: the terminal's SIGINT and the one launch forwards. The second arrives while
+    the node shuts down; it must not raise inside cleanup / destroy_node."""
+    import os
+    import signal
+    events = []
+
+    class Node2(Node):
+        def __init__(self):
+            super().__init__('twice')
+
+        def destroy_node(self):
+            os.kill(os.getpid(), signal.SIGINT)          # the second Ctrl-C, right now
+            events.append('destroyed')
+            super().destroy_node()
+
+    def cleanup(node):
+        os.kill(os.getpid(), signal.SIGINT)
+        events.append('cleaned')
+
+    before = signal.getsignal(signal.SIGINT)
+    spin_raises(KeyboardInterrupt())
+    assert run.run_node(Node2, cleanup=cleanup) == 0
+    assert events == ['cleaned', 'destroyed']
+    assert signal.getsignal(signal.SIGINT) is before     # Ctrl-C works again afterwards
+    with pytest.raises(KeyboardInterrupt):
+        os.kill(os.getpid(), signal.SIGINT)              # delivered before the next bytecode
+        for _ in range(1000):
+            pass
+
+
+def test_sigint_kept_when_asked(ros, spin_raises, monkeypatch):
+    import signal
+    monkeypatch.setenv('XPI_KEEP_SIGINT', '1')
+    seen = []
+
+    class Node3(Node):
+        def __init__(self):
+            super().__init__('keep')
+
+        def destroy_node(self):
+            seen.append(signal.getsignal(signal.SIGINT))
+            super().destroy_node()
+
+    spin_raises(KeyboardInterrupt())
+    assert run.run_node(Node3) == 0
+    assert seen[0] is not signal.SIG_IGN
+
+
 def test_cleanup_failure_still_destroys(ros, spin_raises):
     spin_raises(KeyboardInterrupt())
     Spins.destroyed = 0
