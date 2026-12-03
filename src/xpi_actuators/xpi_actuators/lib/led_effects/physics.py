@@ -8,7 +8,7 @@ class PhysicsEffectsMixin:
         # Already exists in old lib, let's reimplement it cleaner
         # Cooling
         for i in range(self.num_pixels):
-            cooldown = random.randint(0, int(((50 * speed) / self.num_pixels) + 2))
+            cooldown = random.randint(0, int((50 * abs(speed)) / self.num_pixels) + 2)   # < 0 would raise
             r, g, b = self.pixels[i]
             self.pixels[i] = (max(0, r - cooldown), max(0, g - cooldown), 0)
             
@@ -17,18 +17,18 @@ class PhysicsEffectsMixin:
              self.pixels[i] = self.pixels[i - 1]
              
         # Igniting
-        if random.random() < (0.2 * speed):
+        if random.random() < (0.2 * abs(speed)):
              y = random.randint(0, min(7, self.num_pixels - 1))
              self.pixels[y] = (255, random.randint(100, 200), 0)
 
     def effect_blue_fire(self, speed=1.0):
         for i in range(self.num_pixels):
-            cooldown = random.randint(0, int(((50 * speed) / self.num_pixels) + 2))
+            cooldown = random.randint(0, int((50 * abs(speed)) / self.num_pixels) + 2)   # < 0 would raise
             r, g, b = self.pixels[i]
             self.pixels[i] = (0, max(0, g - cooldown), max(0, b - cooldown))
         for i in range(self.num_pixels - 1, 2, -1):
              self.pixels[i] = self.pixels[i - 1]
-        if random.random() < (0.2 * speed):
+        if random.random() < (0.2 * abs(speed)):
              y = random.randint(0, min(7, self.num_pixels - 1))
              self.pixels[y] = (0, random.randint(100, 200), 255)
 
