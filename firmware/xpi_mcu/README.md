@@ -11,14 +11,17 @@ pio run -e esp32s3_serial -t upload  # ESP32-S3 ("UART" port); esp32s3_usb / esp
 pio run -e esp32c3_serial -t upload  # ESP32-C3 DevKitM-1; esp32c3_usb (SuperMini) / esp32c3_wifi
 pio run -e pico_serial -t upload     # Raspberry Pi Pico
 pio run -e pico2_serial -t upload    # Raspberry Pi Pico 2
+pio run -e example_esp32_rover      # the peripheral modules together (also example_pico_arm)
 pio test -e native                   # tests of lib/xpi_core on the PC
 ```
 
 | Path | Content |
 |---|---|
 | `include/config.h` | Pins, motor driver, speed loop, timeouts; each value can be overridden with `-D`. |
-| `src/main.cpp` | Hardware, micro-ROS entities, reconnection, control loop. |
+| `src/main.cpp` | Motors, encoders, stop button, battery, micro-ROS entities, reconnection, control loop, module registry. |
+| `src/mod_*.cpp`, `src/xpi_mcu.h` | Peripheral modules (IMU, range + obstacle gate, servos, LED strip, GPIO / ADC, shared I2C), each behind its build flag. |
 | `lib/xpi_core/xpi_core.h` | Board-independent logic: quadrature, speed estimate, PID, watchdog, agent link. |
+| `lib/xpi_core/xpi_filters.h` | Filters and conversions of the modules: Madgwick, gyro bias, median, EMA, debounce, obstacle gate, servo rate limit, PCA9685, LED gamma. |
 | `xpi.meta`, `xpi_pico.meta` | micro-ROS memory limits (publishers, subscriptions). |
 
 Pinned versions: the micro-ROS library commit, `espressif32@6.12.0` (its build script does not

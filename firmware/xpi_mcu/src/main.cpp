@@ -1,8 +1,9 @@
 // xpi_mcu: an ESP32 or Raspberry Pi Pico as a micro-ROS "smart block" of an xpi robot.
 //
 // Two DC motors (optionally speed-controlled from quadrature encoders), an emergency-stop
-// button, a battery voltage divider. Talks to the micro-ROS agent on the Pi over USB serial
-// or Wi-Fi (UDP). Topics (prefix = XPI_NODE_NAME):
+// button, a battery voltage divider, and optional peripheral modules (src/mod_*.cpp: IMU,
+// range sensor with an obstacle gate, servos, LED strip, GPIO / ADC). Talks to the micro-ROS
+// agent on the Pi over USB serial or Wi-Fi (UDP). Topics of the core (prefix = XPI_NODE_NAME):
 //
 //   sub  <node>/motor_a/cmd, <node>/motor_b/cmd   std_msgs/Float32  -1..1 (diff_drive_node output)
 //   pub  <node>/motor_a/ticks, <node>/motor_b/ticks  std_msgs/Int32   cumulative X4 counts
@@ -36,8 +37,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "config.h"
-#include "xpi_core.h"
+#include "xpi_mcu.h"
 
 #if !defined(MICRO_ROS_TRANSPORT_ARDUINO_SERIAL) && !defined(MICRO_ROS_TRANSPORT_ARDUINO_WIFI)
 #error "xpi_mcu: board_microros_transport must be serial or wifi"
@@ -53,8 +53,54 @@
 
 using namespace xpi;
 
-// a failed publish/fini is not fatal (the link monitor notices a lost agent)
-template <typename T> static inline void soft(T) {}
+// ============================================================================= modules
+static const Module *const kModules[] = {
+#if XPI_IMU != XPI_IMU_NONE
+    &kImuModule,
+#endif
+#if XPI_RANGE != XPI_RANGE_NONE
+    &kRangeModule,
+#endif
+#if XPI_SERVO != XPI_SERVO_NONE
+    &kServoModule,
+#endif
+#if XPI_PIN_LEDS >= 0
+    &kLedStripModule,
+#endif
+#if XPI_HAS_GPIO_MODULE
+    &kGpioModule,
+#endif
+    nullptr,   // keeps the array non-empty
+};
+static const int kModuleCount = sizeof(kModules) / sizeof(kModules[0]) - 1;
+
+// Entities against the limits compiled into the micro-ROS library (xpi.meta). The library is
+// built once per environment: after changing a .meta file run `pio run -e <env> -t clean_libmicroros`.
+#include <rmw_microxrcedds_c/config.h>
+#ifdef XPI_GPIO_IN_PINS
+#define XPI_N_GPIO_IN 1
+#else
+#define XPI_N_GPIO_IN 0
+#endif
+#ifdef XPI_ADC_PINS
+#define XPI_N_ADC 1
+#else
+#define XPI_N_ADC 0
+#endif
+#ifdef XPI_GPIO_OUT_PINS
+#define XPI_N_GPIO_OUT 1
+#else
+#define XPI_N_GPIO_OUT 0
+#endif
+static_assert(RMW_UXRCE_MAX_PUBLISHERS >= 5 + (XPI_IMU != XPI_IMU_NONE) + (XPI_RANGE != XPI_RANGE_NONE) +
+                                              XPI_N_GPIO_IN + XPI_N_ADC,
+              "micro-ROS library built for fewer publishers: pio run -e <env> -t clean_libmicroros");
+static_assert(RMW_UXRCE_MAX_SUBSCRIPTIONS >= 2 + (XPI_SERVO != XPI_SERVO_NONE) + (XPI_PIN_LEDS >= 0) + XPI_N_GPIO_OUT,
+              "micro-ROS library built for fewer subscriptions: pio run -e <env> -t clean_libmicroros");
+
+#if XPI_OBSTACLE_STOP_MM > 0 && XPI_RANGE == XPI_RANGE_NONE
+#error "XPI_OBSTACLE_STOP_MM needs a range sensor (XPI_RANGE)"
+#endif
 
 // ============================================================================= hardware
 struct MotorPins { int pwm, in1, in2; bool invert; };
@@ -205,14 +251,12 @@ static void lock() { critical_section_enter_blocking(&g_lock); }
 static void unlock() { critical_section_exit(&g_lock); }
 #endif
 
-template <typename T> static inline T load(const T &v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
-template <typename T> static inline void store(T &v, T x) { __atomic_store_n(&v, x, __ATOMIC_RELEASE); }
-
 static CommandWatchdog g_cmd[2];           // under lock
 static bool g_link_up = false;             // micro-ROS side -> control: agent connected
 static bool g_hw_ready = false;            // setup() done: the control loop may run
 static bool g_estop_pressed = false;       // control -> micro-ROS side
 static bool g_estop_latched = false;       // released, but waiting for zero commands
+static bool g_obstacle = false;            // control -> micro-ROS side: obstacle gate active
 static uint32_t g_ctrl_gap_max_us = 0;     // longest time between control steps since last status
 
 static void set_command(int m, float v, uint32_t now_ms) { lock(); g_cmd[m].set(v, now_ms); unlock(); }
@@ -247,6 +291,19 @@ static void control_step(uint32_t now_ms, float dt) {
     if (latched && !pressed && cmd[0] == 0.0f && cmd[1] == 0.0f) latched = false;
     store(g_estop_pressed, pressed);
     store(g_estop_latched, latched);
+
+#if XPI_OBSTACLE_STOP_MM > 0
+    {
+        static ObstacleGate gate;
+        gate.stop_m = XPI_OBSTACLE_STOP_MM / 1000.0f;
+        gate.slow_m = XPI_OBSTACLE_SLOW_MM / 1000.0f;
+        float range_m;
+        uint32_t age_ms;
+        range_latest(now_ms, range_m, age_ms);
+        gate.apply(cmd[0], cmd[1], range_m, age_ms);
+        store(g_obstacle, gate.blocking);
+    }
+#endif
 
     if (load(g_vel_reset)) {
         for (int m = 0; m < 2; m++) g_vel[m].primed = false;
@@ -318,8 +375,12 @@ static bool g_have_sub[2], g_have_ticks[2], g_have_battery, g_have_estop, g_have
 
 static char g_topic[6][48];
 
+void xpi::make_topic(char *buf, size_t size, const char *suffix) {
+    snprintf(buf, size, "%s/%s", XPI_NODE_NAME, suffix);
+}
+
 static const char *topic(int i, const char *suffix) {
-    snprintf(g_topic[i], sizeof(g_topic[i]), "%s/%s", XPI_NODE_NAME, suffix);
+    make_topic(g_topic[i], sizeof(g_topic[i]), suffix);
     return g_topic[i];
 }
 
@@ -335,15 +396,16 @@ static const char *const kDiagKeys[kDiagN] = {"uptime_s", "reconnects", "battery
                                              "max_control_gap_us", "encoder_errors"};
 static char g_diag_values[kDiagN][24];
 static char g_diag_message[64];
-static diagnostic_msgs__msg__KeyValue g_diag_kv[kDiagN];
+static diagnostic_msgs__msg__KeyValue g_diag_kv[kDiagN + kModuleCount + 1];
 static diagnostic_msgs__msg__DiagnosticStatus g_diag_status;
 static diagnostic_msgs__msg__DiagnosticArray g_diag;
 
-static void set_str(rosidl_runtime_c__String &s, const char *text, size_t capacity) {
+void xpi::set_ros_string(rosidl_runtime_c__String &s, const char *text, size_t capacity) {
     s.data = (char *)text;
     s.size = strlen(text);
     s.capacity = capacity ? capacity : s.size + 1;
 }
+#define set_str set_ros_string
 
 static void diag_init() {
     for (int i = 0; i < kDiagN; i++) {
@@ -359,22 +421,28 @@ static void diag_init() {
 #endif
     g_diag_message[0] = 0;
     set_str(g_diag_status.message, g_diag_message, sizeof(g_diag_message));
+    for (int i = 0; i < kModuleCount; i++) {       // one key per module, value = its status()
+        set_str(g_diag_kv[kDiagN + i].key, kModules[i]->name, 0);
+        set_str(g_diag_kv[kDiagN + i].value, "", 1);
+    }
     g_diag_status.values.data = g_diag_kv;
-    g_diag_status.values.size = kDiagN;
-    g_diag_status.values.capacity = kDiagN;
+    g_diag_status.values.size = kDiagN + kModuleCount;
+    g_diag_status.values.capacity = kDiagN + kModuleCount;
     g_diag.status.data = &g_diag_status;
     g_diag.status.size = 1;
     g_diag.status.capacity = 1;
     set_str(g_diag.header.frame_id, "", 1);
 }
 
-static void stamp(builtin_interfaces__msg__Time &t) {
+void xpi::stamp_now(builtin_interfaces__msg__Time &t) {
     int64_t ns = rmw_uros_epoch_synchronized() ? rmw_uros_epoch_nanos() : 0;
     t.sec = (int32_t)(ns / 1000000000LL);
     t.nanosec = (uint32_t)(ns % 1000000000LL);
 }
 
-static bool estop_active() { return load(g_estop_pressed) || load(g_estop_latched); }
+bool xpi::estop_active() { return load(g_estop_pressed) || load(g_estop_latched); }
+bool xpi::obstacle_blocking() { return load(g_obstacle); }
+bool xpi::link_connected() { return load(g_link_up); }
 
 static void publish_estop() {
     g_estop_reported = estop_active();
@@ -402,9 +470,13 @@ static void publish_status(uint32_t now_ms) {
     else if (gap > 3 * (1000000 / XPI_CONTROL_HZ)) { level = diagnostic_msgs__msg__DiagnosticStatus__WARN; msg = "control loop late"; }
     snprintf(g_diag_message, sizeof(g_diag_message), "%s", msg);
     for (int i = 0; i < kDiagN; i++) g_diag_kv[i].value.size = strlen(g_diag_values[i]);
+    for (int i = 0; i < kModuleCount; i++) {
+        const char *st = kModules[i]->status ? kModules[i]->status() : "";
+        set_str(g_diag_kv[kDiagN + i].value, st, 0);
+    }
     g_diag_status.message.size = strlen(g_diag_message);
     g_diag_status.level = level;
-    stamp(g_diag.header.stamp);
+    stamp_now(g_diag.header.stamp);
     soft(rcl_publish(&g_pub_diag, &g_diag, NULL));
 
     publish_estop();
@@ -423,6 +495,7 @@ static void destroy_entities() {
     if (g_have_battery) soft(rcl_publisher_fini(&g_pub_battery, &g_node));
     if (g_have_estop) soft(rcl_publisher_fini(&g_pub_estop, &g_node));
     if (g_have_diag) soft(rcl_publisher_fini(&g_pub_diag, &g_node));
+    for (int i = 0; i < kModuleCount; i++) kModules[i]->destroy(&g_node);
     if (g_have_executor) soft(rclc_executor_fini(&g_executor));
     if (g_have_node) soft(rcl_node_fini(&g_node));
     if (g_have_support) soft(rclc_support_fini(&g_support));
@@ -456,11 +529,15 @@ static bool create_entities() {
         &g_pub_diag, &g_node, ROSIDL_GET_MSG_TYPE_SUPPORT(diagnostic_msgs, msg, DiagnosticArray), "/diagnostics"));
 
     g_executor = rclc_executor_get_zero_initialized_executor();
-    TRY(g_have_executor, rclc_executor_init(&g_executor, &g_support.context, 2, &g_allocator));
+    size_t handles = 2;
+    for (int i = 0; i < kModuleCount; i++) handles += kModules[i]->handles;
+    TRY(g_have_executor, rclc_executor_init(&g_executor, &g_support.context, handles, &g_allocator));
     for (int m = 0; m < 2; m++)
         if (rclc_executor_add_subscription_with_context(&g_executor, &g_sub_cmd[m], &g_msg_cmd[m], cmd_callback,
                                                         (void *)(intptr_t)m, ON_NEW_DATA) != RCL_RET_OK)
             return false;
+    for (int i = 0; i < kModuleCount; i++)
+        if (!kModules[i]->create(&g_node, &g_executor)) return false;
 
     soft(rmw_uros_sync_session(100));       // header stamps in ROS time
     store(g_vel_reset, true);
@@ -500,6 +577,7 @@ void setup() {
     if (XPI_PIN_ESTOP >= 0) pinMode(XPI_PIN_ESTOP, INPUT_PULLUP);
     if (XPI_PIN_LED >= 0) pinMode(XPI_PIN_LED, OUTPUT);
     battery_setup();
+    for (int i = 0; i < kModuleCount; i++) kModules[i]->setup();
     diag_init();
     if (XPI_PIN_MOTOR_ENABLE >= 0) digitalWrite(XPI_PIN_MOTOR_ENABLE, HIGH);
     store(g_hw_ready, true);
@@ -551,6 +629,8 @@ void loop() {
             publish_status(now_ms);
         }
     }
+    bool connected = g_link.state == LinkState::Connected;
+    for (int i = 0; i < kModuleCount; i++) kModules[i]->poll(millis(), connected);
     led_update(now_ms);
     delay(1);    // let the idle task run (ESP32 task watchdog); the control loop is elsewhere
 }

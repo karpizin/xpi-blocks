@@ -103,6 +103,7 @@ jobs:
         run: >-
           pio run -e esp32_serial -e esp32_wifi -e esp32s3_serial -e esp32s3_usb -e esp32s3_wifi
           -e esp32c3_serial -e esp32c3_usb -e esp32c3_wifi -e pico_serial -e pico2_serial
+          -e example_esp32_rover -e example_pico_arm
 
       - name: Build the other options (two-PWM driver, stop button, battery, closed loop)
         env:
@@ -110,10 +111,21 @@ jobs:
             -DXPI_MOTOR_DRIVER=XPI_DRIVER_PWM_PWM -DXPI_ESTOP_NORMALLY_CLOSED=0
             -DXPI_MAX_TICKS_PER_S=3000 -DXPI_PIN_ENC_B1=-1 -Werror
         run: |
-          PLATFORMIO_BUILD_FLAGS="$OPTIONS -DXPI_PIN_ESTOP=21 -DXPI_PIN_BATTERY=34" pio run -e esp32_serial
+          PLATFORMIO_BUILD_FLAGS="$OPTIONS -DXPI_PIN_ESTOP=23 -DXPI_PIN_BATTERY=34" pio run -e esp32_serial
           PLATFORMIO_BUILD_FLAGS="$OPTIONS -DXPI_PIN_ESTOP=15 -DXPI_PIN_BATTERY=26" pio run -e pico_serial
           PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_PIN_ESTOP=21 -DXPI_PIN_BATTERY=1" pio run -e esp32s3_usb
           PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_PIN_ESTOP=20 -DXPI_PIN_ENC_B2=-1 -DXPI_PIN_BATTERY=4" pio run -e esp32c3_usb
+
+      - name: Build the module variants the examples do not cover
+        run: |
+          # ESP32: the I2C parts (BNO055, VL53L0X, PCA9685)
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_IMU=XPI_IMU_BNO055 -DXPI_RANGE=XPI_RANGE_VL53L0X -DXPI_OBSTACLE_STOP_MM=200 -DXPI_SERVO=XPI_SERVO_PCA9685 -DXPI_PIN_LEDS=15" pio run -e esp32_serial
+          # Pico: MPU6050, HC-SR04 + gate, servos on pins (PIO), GPIO / ADC
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_IMU=XPI_IMU_MPU6050 -DXPI_RANGE=XPI_RANGE_HCSR04 -DXPI_PIN_TRIG=14 -DXPI_PIN_ECHO=15 -DXPI_OBSTACLE_STOP_MM=250 -DXPI_SERVO=XPI_SERVO_DIRECT -DXPI_SERVO_PINS={16,17} -DXPI_GPIO_OUT_PINS={19} -DXPI_ADC_PINS={26,27}" pio run -e pico_serial
+          # S3: everything on pins
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_IMU=XPI_IMU_MPU6050 -DXPI_RANGE=XPI_RANGE_HCSR04 -DXPI_PIN_TRIG=13 -DXPI_PIN_ECHO=14 -DXPI_SERVO=XPI_SERVO_DIRECT -DXPI_SERVO_PINS={38,39,40,41} -DXPI_PIN_LEDS=42 -DXPI_GPIO_IN_PINS={21} -DXPI_ADC_PINS={1,2}" pio run -e esp32s3_usb
+          # C3: the I2C parts and two servos on pins
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_IMU=XPI_IMU_BNO055 -DXPI_RANGE=XPI_RANGE_VL53L0X -DXPI_SERVO=XPI_SERVO_DIRECT -DXPI_SERVO_PINS={20,21} -DXPI_PIN_LEDS=2" pio run -e esp32c3_usb
 
   build-and-test:
     needs: [linting, smoke-test]

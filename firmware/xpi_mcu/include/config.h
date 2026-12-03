@@ -208,7 +208,7 @@
 #endif
 
 // ----------------------------------------------------------------------------- stop button
-// Off by default (as estop_gpio of cmd_vel_mux_node). Suggested pins: ESP32 21, ESP32-S3 21,
+// Off by default (as estop_gpio of cmd_vel_mux_node). Suggested pins: ESP32 23 (21 / 22 are I2C), ESP32-S3 21,
 // ESP32-C3 20, Pico GP15.
 // The button connects the pin to GND (internal pull-up). Normally closed by default, so a
 // broken wire also stops the motors; a normally-open button: -DXPI_ESTOP_NORMALLY_CLOSED=0.
@@ -273,4 +273,158 @@
 #endif
 #ifndef XPI_ADC_REF
 #define XPI_ADC_REF 3.3f
+#endif
+
+// =============================================================================
+// Peripheral modules. All off by default; each is switched on by its flag or its pin, e.g.
+//   build_flags = -DXPI_IMU=XPI_IMU_MPU6050 -DXPI_RANGE=XPI_RANGE_HCSR04 -DXPI_PIN_TRIG=... 
+// Lists of pins are written with braces: -DXPI_SERVO_PINS="{12,14}".
+// =============================================================================
+
+// ----------------------------------------------------------------------------- I2C bus
+// Shared by the IMU, the VL53L0X and the PCA9685.
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#define XPI_DEFAULT_SDA 11
+#define XPI_DEFAULT_SCL 12
+#elif defined(CONFIG_IDF_TARGET_ESP32C3)
+#define XPI_DEFAULT_SDA 8               // the usual C3 pair; strapping pins, kept high by the pull-ups
+#define XPI_DEFAULT_SCL 9
+#elif defined(ARDUINO_ARCH_ESP32)
+#define XPI_DEFAULT_SDA 21
+#define XPI_DEFAULT_SCL 22
+#else
+#define XPI_DEFAULT_SDA 20              // Pico: I2C0 on GP20 / GP21 (GP4 / GP5 drive motor A)
+#define XPI_DEFAULT_SCL 21
+#endif
+#ifndef XPI_PIN_SDA
+#define XPI_PIN_SDA XPI_DEFAULT_SDA
+#endif
+#ifndef XPI_PIN_SCL
+#define XPI_PIN_SCL XPI_DEFAULT_SCL
+#endif
+#ifndef XPI_I2C_HZ
+#define XPI_I2C_HZ 400000               // the BNO055 wants 100000 (clock stretching)
+#endif
+
+// ----------------------------------------------------------------------------- IMU
+// <node>/imu (sensor_msgs/Imu). MPU6050 (also MPU6500 / MPU9250 as 6-axis): orientation from
+// a Madgwick filter on the board, roll / pitch held by gravity, yaw from the gyro only (drifts;
+// large covariance). The robot must stand still for ~2 s after power-on (gyro bias).
+// BNO055: the chip's own 9-axis fusion (absolute yaw from its magnetometer).
+#define XPI_IMU_NONE 0
+#define XPI_IMU_MPU6050 1
+#define XPI_IMU_BNO055 2
+#ifndef XPI_IMU
+#define XPI_IMU XPI_IMU_NONE
+#endif
+#ifndef XPI_IMU_ADDR
+#define XPI_IMU_ADDR (XPI_IMU == XPI_IMU_BNO055 ? 0x28 : 0x68)
+#endif
+#ifndef XPI_IMU_HZ
+#define XPI_IMU_HZ 20                   // published; sampled at 100 Hz. Over serial at 115200 more
+#endif                                  // does not fit: raise XPI_SERIAL_BAUD (and the agent's -b)
+#ifndef XPI_IMU_FRAME
+#define XPI_IMU_FRAME "imu_link"
+#endif
+#ifndef XPI_MADGWICK_BETA
+#define XPI_MADGWICK_BETA 0.1f
+#endif
+
+// ----------------------------------------------------------------------------- range
+// <node>/range (sensor_msgs/Range), median of 5. HC-SR04: XPI_PIN_TRIG / XPI_PIN_ECHO (the echo
+// is 5 V: divider, or a 3.3 V part such as the HC-SR04P / RCWL-1601). VL53L0X: on the I2C bus.
+#define XPI_RANGE_NONE 0
+#define XPI_RANGE_HCSR04 1
+#define XPI_RANGE_VL53L0X 2
+#ifndef XPI_RANGE
+#define XPI_RANGE XPI_RANGE_NONE
+#endif
+#ifndef XPI_PIN_TRIG
+#define XPI_PIN_TRIG -1
+#endif
+#ifndef XPI_PIN_ECHO
+#define XPI_PIN_ECHO -1
+#endif
+#ifndef XPI_RANGE_FRAME
+#define XPI_RANGE_FRAME "range_front"
+#endif
+#ifndef XPI_AIR_TEMP_C
+#define XPI_AIR_TEMP_C 20.0f            // speed of sound for the HC-SR04
+#endif
+// Obstacle gate (needs a range sensor looking forward): closer than STOP -> no forward motion,
+// turning and reversing still work; between STOP and SLOW the forward speed is scaled down.
+// A range reading older than 300 ms counts as an obstacle (a dead sensor stops the robot).
+// Millimetres (integers, so the preprocessor can test them): -DXPI_OBSTACLE_STOP_MM=250
+#ifndef XPI_OBSTACLE_STOP_MM
+#define XPI_OBSTACLE_STOP_MM 0          // 0 = off
+#endif
+#ifndef XPI_OBSTACLE_SLOW_MM
+#define XPI_OBSTACLE_SLOW_MM 0          // 0 = no slow zone
+#endif
+
+// ----------------------------------------------------------------------------- servos
+// <node>/servos (std_msgs/Float32MultiArray, degrees; NaN or a shorter array leaves a servo as
+// it is). No pulse until the first command: the servos do not jump at power-on. They hold
+// their position when the agent is lost.
+// DIRECT: XPI_SERVO_PINS="{a,b,...}", up to 4 (ESP32-C3: 2). PCA9685: XPI_SERVO_COUNT channels
+// (0..15) on the I2C bus.
+#define XPI_SERVO_NONE 0
+#define XPI_SERVO_DIRECT 1
+#define XPI_SERVO_PCA9685 2
+#ifndef XPI_SERVO
+#define XPI_SERVO XPI_SERVO_NONE
+#endif
+#ifndef XPI_SERVO_COUNT
+#define XPI_SERVO_COUNT 16
+#endif
+#ifndef XPI_PCA9685_ADDR
+#define XPI_PCA9685_ADDR 0x40
+#endif
+#ifndef XPI_SERVO_MIN_US
+#define XPI_SERVO_MIN_US 500.0f         // pulse at 0 deg; many servos want 1000
+#endif
+#ifndef XPI_SERVO_MAX_US
+#define XPI_SERVO_MAX_US 2500.0f        // pulse at 180 deg; many servos want 2000
+#endif
+#ifndef XPI_SERVO_SPEED_DPS
+#define XPI_SERVO_SPEED_DPS 0.0f        // rate limit, deg/s; 0 = move at once
+#endif
+
+// ----------------------------------------------------------------------------- LED strip
+// WS2812 / SK6812 ("NeoPixel"). <node>/leds (std_msgs/ColorRGBA, 0..1, a = brightness) sets
+// the strip; with XPI_LED_STATUS the first LED shows the board state instead: blue blinking =
+// waiting for the agent, green = connected, red blinking = e-stop, orange = obstacle.
+#ifndef XPI_PIN_LEDS
+#define XPI_PIN_LEDS -1
+#endif
+#ifndef XPI_LED_COUNT
+#define XPI_LED_COUNT 8
+#endif
+#ifndef XPI_LED_STATUS
+#define XPI_LED_STATUS 1
+#endif
+#ifndef XPI_LED_MAX_BRIGHTNESS
+#define XPI_LED_MAX_BRIGHTNESS 0.3f     // 60 mA per LED at full white: keep USB power alive
+#endif
+
+// ----------------------------------------------------------------------------- GPIO / ADC
+// <node>/gpio_out (std_msgs/UInt32 bitmask, bit i = XPI_GPIO_OUT_PINS[i]); outputs go low when
+//   the agent is lost (relays, pumps): XPI_GPIO_OUT_HOLD=1 keeps them.
+// <node>/gpio_in (std_msgs/UInt32, bit i = XPI_GPIO_IN_PINS[i], pull-up, debounced 20 ms; on
+//   change and every second).
+// <node>/adc (std_msgs/Float32MultiArray, volts at XPI_ADC_PINS[i], smoothed; XPI_ADC_HZ).
+// #define XPI_GPIO_OUT_PINS {25, 26}
+// #define XPI_GPIO_IN_PINS {4}
+// #define XPI_ADC_PINS {35}
+#ifndef XPI_GPIO_OUT_HOLD
+#define XPI_GPIO_OUT_HOLD 0
+#endif
+#ifndef XPI_ADC_HZ
+#define XPI_ADC_HZ 10
+#endif
+
+#if defined(XPI_GPIO_OUT_PINS) || defined(XPI_GPIO_IN_PINS) || defined(XPI_ADC_PINS)
+#define XPI_HAS_GPIO_MODULE 1
+#else
+#define XPI_HAS_GPIO_MODULE 0
 #endif
