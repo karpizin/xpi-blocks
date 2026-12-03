@@ -19,9 +19,16 @@ without any bridge code.
 
 ## 📦 Bill of Materials
 * **Board**, one of:
-  * ESP32 DevKit (ESP32-WROOM-32): USB serial or Wi-Fi.
-  * Raspberry Pi Pico (RP2040) or Pico 2 (RP2350): USB serial. The Pico W's Wi-Fi is not supported
-    by the micro-ROS library yet.
+
+  | Board | Build (`pio run -e ...`) | Link | Notes |
+  |---|---|---|---|
+  | ESP32 DevKit (ESP32-WROOM-32 / WROVER, NodeMCU-32S) | `esp32_serial`, `esp32_wifi` | USB serial `/dev/ttyUSB0` or Wi-Fi | Dual core, the most pins. |
+  | ESP32-S3 DevKitC-1 and similar | `esp32s3_serial` ("UART" port, `/dev/ttyUSB0`), `esp32s3_usb` ("USB" port or boards with only native USB, `/dev/ttyACM0`), `esp32s3_wifi` | USB serial or Wi-Fi | Dual core. |
+  | ESP32-C3 DevKitM-1, C3 SuperMini | `esp32c3_serial` (DevKitM-1, `/dev/ttyUSB0`), `esp32c3_usb` (SuperMini and other native-USB boards, `/dev/ttyACM0`), `esp32c3_wifi` | USB serial or Wi-Fi | Single core, few pins: two-PWM motor driver by default, no free ADC for the battery. |
+  | Raspberry Pi Pico (RP2040), Pico 2 (RP2350) | `pico_serial`, `pico2_serial` | USB serial `/dev/ttyACM0` | The Pico W's Wi-Fi is not supported by the micro-ROS library yet. |
+
+  Not supported: ESP32-C6, -H2, -P4 (they need the Arduino core 3.x, whose platform the micro-ROS
+  build script does not run on) and the ESP32-S2 (builds, but no wiring or build is maintained here).
 * **Motor driver** for two DC motors: TB6612FNG (default wiring), L298N, DRV8833, L9110S, BTS7960.
 * Optional: two motors with quadrature encoders (closed-loop speed), a stop button (normally closed),
   a 100 kΩ / 22 kΩ divider for the battery voltage (up to 18 V).
@@ -40,17 +47,33 @@ Defaults (change them in [`include/config.h`](../../../firmware/xpi_mcu/include/
 | Battery divider, off by default | 34 (ADC1) | 26 (ADC0) | |
 | Status LED | 2 | on-board | |
 
+ESP32-S3 and ESP32-C3:
+
+| Signal | ESP32-S3 DevKitC-1 | ESP32-C3 (DevKitM-1, SuperMini) | DRV8833 (C3 default) |
+|---|---|---|---|
+| Motor A PWM / IN1 / IN2 | 4 / 5 / 6 | – / 5 / 6 | – / AIN1 / AIN2 |
+| Motor B PWM / IN1 / IN2 | 7 / 15 / 16 | – / 7 / 10 | – / BIN1 / BIN2 |
+| Encoder A: A / B | 17 / 18 | 0 / 1 | |
+| Encoder B: A / B | 8 / 9 | 3 / 4 | |
+| Stop button (to GND), off by default | 21 | 20 (`esp32c3_usb` / `_wifi` only: in `esp32c3_serial` 20 / 21 are the serial link) | |
+| Battery divider, off by default | 1 (ADC1) | none free: give up an encoder pin (`-DXPI_PIN_ENC_B2=-1 -DXPI_PIN_BATTERY=4`) | |
+| Status LED | none (the on-board LED is RGB) | none | |
+
+* S3 pins left out on purpose: strapping 0, 3, 45, 46; USB 19 / 20; UART 43 / 44; 26–37 (flash and
+  the octal PSRAM of N8R8 / N16R8 modules). C3: strapping 2, 8, 9; USB 18 / 19.
+* TB6612 on a C3: `-DXPI_MOTOR_DRIVER=XPI_DRIVER_DIR_PWM` and two more pins (PWMA / PWMB) taken from
+  the encoders.
 * TB6612: **STBY to 3.3 V** (or set `XPI_PIN_MOTOR_ENABLE`), VM to the motor battery, VCC to 3.3 V,
   common GND with the board.
 * DRV8833 / L9110S / BTS7960 (two PWM inputs per motor): build with
   `-DXPI_MOTOR_DRIVER=XPI_DRIVER_PWM_PWM`; IN1 / IN2 above are then the two PWM inputs.
 * L298N: works with the default mode (ENA = PWM); it is happier at `-DXPI_PWM_FREQ_HZ=2000`.
-* Stop button: enable it with `-DXPI_PIN_ESTOP=21` (Pico: 15). Normally closed to GND, so a broken
+* Stop button: enable it with `-DXPI_PIN_ESTOP=21` (pin from the tables). Normally closed to GND, so a broken
   wire also stops the motors, as with `estop_gpio` of the mux; a normally-open button:
   `-DXPI_ESTOP_NORMALLY_CLOSED=0`.
-* Battery: `-DXPI_PIN_BATTERY=34` (Pico: 26) with the divider from the battery to GND, its middle
+* Battery: `-DXPI_PIN_BATTERY=34` (pin from the tables) with the divider from the battery to GND, its middle
   to the pin; another divider: `-DXPI_BATTERY_DIVIDER=...` (V battery / V pin).
-* Encoders with 5 V outputs need a level shifter or a divider: both boards are 3.3 V only.
+* Encoders with 5 V outputs need a level shifter or a divider: all these boards are 3.3 V only.
 * The board is powered from the Pi's USB port (which is also the serial link) or from a 5 V
   regulator for the Wi-Fi version; never from the motor battery directly.
 
@@ -58,7 +81,7 @@ Defaults (change them in [`include/config.h`](../../../firmware/xpi_mcu/include/
 1. **Flash** (on a PC, or on the Pi; needs [PlatformIO](https://platformio.org/install/cli)):
    ```bash
    cd firmware/xpi_mcu
-   pio run -e esp32_serial -t upload      # or pico_serial / pico2_serial
+   pio run -e esp32_serial -t upload      # build for your board: see the table above
    ```
    The first build compiles the micro-ROS library and takes a few minutes. For the Wi-Fi version
    the credentials come from the shell, never from a file in the repository:
@@ -67,7 +90,7 @@ Defaults (change them in [`include/config.h`](../../../firmware/xpi_mcu/include/
    ```
 2. **Start the agent** on the Pi (it turns the USB link into ROS 2 topics):
    ```bash
-   docker compose --profile mcu up -d      # serial on /dev/ttyUSB0; edit docker-compose.yml for others
+   docker compose --profile mcu up -d      # serial on /dev/ttyUSB0; /dev/ttyACM0 (Pico, native USB): edit docker-compose.yml
    ```
    The board's LED blinks slowly while it waits for the agent and is steady once connected.
 3. **Start the rover**:
@@ -120,7 +143,8 @@ The loop is feed-forward (`XPI_FEEDFORWARD`, duty at full command) plus PI (`XPI
 
 ## 📶 USB serial or Wi-Fi
 * **USB serial** (default): simplest and the most robust; the agent runs with
-  `serial --dev /dev/ttyUSB0 -b 115200` (ESP32 DevKit) or `/dev/ttyACM0` (Pico).
+  `serial --dev /dev/ttyUSB0 -b 115200` (boards with a USB-serial chip: ESP32 DevKit, S3 "UART"
+  port, C3 DevKitM-1) or `/dev/ttyACM0` (Pico, `esp32s3_usb`, `esp32c3_usb`).
   `/dev/serial/by-id/...` keeps its name when other USB-serial devices are plugged in.
 * **Wi-Fi (ESP32):** the agent listens on UDP 8888 (`command: udp4 --port 8888` in
   `docker-compose.yml`). The micro-ROS agent has no authentication: anything on the network can

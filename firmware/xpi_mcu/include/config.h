@@ -24,18 +24,103 @@
 //                     L298N: IN1, IN2, ENA; a single DIR pin: set IN2 to -1).
 // XPI_DRIVER_PWM_PWM: two PWM inputs per motor (DRV8833, L9110S, BTS7960 RPWM/LPWM):
 //                     IN1 is driven for forward, IN2 for reverse, PWM pin unused (-1).
+// Default: DIR_PWM; the ESP32-C3 (few pins) defaults to PWM_PWM.
 #define XPI_DRIVER_DIR_PWM 1
 #define XPI_DRIVER_PWM_PWM 2
-#ifndef XPI_MOTOR_DRIVER
-#define XPI_MOTOR_DRIVER XPI_DRIVER_DIR_PWM
-#endif
 #ifndef XPI_PWM_FREQ_HZ
 #define XPI_PWM_FREQ_HZ 20000           // above hearing; L298N works better at 1000-2000
 #endif
 #define XPI_PWM_BITS 10                 // duty 0..1023
 
 // ----------------------------------------------------------------------------- pins
-#if defined(ARDUINO_ARCH_ESP32)
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+// ESP32-S3 DevKitC-1 and similar. Not used: strapping 0, 3, 45, 46; USB 19, 20; UART0 43, 44
+// (the "UART" USB port); 26-37 (flash and octal PSRAM of the N8R8 / N16R8 modules); 38 / 48
+// (RGB LED, not a plain one).
+#ifndef XPI_PIN_A_PWM
+#define XPI_PIN_A_PWM 4
+#endif
+#ifndef XPI_PIN_A_IN1
+#define XPI_PIN_A_IN1 5
+#endif
+#ifndef XPI_PIN_A_IN2
+#define XPI_PIN_A_IN2 6
+#endif
+#ifndef XPI_PIN_B_PWM
+#define XPI_PIN_B_PWM 7
+#endif
+#ifndef XPI_PIN_B_IN1
+#define XPI_PIN_B_IN1 15
+#endif
+#ifndef XPI_PIN_B_IN2
+#define XPI_PIN_B_IN2 16
+#endif
+#ifndef XPI_PIN_ENC_A1
+#define XPI_PIN_ENC_A1 17
+#endif
+#ifndef XPI_PIN_ENC_A2
+#define XPI_PIN_ENC_A2 18
+#endif
+#ifndef XPI_PIN_ENC_B1
+#define XPI_PIN_ENC_B1 8
+#endif
+#ifndef XPI_PIN_ENC_B2
+#define XPI_PIN_ENC_B2 9
+#endif
+#ifndef XPI_PIN_LED
+#define XPI_PIN_LED -1                  // the on-board LED is an addressable RGB one
+#endif
+#ifndef XPI_PIN_MOTOR_ENABLE
+#define XPI_PIN_MOTOR_ENABLE -1
+#endif
+// suggested: stop button 21, battery 1 (ADC1)
+
+#elif defined(CONFIG_IDF_TARGET_ESP32C3)
+// ESP32-C3 DevKitM-1 / SuperMini: only 13 usable GPIOs, so a two-PWM driver (DRV8833,
+// L9110S) by default: 4 motor pins instead of 6. Not used: strapping 2, 8, 9; USB 18, 19;
+// UART0 20, 21 (serial over the USB bridge of the DevKitM-1; free with native USB or Wi-Fi).
+#ifndef XPI_MOTOR_DRIVER
+#define XPI_MOTOR_DRIVER XPI_DRIVER_PWM_PWM
+#endif
+#ifndef XPI_PIN_A_PWM
+#define XPI_PIN_A_PWM -1
+#endif
+#ifndef XPI_PIN_A_IN1
+#define XPI_PIN_A_IN1 5
+#endif
+#ifndef XPI_PIN_A_IN2
+#define XPI_PIN_A_IN2 6
+#endif
+#ifndef XPI_PIN_B_PWM
+#define XPI_PIN_B_PWM -1
+#endif
+#ifndef XPI_PIN_B_IN1
+#define XPI_PIN_B_IN1 7
+#endif
+#ifndef XPI_PIN_B_IN2
+#define XPI_PIN_B_IN2 10
+#endif
+#ifndef XPI_PIN_ENC_A1
+#define XPI_PIN_ENC_A1 0
+#endif
+#ifndef XPI_PIN_ENC_A2
+#define XPI_PIN_ENC_A2 1
+#endif
+#ifndef XPI_PIN_ENC_B1
+#define XPI_PIN_ENC_B1 3
+#endif
+#ifndef XPI_PIN_ENC_B2
+#define XPI_PIN_ENC_B2 4
+#endif
+#ifndef XPI_PIN_LED
+#define XPI_PIN_LED -1                  // DevKitM-1: RGB LED on 8; SuperMini: blue LED on 8
+#endif
+#ifndef XPI_PIN_MOTOR_ENABLE
+#define XPI_PIN_MOTOR_ENABLE -1
+#endif
+// suggested: stop button 20 (native USB or Wi-Fi only); the ADC1 pins 0-4 are the encoders
+
+#elif defined(CONFIG_IDF_TARGET_ESP32)
 // ESP32 DevKit (esp32dev). Avoids the strapping pins (0, 2, 5, 12, 15) for outputs and
 // GPIO36/39 for interrupts (spurious edges while the ADC / Wi-Fi radio switch on).
 #ifndef XPI_PIN_A_PWM
@@ -115,11 +200,16 @@
 #endif
 
 #else
-#error "xpi_mcu supports ESP32 and RP2040/RP2350 boards"
+#error "xpi_mcu supports ESP32, ESP32-S3, ESP32-C3 and RP2040/RP2350 boards"
+#endif
+
+#ifndef XPI_MOTOR_DRIVER
+#define XPI_MOTOR_DRIVER XPI_DRIVER_DIR_PWM
 #endif
 
 // ----------------------------------------------------------------------------- stop button
-// Off by default (as estop_gpio of cmd_vel_mux_node). Suggested pins: ESP32 21, Pico GP15.
+// Off by default (as estop_gpio of cmd_vel_mux_node). Suggested pins: ESP32 21, ESP32-S3 21,
+// ESP32-C3 20, Pico GP15.
 // The button connects the pin to GND (internal pull-up). Normally closed by default, so a
 // broken wire also stops the motors; a normally-open button: -DXPI_ESTOP_NORMALLY_CLOSED=0.
 #ifndef XPI_PIN_ESTOP
@@ -174,7 +264,7 @@
 
 // ----------------------------------------------------------------------------- battery
 // Off by default: an unconnected ADC pin reads noise. Suggested: ESP32 34 (ADC1; ADC2 does not
-// work while Wi-Fi is on), Pico GP26 (ADC0).
+// work while Wi-Fi is on), ESP32-S3 1 (ADC1), Pico GP26 (ADC0). ESP32-C3: free an encoder pin.
 #ifndef XPI_PIN_BATTERY
 #define XPI_PIN_BATTERY -1
 #endif
