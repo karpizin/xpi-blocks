@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- WS2812 driver / LED effects survive bad input: NaN or inf on `~/set_speed` made 78 of the 118
+  effects raise on every frame and stopped the driver's timer; it is now ignored (logged), and
+  the effect library itself treats a non-finite speed as 0 and a non-finite colour channel as 0.
+  NaN on `~/set_color` raised in the callback: ignored; channels outside 0..1 are clamped.
+  A negative speed crashed `fire` / `blue_fire` (negative `randint` range). Speed is limited to
+  +-1000 (a huge value made `meteor_rain` loop for seconds per frame). `initial_speed` /
+  `initial_color` are checked at start (invalid configuration instead of a crash later).
 - `run_node` everywhere: the GPS, MAX17048, Benewake (TF-Luna / TFmini / TF02 / TF03), MLX90640 and
   SEN0682 nodes stop quietly on Ctrl-C / `ros2 launch` and exit 1 with one line on a bad
   configuration. `run_node` also treats a parameter of the wrong type (`refresh_rate:=7` for a

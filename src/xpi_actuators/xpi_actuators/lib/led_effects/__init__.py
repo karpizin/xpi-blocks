@@ -16,17 +16,28 @@ from .special import SpecialEffectsMixin
 from .indication import IndicationEffectsMixin
 from .extra import ExtraEffectsMixin
 
+# |speed| above this is clamped: no effect needs more (the BPM effects take ~60..200), and a
+# huge value made the frame-stepping effects loop for seconds per frame.
+MAX_SPEED = 1000.0
+
+
 class LedEffects(EffectBase, BasicEffectsMixin, RainbowEffectsMixin, ChaseEffectsMixin, SparkleEffectsMixin, PhysicsEffectsMixin, MeditativeEffectsMixin, RhythmicEffectsMixin, ReactiveEffectsMixin, UtilityEffectsMixin, PaletteEffectsMixin, SpecialEffectsMixin, IndicationEffectsMixin, ExtraEffectsMixin):
     def __init__(self, num_pixels):
         super().__init__(num_pixels)
 
     def update(self, effect_name, color, speed):
         """
-        Main update loop. 
+        Main update loop.
         effect_name: str
         color: tuple (r,g,b)
         speed: float
+
+        A NaN / infinite speed or colour channel would reach int() inside the effects and raise
+        on every frame, stopping the driver's timer: speed falls back to 0 (still) and a channel
+        to 0. Callers should not send those, but one bad message must not kill the strip.
         """
+        speed = max(-MAX_SPEED, min(MAX_SPEED, _finite(speed)))
+        color = _pixel(color)
         method_name = f"effect_{effect_name}"
         if self.has_effect(effect_name):
             method = getattr(self, method_name)
@@ -59,9 +70,17 @@ class LedEffects(EffectBase, BasicEffectsMixin, RainbowEffectsMixin, ChaseEffect
         return isinstance(name, str) and callable(getattr(cls, f'effect_{name}', None))
 
 
+def _finite(v, default=0.0):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return default
+    return v if math.isfinite(v) else default
+
+
 def _channel(v):
-    v = float(v)
-    return 0 if math.isnan(v) else max(0, min(255, int(v)))
+    v = _finite(v)
+    return max(0, min(255, int(v)))
 
 
 def _pixel(p):
