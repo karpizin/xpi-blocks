@@ -2,6 +2,53 @@
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-04
+
+Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every
+sensor, the timing-critical GPIO blocks in C++ (HC-SR04, TCS3200, L298 stepper, wheel odometry),
+a micro-ROS firmware for ESP32 / Pico motor boards, an LED simulator in the browser with 123
+effects and matrix panels, mmWave radars as cmd_vel safety inputs, sensor calibration that
+survives restarts (BNO055, HX711, magnetometers, IMU gyro bias), the official YAMNet model with
+a checksum, and many sensor fixes found by datasheet and bad-input tests (3824 Python tests,
+77 C++ tests).
+
+### ⚠️ Upgrading from 0.4
+- **Build `xpi_realtime`**: `sonar.launch.py`, `tcs3200.launch.py`, `diff_drive_odometry.launch.py`
+  and `l298.launch.py driver_mode:=stepper` now start C++ nodes (same node names, topics and
+  parameters); the Python `sonar_node` and `tcs3200_node` are gone. New ROS dependencies of
+  `xpi_realtime`: `diagnostic_msgs`, `nav_msgs`, `geometry_msgs`, `tf2_ros` (`rosdep install`).
+- **HC-SR04**: REP 117 ranges: `+inf` when nothing is within `max_distance`, `-inf` closer than
+  2 cm (`out_of_range:=max` gives the old `max_distance`); a ranging without an echo publishes
+  nothing; a 3-sample median (`median_window`).
+- **Wheel odometry**: the encoder counts are `~/left_ticks` / `~/right_ticks` of the odometry node
+  instead of `/left_encoder/ticks`; `diff_drive_odometry_node` (Python) stays for counts from
+  topics (xpi_mcu).
+- **L298**: the Python `l298_driver_node` is DC only (`driver_mode:=stepper` there stops with a
+  message); the stepper stops when `~/cmd_speed` is silent for `cmd_timeout` (0.5 s).
+- **RC interpreter** listens on `/sbus_receiver/joy` by default (`rc_interpreter.launch.py
+  receiver:=crsf|ppm` for the others).
+- **YAMNet**: a model cached by 0.4 fails the new checksum and the node stops: delete
+  `~/.cache/xpi/yamnet.tflite` and `yamnet_class_map.csv`, or `model_sha256:=''` for your own model.
+- **LED effects**: `speed` is a multiplier of the animation clock and the pace no longer depends
+  on `update_rate`; rhythmic effects are 120 BPM × speed, `fade_in` / `fade_out` last 1 s / speed,
+  `battery_charge` takes its level from `~/set_level`. New output stage: `gamma` 2.2 (`gamma:=1.0`
+  for the 0.4 look), perceived `brightness`, `transition_time` 0.3 s.
+- **Sensors renamed or tightened**: `qmc5883l` `declination` (rad) → `declination_deg`;
+  `vl53l1x` `mode` → `distance_mode`; `mpu9250` `~/mag` in the IMU's axes; the MAX17048 launch
+  file names the node `max17048` (topics `/max17048/...`); no target is `+inf` for VL53L1X,
+  Benewake LiDARs and APDS-9960 (its proximity was backwards); `gps_node` publishes NaN without a
+  fix; `+inf` / `-inf` count as beyond alert limits.
+- **Missing hardware stops the node** with one error instead of idling or inventing data (BME680,
+  INA219, MAX17048, TSL2591, HTU21D, AS7341, CCS811, SGP30, PN532, EEPROM, MCP4725, TFT, PIR,
+  RCWL-0516, VL53L1X, GPS, ...): use `mock_hardware:=true` to run without it.
+- **Every sensor node publishes `/diagnostics`** once per second (`diagnostics:=false` turns it off).
+- **Stricter commands**: `mcp23017` `~/set_output` takes `pin:0|1`; `esc_driver` refuses
+  `stop_value` outside [-1, 1] and `timeout <= 0`; NaN commands are dropped (DAC, ESC, bargraph);
+  `lte_modem` phone numbers are digits and `+` only.
+- **meshtastic**: the position goes out at most every `telemetry_period` (30 s).
+- **A second Ctrl-C** during shutdown is ignored (`XPI_KEEP_SIGINT=1` for the old behaviour).
+- **New dependency**: `adafruit-circuitpython-mlx90640` (in the locks and the image).
+
 - **LED simulator in the browser** (`led_web_preview_node`, `led_simulator.launch.py`): shows
   what `ws2812_driver` puts on the LEDs as a strip, ring or matrix (with the driver's own matrix
   wiring) and works as a remote (effect, speed, colour, brightness, text, level). With the driver
