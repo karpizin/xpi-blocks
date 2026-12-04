@@ -1,4 +1,3 @@
-import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from std_msgs.msg import String, Bool, Float32, Int32
@@ -12,6 +11,7 @@ import math
 import re
 import threading
 import time
+from xpi_commons.run import run_node
 
 def _pct(msg):
     """sensor_msgs/RelativeHumidity carries 0.0-1.0; the model is told percent."""
@@ -411,15 +411,7 @@ class MCPAgentNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MCPAgentNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MCPAgentNode, args)
 
 if __name__ == '__main__':
     main()

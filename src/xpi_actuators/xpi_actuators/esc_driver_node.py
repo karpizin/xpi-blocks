@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 import time
-import rclpy
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor  # not exported by rclpy.parameter
 from std_msgs.msg import Float32
 from gpiozero import Servo
+from xpi_commons.numeric import clamp_finite, finite_or_none
+from xpi_commons.run import run_node
 
 class ESCDriverNode(Node):
     """
@@ -29,6 +30,15 @@ class ESCDriverNode(Node):
         self.stop_value = self.get_parameter('stop_value').value
         self.timeout = self.get_parameter('timeout').value
 
+        stop = finite_or_none(self.stop_value)
+        if stop is None or not -1.0 <= stop <= 1.0:
+            raise ValueError(f'stop_value must be in [-1.0, 1.0], got {self.stop_value}')
+        self.stop_value = stop
+        timeout = finite_or_none(self.timeout)
+        if timeout is None or timeout <= 0:
+            raise ValueError(f'timeout must be > 0 s, got {self.timeout}')
+        self.timeout = timeout
+
         self.get_logger().info(f"Configuring ESC on GPIO {self.pin}...")
         
         # Initialize Hardware
@@ -46,7 +56,8 @@ class ESCDriverNode(Node):
             self.esc = None
             return
 
-        self.last_cmd_time = time.time()
+        # Monotonic: a wall-clock jump (NTP, RTC set) must not delay or skip the safety stop
+        self.last_cmd_time = time.monotonic()
         
         # Subscription
         self.sub = self.create_subscription(Float32, '~/cmd', self.cmd_callback, 10)
@@ -57,15 +68,22 @@ class ESCDriverNode(Node):
         self.get_logger().info("ESC Driver initialized. Waiting for commands.")
 
     def cmd_callback(self, msg):
-        self.last_cmd_time = time.time()
-        if self.esc:
-            # Clip value to [-1, 1] as expected by gpiozero.Servo
-            val = max(min(msg.data, 1.0), -1.0)
-            self.esc.value = val
+        if not self.esc:
+            return
+        # Clip value to [-1, 1] as expected by gpiozero.Servo
+        val = clamp_finite(msg.data, -1.0, 1.0)
+        if val is None:
+            # NaN / inf: stop at once and do not count it as a live command
+            self.get_logger().warning(f'ESC: non-finite command {msg.data}, stopping.',
+                                      throttle_duration_sec=5.0)
+            self.esc.value = self.stop_value
+            return
+        self.last_cmd_time = time.monotonic()
+        self.esc.value = val
 
     def safety_loop(self):
         if self.esc:
-            if time.time() - self.last_cmd_time > self.timeout:
+            if time.monotonic() - self.last_cmd_time > self.timeout:
                 if self.esc.value != self.stop_value:
                     self.get_logger().warn("Command timeout. Stopping ESC.")
                     self.esc.value = self.stop_value
@@ -76,15 +94,7 @@ class ESCDriverNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ESCDriverNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(ESCDriverNode, args)
 
 if __name__ == '__main__':
     main()

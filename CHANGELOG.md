@@ -2,6 +2,444 @@
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-04
+
+Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every
+sensor, the timing-critical GPIO blocks in C++ (HC-SR04, TCS3200, L298 stepper, wheel odometry),
+a micro-ROS firmware for ESP32 / Pico motor boards, an LED simulator in the browser with 123
+effects and matrix panels, mmWave radars as cmd_vel safety inputs, sensor calibration that
+survives restarts (BNO055, HX711, magnetometers, IMU gyro bias), the official YAMNet model with
+a checksum, and many sensor fixes found by datasheet and bad-input tests (3824 Python tests,
+77 C++ tests).
+
+### ⚠️ Upgrading from 0.4
+- **Build `xpi_realtime`**: `sonar.launch.py`, `tcs3200.launch.py`, `diff_drive_odometry.launch.py`
+  and `l298.launch.py driver_mode:=stepper` now start C++ nodes (same node names, topics and
+  parameters); the Python `sonar_node` and `tcs3200_node` are gone. New ROS dependencies of
+  `xpi_realtime`: `diagnostic_msgs`, `nav_msgs`, `geometry_msgs`, `tf2_ros` (`rosdep install`).
+- **HC-SR04**: REP 117 ranges: `+inf` when nothing is within `max_distance`, `-inf` closer than
+  2 cm (`out_of_range:=max` gives the old `max_distance`); a ranging without an echo publishes
+  nothing; a 3-sample median (`median_window`).
+- **Wheel odometry**: the encoder counts are `~/left_ticks` / `~/right_ticks` of the odometry node
+  instead of `/left_encoder/ticks`; `diff_drive_odometry_node` (Python) stays for counts from
+  topics (xpi_mcu).
+- **L298**: the Python `l298_driver_node` is DC only (`driver_mode:=stepper` there stops with a
+  message); the stepper stops when `~/cmd_speed` is silent for `cmd_timeout` (0.5 s).
+- **RC interpreter** listens on `/sbus_receiver/joy` by default (`rc_interpreter.launch.py
+  receiver:=crsf|ppm` for the others).
+- **YAMNet**: a model cached by 0.4 fails the new checksum and the node stops: delete
+  `~/.cache/xpi/yamnet.tflite` and `yamnet_class_map.csv`, or `model_sha256:=''` for your own model.
+- **LED effects**: `speed` is a multiplier of the animation clock and the pace no longer depends
+  on `update_rate`; rhythmic effects are 120 BPM × speed, `fade_in` / `fade_out` last 1 s / speed,
+  `battery_charge` takes its level from `~/set_level`. New output stage: `gamma` 2.2 (`gamma:=1.0`
+  for the 0.4 look), perceived `brightness`, `transition_time` 0.3 s.
+- **Sensors renamed or tightened**: `qmc5883l` `declination` (rad) → `declination_deg`;
+  `vl53l1x` `mode` → `distance_mode`; `mpu9250` `~/mag` in the IMU's axes; the MAX17048 launch
+  file names the node `max17048` (topics `/max17048/...`); no target is `+inf` for VL53L1X,
+  Benewake LiDARs and APDS-9960 (its proximity was backwards); `gps_node` publishes NaN without a
+  fix; `+inf` / `-inf` count as beyond alert limits.
+- **Missing hardware stops the node** with one error instead of idling or inventing data (BME680,
+  INA219, MAX17048, TSL2591, HTU21D, AS7341, CCS811, SGP30, PN532, EEPROM, MCP4725, TFT, PIR,
+  RCWL-0516, VL53L1X, GPS, ...): use `mock_hardware:=true` to run without it.
+- **Every sensor node publishes `/diagnostics`** once per second (`diagnostics:=false` turns it off).
+- **Stricter commands**: `mcp23017` `~/set_output` takes `pin:0|1`; `esc_driver` refuses
+  `stop_value` outside [-1, 1] and `timeout <= 0`; NaN commands are dropped (DAC, ESC, bargraph);
+  `lte_modem` phone numbers are digits and `+` only.
+- **meshtastic**: the position goes out at most every `telemetry_period` (30 s).
+- **A second Ctrl-C** during shutdown is ignored (`XPI_KEEP_SIGINT=1` for the old behaviour).
+- **New dependency**: `adafruit-circuitpython-mlx90640` (in the locks and the image).
+
+- **LED simulator in the browser** (`led_web_preview_node`, `led_simulator.launch.py`): shows
+  what `ws2812_driver` puts on the LEDs as a strip, ring or matrix (with the driver's own matrix
+  wiring) and works as a remote (effect, speed, colour, brightness, text, level). With the driver
+  in `mock_hardware` mode no strip is needed. Audio for the reactive effects: a synthetic test
+  song (`lib/synthetic_audio.py`) or the browser microphone. Token and origin checks as
+  web_joystick.
+- `ws2812_driver`: new topics `~/pixels` (frames after brightness, gamma and the current limit, at
+  `preview_rate`, only while subscribed; `preview_topic` `''` = off), `~/layout` and `~/state`
+  (latched JSON).
+- `xpi_commons.web_access`: the token / Origin / bind-address checks of web pages, shared by
+  web_joystick and led_web_preview.
+
+- **L298 / L293 stepper in C++**: `l298_stepper_node` (xpi_realtime) replaces the stepper mode of
+  the Python `l298_driver_node`, which stepped from a Python thread with `time.sleep` (jitter,
+  no ramp). Same topics and parameter names; new: real-time step thread, acceleration ramp,
+  `wave` / `full` / `half` sequences, enable lines on only while moving, `~/position`.
+  `l298.launch.py driver_mode:=stepper` starts it under the old name. The Python node keeps the
+  DC mode; `driver_mode:=stepper` there now says where the stepper went. Fixed on the way:
+  `l298.launch.py driver_mode:=dc_dual` passed the PWM pins as the string `'None'`, which
+  failed on real hardware (mock mode only logged an error).
+- Stepper nodes (`a4988`, `unipolar`, `l298`): `cmd_timeout` stops continuous rotation when
+  `~/cmd_speed` goes silent; default 0.5 s for L298 (as the Python mode had), 0 (off) for the others.
+
+- **HC-SR04 sonar in C++**: `sonar_node` (xpi_realtime) replaces the Python node, which timed the
+  echo with gpiozero in Python callbacks (0.1 ms of latency = 1.7 cm). Both echo edges now carry
+  kernel timestamps (libgpiod). Same launch file, node name, topics and parameters (temperature
+  and humidity compensation, `~/alert`, `/diagnostics`). Changed: REP 117 — `+inf` for nothing
+  within `max_distance` and `-inf` closer than 2 cm (`out_of_range:=max` gives the old
+  `max_distance`); a ranging without an echo pulse publishes nothing instead of a stale value;
+  `median_window` (3) filters single bad echoes; at most one ranging per 60 ms (datasheet).
+
+- **TCS3200 colour sensor in C++**: `tcs3200_node` (xpi_realtime) replaces the Python node, which
+  counted pulses in gpiozero callbacks over the sample window (off by a whole pulse: ±20 % at
+  50 Hz / 100 ms). Each filter's frequency now comes from the kernel timestamps of its rising
+  edges. Same launch file, node name, topics and parameters; `/diagnostics` (dark sensor = ERROR);
+  `~/color` stays zero while the clear channel is dark; the LEDs go off at exit.
+- xpi_realtime GPIO: edge inputs can report rising or falling edges only (`Edge::kRising`).
+
+- **Wheel odometry in C++**: `wheel_odometry_node` (xpi_realtime) reads both wheel encoders from
+  kernel edge events and publishes `/odom` and the TF. The wheel speeds come from the edge
+  timestamps: with two `rotary_encoder_node`s and the Python odometry the `~/ticks` topics and the
+  odometry timer were not in step, so a period saw 0, 1 or 2 new counts and the twist jumped.
+  `diff_drive_odometry.launch.py` now starts the C++ node (same parameters, name
+  `diff_drive_odometry`; the counts are on `~/left_ticks` / `~/right_ticks` instead of
+  `/left_encoder/ticks`). `diff_drive_odometry_node` (Python) stays for counts from topics
+  (xpi_mcu).
+
+- RC interpreter: the default `input_joy_topic` is `/sbus_receiver/joy`, the topic of
+  `sbus.launch.py` (it was `/sbus_receiver_node/joy`, so the two launch-file setups did not
+  connect). New `rc_interpreter.launch.py receiver:=sbus|crsf|ppm`; a test checks that it and the
+  default match the receivers' launch files.
+- **Documentation refresh**: `NEXT_KEY_TASKS.md` rewritten as the open work (hardware checks incl.
+  the micro-ROS firmware, executor blocking, swarm message authentication, CI time, LED ideas);
+  `CAPABILITIES.md` and `BLOCKS_INDEX.md` describe the LED library (123 effects, 2D, smooth output)
+  and the microcontroller modules; the LED effects catalog lists exactly the implemented effects
+  (5 were missing, 2 marked done did not exist, 2 rows were merged into one line) with a test that
+  keeps it so; the WS2812 README's outdated checklist became a group table; MAX471 / KY-013:
+  working commands and the real topic names (`/analog_sensor_interpreter/...`); RC interpreter:
+  quick start, topics, parameters.
+
+- `yamnet_node`: the model now comes from Google's MediaPipe model zoo (version 1 pinned) and its
+  SHA-256 is checked (`model_url`, `model_sha256`; `''` = your own model). It used to be fetched
+  from an unofficial repository without any check, with the class map from `tensorflow/models`
+  master; the labels are now read from the model itself. A model already in the cache that
+  fails the check stops the node with what to do (delete it or set `model_sha256:=''`).
+- **Tests for the least covered nodes** (yamnet 5 → 95 %, whisper_stt 6 → 91 %, audio_analyzer
+  6 → 97 %, consensus_engine 32 → 100 %, lte_modem 34 → 95 %, gps_rtk 38 → 94 %, ntrip_client
+  44 → 88 %, meshtastic 42 / 58 → 94 %; all tests 85 → 87 %), on fakes: ML models and audio
+  devices, a scripted AT modem, real UBX frames through pyubx2, a local NTRIP caster. Bugs found
+  and fixed:
+  - `gps_rtk_node` never worked with pyubx2 1.4: the rate configuration raised TypeError (no
+    message mode), which skipped the reader thread; and the positions were scaled twice (pyubx2
+    already gives degrees): every fix came out at about 0 N 0 E, the heading 100 000 times
+    too small. The reader thread also stops now and backs off on serial errors.
+  - `lte_modem_node`: SMS were never sent (`AT+CMGS virtual "..."`); the network type was never
+    published (`+CNSMOD` answers a number, not "4G"); a phone number could inject AT commands
+    (now digits and + only); control characters are stripped from the text, 160 characters max.
+  - `meshtastic_bridge_node`: the GPS position went over LoRa with every fix (e.g. 10 per
+    second); now at most every `telemetry_period` (30 s), no NaN. The vote quorum counts only
+    robots heard within `neighbor_timeout` (600 s).
+  - `consensus_engine`: division by zero with no nodes, TypeError on list / object votes,
+    proposals without a quorum kept for ever (now 5 min), equal ids for two proposals in a second.
+  - `audio_analyzer_node`: a burst of loud levels started several recordings of one sound.
+  - `whisper_stt_node`: a capture error looped at full speed logging; the thread now stops on
+    shutdown. `yamnet_node`: shutdown crashed without an audio device; a class map shorter than
+    the model crashed the audio callback. `ntrip_client_node`: shutdown waited for a 10 s socket
+    timeout.
+- **Bad-input test for every actuator** (`tests/test_actuator_inputs.py`): each subscription of
+  each xpi_actuators / xpi_hci node, in each of its modes, gets NaN / inf, long strings and
+  arrays and odd strings; no programming error may escape a callback, no NaN may be published,
+  timers keep running, `destroy_node()` completes. It found: `tft_display` `~/cmd` raised AttributeError on JSON
+  that is not an object (`5`, `1.5`) and accepted any x / y / color, now validated with a
+  warning; `mcp23017` `~/set_output` logged parse errors as errors and accepted any state
+  (`0:5`), now `pin:state` with state 0 or 1, else a warning; `buzzer` stopped a melody on an
+  empty note (`a,,b`) and divided by zero on `b=0`.
+- **NaN-safe outputs.** `xpi_commons.numeric.clamp_finite(value, lo, hi, default)`: the
+  `max(lo, min(hi, x))` pattern let NaN through or turned it into full scale. `mcp4725` put out
+  VCC on NaN; now non-finite commands are dropped with a warning (the
+  output keeps its last value). `esc_driver` passed NaN to gpiozero; now NaN / inf stop the motor
+  at once and do not feed the watchdog. `ht16k33` `~/set_level` no longer raises on NaN.
+- `esc_driver`: the command timeout runs on `time.monotonic()` (a wall-clock jump no longer
+  delays the stop); `stop_value` outside [-1, 1] and `timeout <= 0` are configuration errors.
+- **Matrix effects** for LED panels (WS2812 driver in matrix mode): `fire_2d` (Fire2012 per
+  column, `fire_cooling` / `fire_sparking`), `plasma_2d`, `rain_2d` (digital rain down the
+  columns), `text_scroll` (own 5x7 font with Latin and Cyrillic; `~/set_text`, parameter
+  `text`), `equalizer` (bars with falling peaks from `/audio/spectrum`, parameter
+  `spectrum_topic`) and `clock` (HH:MM in 3x5 digits, one or two lines, or scrolling).
+  `LedEffects(n, width, height)`; on a plain strip the 2D effects run as a 1-row matrix.
+- `beat_detector_node` publishes `/audio/spectrum` (`spectrum_bands` log-spaced bands 60 Hz -
+  16 kHz, 0..1 with auto-gain; `spectrum_rate`, `spectrum_window`; `0` bands = off).
+- LED effects that drew the wrong thing: `rhythmic_alternating` lit one LED instead of every
+  second one (`clear()` inside the loop); `sos` cut the second S to one dot, and `sos` /
+  `morse_code` now use standard Morse timing (`morse_code` showed dashes as short as dots);
+  `heartbeat` lost its P / T / dip in any colour but red; `fade_to_black` turned every channel
+  at 10 or below black at once (dim colours vanished) - it now takes at least 1 per call and
+  keeps the rest; `matrix` drops now run along the strip with a green tail (they died after
+  one step); `fire_2012` takes `fire_cooling` / `fire_sparking` (driver parameters, also at
+  run time).
+- **LED effects run on a clock, speed is a multiplier** (WS2812 driver, `lib/led_effects`).
+  The pace no longer depends on `update_rate`: time-based effects read an animation clock, the
+  others (positions, fades, sparks, fire) advance in ticks of 1/30 s of effect time, so at
+  speed 1.0 they look as they did at the old default 30 fps; a higher `update_rate` is now
+  smoother instead of faster. `speed` is the same everywhere: a multiplier of that clock (0 =
+  frozen, negative = backwards), limited to +-100.
+  **Changed meaning:** the rhythmic effects are 120 BPM x speed (speed was the BPM);
+  `fade_in` / `fade_out` last 1 s / speed (speed was the duration); `battery_charge` takes its
+  level from the new `~/set_level` (0..1; speed was the percentage). `color_wipe`,
+  `reverse_wipe` and `wipe_random` no longer leave gaps at high speed.
+- WS2812 driver output stage: `gamma` (default 2.2; `1.0` = the previous look), perceived
+  `brightness` 0..1 and `~/set_brightness` (ramped), `transition_time` (default 0.3 s) cross-fade
+  between effects. `effect_names()` no longer lists the helper `names`.
+
+- xpi_mcu firmware: **LED effects on the board** (`lib/xpi_core/xpi_led_fx.h`): `solid`, `off`,
+  `blink`, `breathe`, `static_rainbow`, `rainbow_cycle`, `comet`, `larson_scanner`,
+  `theater_chase`, `color_wipe`, `sparkle`, `fire_2012`, with the names and the clock of the Pi's
+  driver (speed multiplier, frame-rate independent). `<node>/leds_effect` (`"comet 1.5"`) picks
+  the effect, `<node>/leds` the colour and brightness; the animation runs without the Pi;
+  `XPI_LED_EFFECT` / `XPI_LED_RGB` / `XPI_LED_SPEED` set it at power-on. Gamma 2.2 with the
+  brightness before it and `XPI_LED_MAX_BRIGHTNESS` as a cap after it. 14 host tests.
+- `run_node`: a second Ctrl-C while a node shuts down is ignored. `ros2 launch` forwards the
+  SIGINT the terminal already sent to every process, so each node got two, and the second raised
+  KeyboardInterrupt inside `destroy_node` (a traceback per node, and a cleanup that could be
+  cut short). Python's Ctrl-C handler is back afterwards; `XPI_KEEP_SIGINT=1` keeps the old
+  behaviour to break out of a hanging cleanup.
+
+- WS2812 driver / LED effects survive bad input: NaN or inf on `~/set_speed` made 78 of the 118
+  effects raise on every frame and stopped the driver's timer; it is now ignored (logged), and
+  the effect library itself treats a non-finite speed as 0 and a non-finite colour channel as 0.
+  NaN on `~/set_color` raised in the callback: ignored; channels outside 0..1 are clamped.
+  A negative speed crashed `fire` / `blue_fire` (negative `randint` range). Speed is limited to
+  +-1000 (a huge value made `meteor_rain` loop for seconds per frame). `initial_speed` /
+  `initial_color` are checked at start (invalid configuration instead of a crash later).
+
+- **micro-ROS smart block for ESP32 and Raspberry Pi Pico** (`firmware/xpi_mcu`,
+  `blocks/mcu/xpi_mcu`): PlatformIO firmware (ESP32 USB serial or Wi-Fi, Pico, Pico 2) for two DC
+  motors (TB6612 / L298N / DRV8833-style drivers) with quadrature encoders on interrupts, a
+  100 Hz feed-forward + PI speed loop, an emergency-stop button, a battery divider and
+  `/diagnostics`. Topics fit the existing blocks: `diff_drive_node` drives it, the encoder counts
+  feed `diff_drive_odometry_node`, the button latches `cmd_vel_mux_node`. On the board: command
+  watchdog, motors stop when the agent is lost, re-arm only after zero commands, reconnection.
+  `rover_mcu.launch.py`, a `micro-ros-agent` service (profile `mcu`) in `docker-compose.yml`,
+  host tests of the board-independent logic (`pio test -e native`) and a CI job that builds every
+  board.
+- xpi_mcu firmware for the **ESP32-S3** and **ESP32-C3**: builds over the USB-serial chip, native
+  USB (C3 SuperMini, S3 "USB" port) and Wi-Fi; pins for each chip (the C3 defaults to a two-PWM
+  driver for its few GPIOs); `/diagnostics` names the chip; CI builds all of them.
+- xpi_mcu **peripheral modules**, each behind a build flag and running on the micro-ROS side
+  (never in the control loop): IMU (MPU6050 with a Madgwick filter and gyro-bias calibration on
+  the board, or BNO055 fusion) -> `sensor_msgs/Imu`; range (HC-SR04 timed by interrupts, or
+  VL53L0X; median filter) -> `sensor_msgs/Range`, with an **obstacle gate** in the control loop
+  (no forward motion closer than STOP, slower up to SLOW, turning and reversing allowed, stale
+  sensor = obstacle); servos on pins or a PCA9685 with a rate limit; a WS2812 strip with a status
+  LED; GPIO outputs (off when the agent is lost), debounced inputs and ADC channels. Two example
+  environments (`example_esp32_rover`, `example_pico_arm`); the build refuses a micro-ROS library
+  compiled with too few publishers / subscriptions; 17 more host tests for the filters.
+- `run_node` everywhere: the GPS, MAX17048, Benewake (TF-Luna / TFmini / TF02 / TF03), MLX90640 and
+  SEN0682 nodes stop quietly on Ctrl-C / `ros2 launch` and exit 1 with one line on a bad
+  configuration. `run_node` also treats a parameter of the wrong type (`refresh_rate:=7` for a
+  float) or one rejected by its range as a configuration error instead of a traceback, and logs
+  under the executable's node name (`tfmini_plus_node`, not `tf_serial_node`).
+- CI: the arm64 image build no longer fails at random under QEMU (`CMAKE_LIBRARY_ARCHITECTURE`
+  passed to CMake instead of detected; one clean retry of the build; `dpkg --audit` after rosdep);
+  apt, `rosdep update` and the ROS setup step retry network errors; a failed upload to the GitHub
+  Actions cache (HTTP 504) no longer fails a successful build.
+
+- **BME280 pressure was wrong on real hardware** (about −2.8 MPa for a normal atmosphere): the
+  last step of the compensation divided by 2^33 and 2^5 instead of Bosch's 2^31 and 2^15. The
+  mock mode does not use the formula, so it went unnoticed; `~/altitude` was wrong with it. Now
+  checked against the datasheet example (100653.27 Pa).
+- Tests against datasheet examples / reference code for BME280 (temperature, pressure, humidity
+  vs Bosch's integer code, calibration unpacking), BMP085, TSL2561, TCS34725, APDS-9960 and every
+  `analog_sensor_interpreter` type. Fixes found by them: TSL2561 read 0 lux for light without
+  infrared (LEDs); `soil_moisture` gave nonsense for capacitive probes (dry voltage above wet);
+  an LDR or HR202 at the top of the divider read as darkness / 0 % instead of bright / wet;
+  APDS-9960 proximity was mapped backwards (a hand on the sensor read as far away; now `+inf`
+  for nothing in front). APDS-9960 also gets `mock_hardware` and a clear error without hardware.
+
+- Tests for the L298 driver (DC direction / PWM / limits / NaN, watchdog per motor, stop on exit,
+  stepper sequence, step counts, speed timing, enable pin) and the RC chain (CRSF frames, CRC,
+  resync, failsafe, port loss; RC interpreter and joy mapper). Fixes found by them:
+  - **L298 stepper speed was ignored**: every `~/cmd_speed` ran at full speed (the computed
+    delay was never used) and the step sleep held the lock. The enable pin is now on only while
+    stepping; a bad `driver_mode` is an error instead of `rclpy.shutdown()` from the
+    constructor; mock mode drives gpiozero mock pins instead of skipping the pin writes.
+  - **CRSF failsafe:** with uplink LQ 0 in the link statistics the node no longer publishes the
+    receiver's held / failsafe channels; signal loss is logged; channels are clamped to ±1; a
+    bad CRC resyncs from the next byte; CRC warnings are throttled.
+  - **RC interpreter / joy mapper:** `signal_timeout` sends one zero Twist when the input goes
+    silent; NaN axes count as centred, out-of-range values are clamped; the RC interpreter
+    rejects a deadzone ≥ 1. Joy mapper `axis_as_btn` bindings never worked (they were taken
+    for buttons).
+
+- MLX90640 32×24 thermal camera (`thermal_mlx90640_node`): same topics as the MI48 node (32FC1
+  image, min/max, hot spot), refresh rate, emissivity per frame, flips; reads in a background
+  thread (the Adafruit library's maths is pure Python, ~1–2 frames/s on a Pi 4/5). The MI48 node
+  and it share `thermal_image.py`. test_docs also counts topics created by a node's helper modules.
+
+- DFRobot SEN0682 64×8 dToF solid-state LiDAR (`dtof64x8_node`): organized PointCloud2, 32FC1
+  depth image, LaserScan (64 beams over 120°, height band) and nearest obstacle as Range;
+  configurable axes and range limits; frames triggered in a background thread. Protocol in
+  `dtof64x8.py`, with a simulated sensor that goes through the same serial code.
+
+- MAX17048: charging / discharging / full status, `~/charge_rate` (%/h), `~/time_to_empty` and
+  `~/time_to_full`, and the chip's own alert (`low_soc_alert` 1..32 %, optional voltage limits)
+  as a latched `~/low_battery`. Own register driver (`max17048.py`) on smbus instead of Blinka;
+  `i2c_bus`, `frame_id`, `location`, `mock_hardware`; a missing chip stops the node with a clear
+  error. The launch file named the node `battery_gauge`, so the documented `/max17048/...`
+  topics did not exist; it is `max17048` now.
+
+- Benewake LiDARs (TFmini Plus, TF-Luna, TFmini/-S, TF02-Pro, TF03): `frame_rate` set at start
+  (rounded to what the model can do), `min_strength`, no target published as `+inf`, saturated
+  readings dropped, checksums checked, and each message is the median of all frames since the
+  previous one — the old reader took one frame per tick, so the range lagged further and further
+  behind a 100 Hz sensor. `tfmini_plus_node` and `tf_lidar_node` share one implementation
+  (`benewake.py`, `tf_serial_node.py`); `tfmini_plus_node` gained `~/temp` and `model`.
+
+- HX711: `~/calibrate` service (known weight from the `calibration_weight` parameter, settable at
+  run time) computes `reference_unit`; the zero offset and `reference_unit` are saved to
+  `calibration_file` (atomically) after every tare and calibration and loaded at start, so a
+  scale weighs correctly without a new tare (`tare_on_start:=false` for scales that start loaded).
+
+- GPS (`gps_node`): `~/vel` (TwistStamped, east/north), `~/speed`, `~/course` from RMC / VTG;
+  fix quality in `/diagnostics` (fix and fix type, satellites used and in view, constellations,
+  HDOP/VDOP/PDOP, GST error; WARN without a fix, on dead reckoning or above `max_hdop`);
+  NavSatFix status SBAS/GBAS, NaN position without a fix, covariance from GST or DOP × `uere`;
+  `~/time_reference` now carries the GPS time (it was empty); non-blocking reads, `mock_hardware`,
+  and a missing port stops the node with a clear error. New `gnss.py`.
+- SensorNode: `extra_diagnostics()` lets a node add device state (level, message, values) to
+  its `/diagnostics` status.
+
+- `xpi_commons.run.run_node()` replaces the init / spin / shutdown boilerplate in the `main()` of
+  120 nodes (all packages and the hexapod project). Stopping a node from `ros2 launch` (SIGTERM)
+  no longer prints a traceback; missing hardware and invalid parameters end with one fatal line
+  and exit code 1 instead of a traceback; cleanup (closing a port, blanking the LCD1602 — before
+  only on Ctrl-C) also runs on SIGTERM and errors; no double `rclpy.shutdown()`. A test keeps
+  new nodes on it. `xpi_top` shuts down cleanly as well.
+
+- TSL2591, HTU21D, AS7341, CCS811, SGP30, PN532 NFC reader, EEPROM, MCP4725 and the TFT display:
+  a missing device or library now stops the node with one clear error (`hardware_unavailable`)
+  instead of logging and idling; `mock_hardware` for each; `i2c_bus` is honoured (it was
+  ignored by HTU21D, missing elsewhere); Blinka is imported only on hardware. Fixes: CCS811
+  waited forever for its first sample, the EEPROM node passed `size=` to the library (a
+  TypeError, so it never started), TSL2591 published 0 lux when saturated, invalid
+  `gain` / `integration_time` / `display_type` were silently replaced; read errors are throttled.
+### LED strips: WS2812 over SPI, current limit, matrices
+- `ws2812_driver_node` drives WS2812/SK6812 strips from SPI MOSI (`strip_type: ws2812_spi`,
+  `sk6812_rgbw_spi`): each data bit is three SPI bits at 2.4 MHz. Works on the Raspberry Pi 5
+  (where `rpi_ws281x` does not) and without root. A frame that does not fit into the spidev buffer
+  (445 RGB LEDs by default) is refused at start with the `spidev.bufsiz` to set.
+- `spi_speed_hz` now defaults to `0` = usual for the type (APA102/SK9822 still 4 MHz).
+- Current limit: `max_current_ma` dims frames whose estimated supply current is above it
+  (model: `led_current_ma` per color channel, `led_idle_current_ma` per LED); the estimate is on
+  `~/current_ma`.
+- Matrix mode: `matrix_width` × `matrix_height` with `matrix_start`, `matrix_serpentine`,
+  `matrix_vertical`. Effects run in reading order; `~/set_frame` (`sensor_msgs/Image`, any size,
+  scaled) shows an image until `frame_timeout` passes. With `frame_topic:=/robot_face/eyes_image`
+  the robot face appears in color on a 16×16 panel.
+
+### mmWave radars and safety inputs for the cmd_vel mux
+- New `mmwave_radar_node` (`mmwave_radar.launch.py`): Hi-Link **HLK-LD2450** (24 GHz, 3 targets,
+  x/y and speed) and **HLK-LD6004** (60 GHz, 3 targets in 3D, TinyFrame) over UART.
+  `~/targets` (PoseArray, x ahead / y left / z up), `~/nearest`, `~/distance`, `~/target_count`,
+  and `~/stop`: true while a target is closer than `stop_distance` within `stop_angle` (plus
+  `release_time`), and while no frame arrives for `data_timeout`. Sends LD2450 multi/single-target
+  tracking and LD6004 side/top mounting at start. The HLK-LD2461 is not supported yet (its
+  coordinate format is not documented openly).
+- `cmd_vel_mux_node`: `safety_inputs` (`'name:topic:timeout'`, std_msgs/Bool). While one says true
+  or is silent past its timeout the output is zero (`~/active_input` = `safety:<name>`); it
+  releases by itself, unlike the emergency stop. Empty by default: nothing changes for existing
+  setups.
+
+### BNO055: calibration kept across restarts
+- `bno055_node` saves the chip's calibration profile (accelerometer, gyroscope and magnetometer
+  offsets and radii) to `calibration_file` (`~/.config/xpi/bno055_calibration.json`) the first
+  time the status reaches 3/3/3/3, and writes it back at start: no more figure-eights after every
+  power-up. `~/save_calibration` (`std_srvs/Trigger`) saves on demand; `save_calibration: false`
+  turns the automatic save off, `calibration_file: ''` the file. A damaged or incomplete file is
+  ignored with a warning.
+
+### IMUs: gyro bias at start and a built-in Madgwick filter
+- `mpu6050_node`, `mpu9250_node`, `bmi323_node` measure the gyro bias during the first
+  `gyro_calibration_time` (2 s, the robot must stay still; movement restarts the window) and
+  remove it; `~/calibrate_gyro` (`std_srvs/Trigger`) repeats it.
+- Orientation from a Madgwick filter (`orientation`, `madgwick_beta`) in the Imu message:
+  `mpu6050_node` adds `~/imu/data` (`~/imu/data_raw` stays without orientation), the others fill
+  `~/imu`. Yaw is relative without a magnetometer; `use_magnetometer` (MPU9250, BMI323 + BMM350)
+  makes it absolute. No `imu_filter_madgwick` needed.
+- ⚠️ `mpu9250_node` publishes `~/mag` in the IMU's axes (`mag_axes: 'y,x,-z'`), not the AK8963's.
+- Fixed: `mpu6050_node` wrote `accel_fsr` into CONFIG (0x1A, the low-pass filter) instead of
+  ACCEL_CONFIG (0x1C), so the range stayed ±2 g while the scale assumed the chosen one.
+- Fixed: `mpu9250_node` in mock mode reported 96 m/s² (m/s² treated as g), and published an
+  identity orientation as if it were measured.
+- Guide: `docs/IMU_FUSION.md`.
+
+### Magnetometers: calibration on the robot and compass heading
+- `xpi_sensors/mag_calibration.py`: hard-iron offset and soft-iron scale per axis from a turn of
+  the robot (an axis not turned through, z on a floor robot, is left alone and reported), saved to
+  a file; heading in degrees clockwise from north, tilt-compensated when an accelerometer is known.
+- `qmc5883l_node`: `~/calibrate_mag` (`std_srvs/Trigger`, turn the robot around within
+  `mag_calibration_time`), `calibration_file`, `heading_offset_deg`, `i2c_address`, `frame_id`,
+  `mock_hardware`. ⚠️ `declination` (radians) is replaced by `declination_deg`.
+- Fixed in `qmc5883l_node`: the field was 4x too large (3000 LSB/G used for the ±2 G range, which
+  is 12000 LSB/G); a missing sensor left the node running silently instead of stopping it; the
+  README promised `offset`/`scale` parameters that did not exist.
+- `bmi323_node` with a BMM350: the same calibration (`~/calibrate_mag`, `mag_calibration_file`),
+  calibrated `~/mag`, and `~/heading`, tilt-compensated with the BMI323's accelerometer.
+
+### PMS5003: sleep between measurements
+- `pms5003_node` `measure_interval` (s, 0 = always on as before): the sensor is put to sleep
+  (fan and laser off) between measurements, woken for each, given `warmup_time` (30 s) and read
+  for `measure_time` (10 s); the average is published once. A measurement every 5 minutes runs
+  the sensor about 13 % of the time, stretching its ~8000 h laser life from one year to several.
+  `~/sleeping` (Bool) shows the state. Needs the Pi's TX on the sensor's RX.
+- The UART stream is parsed properly (resync on the header, checksum and length checked)
+  instead of byte-by-byte reads that dropped frames whenever 128 bytes had piled up.
+- `SensorNode.expect_data_every()`: a duty-cycled node tells the diagnostics its interval.
+
+- SCD4x: `measurement_mode` (`periodic`, `low_power` every 30 s, `single_shot` on SCD41),
+  `automatic_self_calibration` on/off, forced recalibration on `~/calibrate`, altitude and
+  ambient-pressure compensation (`pressure_topic` for a live barometer). The node polls data-ready
+  and publishes only new samples; reads use plain I2C transfers with CRC checks. New `scd4x.py`.
+
+- BME280 / BME680: `~/altitude` (barometric, from `sea_level_pressure` in hPa), `~/dew_point`
+  (Magnus) and `~/set_altitude` (a known altitude sets the sea-level pressure). New
+  `atmosphere.py`. BME280 reads its data registers in one burst (byte-by-byte reads could mix two
+  measurements). BME680: `mock_hardware`, and a missing sensor now stops the node with a clear
+  error instead of leaving it running without a timer.
+
+- INA219: energy (`~/energy`, Wh) and charge (`~/consumed_charge`, Ah) counters, `~/power`, state of
+  charge in `BatteryState.percentage` (coulomb counting with `capacity_ah`, or from the voltage
+  per `chemistry`), charging status, `cell_count`, services `~/reset_energy` and `~/set_full`,
+  `invert_current`, `mock_hardware`; a missing INA219 stops the node with a clear error. New
+  `battery.py`; the launch file exposes the new parameters.
+
+- HC-SR04 (`sonar_node`): speed of sound from the air temperature — `temperature` parameter,
+  `temperature_topic` and `humidity_topic` (gpiozero assumed 343.26 m/s, a 2.5 % error at 5 °C).
+  README wiring table fixed (Trig pin).
+
+- VL53L1X: `distance_mode` (`short` / `medium` / `long`; replaces `mode`, whose 2 was medium rather
+  than long), `timing_budget_ms` with a matching inter-measurement period, region of interest
+  (`roi_width`, `roi_height`, `roi_center_x`, `roi_center_y`; `field_of_view` follows it),
+  `i2c_address`. Readings the sensor rejects are no longer published as distances: no target is
+  `+inf` (REP 117), other failures are dropped. A missing library or sensor stops the node
+  instead of silently switching to mock data.
+- Alerts: `+inf` / `-inf` now count as beyond the limits (only NaN keeps the state), so a cliff
+  sensor that loses the floor raises its `alert_above`. optical_flow ignores non-finite heights.
+
+- PIR and RCWL-0516: `~/presence` (latched, on change) that stays on until there has been no
+  motion for `hold_time` s, with an optional false-trigger filter (`trigger_count` onsets within
+  `trigger_window`). New `presence.py`. Both nodes: `mock_hardware` with a simulated passer-by
+  (PIR's mock pins never triggered), and a missing GPIO stops the node with a clear error
+  (RCWL-0516 used to keep running without a publisher).
+### Sensor health on /diagnostics and threshold alerts
+- All 61 nodes of `xpi_sensors` now derive from `xpi_commons.sensor_node.SensorNode`, which adds,
+  with no code in the nodes:
+  - **`/diagnostics`** (`diagnostic_msgs/DiagnosticArray`, once per second): OK while data comes;
+    WARN when the node logged warnings or errors in the last 10 s; ERROR when data stops (3x the
+    usual interval, at least 3 s, or `stale_timeout`) or never came. Values: rate per topic, time
+    since the last data, warning count, the last warning. Parameters `diagnostics`,
+    `diagnostics_period`, `stale_timeout`. RCWL-0516 and YAMNet publish on events and are never
+    stale.
+  - **Threshold alerts**: `alert_source` (a topic of the node, `topic.field` for messages with
+    several values), `alert_above`, `alert_below`, `alert_hysteresis` -> `~/alert`
+    (`std_msgs/Bool`) with every value; usable as a relay command or a cmd_vel_mux safety input.
+- Warnings are counted through a logger wrapper that registers itself with rclpy's list of
+  internal callers, so `throttle_duration_sec` and `once` still see the node's own call site.
+- `mcp_server_node` reads `/diagnostics`: `get_robot_state` has `sensor_health` (count of OK nodes,
+  and the ones that warn, fail or stopped reporting). New parameters `diagnostics_topic`,
+  `diagnostics_stale`.
+- Guide: `docs/SENSOR_DIAGNOSTICS.md`.
+
 ## 0.4.0 — 2026-12-01
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.4.0`. An MCP server for Claude and other MCP

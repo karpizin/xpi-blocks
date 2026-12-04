@@ -96,3 +96,11 @@ Sets how long the sensor "collects" light before reading.
     *   Raw counts for Ch0 or Ch1 are hitting 65535 (16-bit limit).
 *   **"Lux is erratic"**:
     *   Fluorescent lights flicker at 50/60Hz. Try using integration times that are multiples of 100ms (100ms, 200ms) to average out the flicker.
+
+## ⚙️ More Parameters
+
+*   `i2c_bus` (int, default: `1`): I2C bus (`/dev/i2c-N`); other than 1 needs `adafruit-extended-bus`.
+*   `mock_hardware` (bool, default: `false`): run without the device — simulated daylight, 50–500 lux.
+
+Without `mock_hardware` a missing or unreachable device stops the node with one clear
+error (what was not found where) instead of leaving it running without data.

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from std_msgs.msg import ColorRGBA, Float32
 from xpi_commons.i2c_helper import get_smbus
 import time
+from xpi_commons.run import run_node
 
-class TCS34725Node(Node):
+class TCS34725Node(SensorNode):
     def __init__(self):
         super().__init__('tcs34725_node')
 
@@ -177,15 +177,7 @@ class TCS34725Node(Node):
             self.get_logger().warning(f"Error reading TCS34725: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TCS34725Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(TCS34725Node, args)
 
 if __name__ == '__main__':
     main()

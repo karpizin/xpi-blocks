@@ -1,4 +1,3 @@
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Range
 from std_msgs.msg import String
@@ -6,6 +5,7 @@ from xpi_llm.llm_clients import LLMClient
 from xpi_llm.llm_params import declare_llm_parameters, llm_client_from_parameters
 import threading
 import math
+from xpi_commons.run import run_node
 
 class SonarTrendAnalyzerNode(Node):
     """
@@ -124,15 +124,7 @@ class SonarTrendAnalyzerNode(Node):
             self.get_logger().error(f'Error during LLM analysis: {e}')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = SonarTrendAnalyzerNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(SonarTrendAnalyzerNode, args)
 
 if __name__ == '__main__':
     main()

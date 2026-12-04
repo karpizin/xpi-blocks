@@ -21,6 +21,9 @@
 *   **Safe Motion by Default**: every velocity source (RC, gamepad, web, BLE, gestures, LLM agent)
     goes through [`cmd_vel_mux`](blocks/actuators/cmd_vel_mux/README.md) with priorities and a
     latched emergency stop (topic or GPIO button); the drive nodes listen only to its output.
+*   **Sensor Health and Alerts** ([guide](docs/SENSOR_DIAGNOSTICS.md)): every sensor node reports
+    OK / WARN / ERROR on `/diagnostics` (`rqt_robot_monitor`, and the MCP server tells the model),
+    and any of its values can drive a Bool alert with hysteresis (`alert_source`, `alert_above`).
 *   **Real-time C++ Nodes** ([`xpi_realtime`](src/xpi_realtime/README.md)): quadrature encoder,
     A4988/DRV8825 and ULN2003 steppers, HX711 and the LD19 LiDAR, on libgpiod with real-time threads.
 *   **ROS2 Hexapod Stack**: Inverse kinematics and gait generation, behind the same mux and e-stop.
@@ -44,6 +47,7 @@ Each "Block" in this library is atomic and includes:
 ## 📂 Repository Structure
 *   **`src/`**: ROS2 packages categorized by function (actuators, sensors, vision, etc.).
 *   **`blocks/`**: Individual block documentation, diagrams, and specifications.
+*   **`firmware/`**: micro-ROS firmware for an ESP32 / Raspberry Pi Pico next to the Pi ([xpi_mcu](blocks/mcu/xpi_mcu/README.md)).
 *   **`projects/`**: Integrated systems (e.g., Hexapod, Weather Station, Swarm Net).
 *   **`docs/`**: Technical guides on AI, Lidar strategy, Testing, and Deployment.
 *   **`scripts/`**: Setup utilities and udev rules.
@@ -53,11 +57,11 @@ The easiest way to run XPI-Blocks is the pre-built multi-arch image (amd64 and a
 
 ```bash
 # 1. Pull a released image (or build your own: docker build -t xpi-blocks .)
-docker pull ghcr.io/karpizin/xpi-blocks:0.4.0
+docker pull ghcr.io/karpizin/xpi-blocks:0.5.0
 
 # 2. Run with the devices a block needs (no --privileged required)
 docker run -it --network host --device /dev/i2c-1 --device /dev/gpiochip0 \
-    ghcr.io/karpizin/xpi-blocks:0.4.0 ros2 launch xpi_sensors bme280.launch.py
+    ghcr.io/karpizin/xpi-blocks:0.5.0 ros2 launch xpi_sensors bme280.launch.py
 ```
 `docker compose up -d` with the repository's `docker-compose.yml` passes the usual devices and the
 real-time limits the C++ nodes need. Details: [Deployment Guide](docs/DEPLOYMENT_DOCKER.md);

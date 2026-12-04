@@ -1,14 +1,14 @@
-import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Int32, Bool
 import usb.core
 import usb.util
+from xpi_commons.run import run_node
 
 # ReSpeaker USB Vendor and Product ID
 VID = 0x2886
 PID = 0x0018
 
-class RespeakerNode(Node):
+class RespeakerNode(SensorNode):
     def __init__(self):
         super().__init__('respeaker_node')
         
@@ -78,15 +78,7 @@ class RespeakerNode(Node):
             self.get_logger().error(f"Error reading from ReSpeaker: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = RespeakerNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(RespeakerNode, args)
 
 if __name__ == '__main__':
     main()

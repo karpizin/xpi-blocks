@@ -1,11 +1,12 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Int32
 from gpiozero import DigitalOutputDevice, DigitalInputDevice, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 import time
+from xpi_commons.run import run_node
 
-class ShiftRegister165Node(Node):
+class ShiftRegister165Node(SensorNode):
     """
     ROS2 Node for 74HC165 Shift Register.
     Reads 8 parallel inputs and sends them as a serial stream.
@@ -73,15 +74,7 @@ class ShiftRegister165Node(Node):
         return val
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ShiftRegister165Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(ShiftRegister165Node, args)
 
 if __name__ == '__main__':
     main()

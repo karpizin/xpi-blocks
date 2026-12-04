@@ -1,4 +1,3 @@
-import time
 
 def wheel(pos):
     """Generate rainbow colors across 0-255 positions."""
@@ -38,8 +37,12 @@ class EffectBase:
         self.num_pixels = num_pixels
         self.pixels = [(0, 0, 0)] * num_pixels
         self.step = 0
-        self.last_update = time.time()
-        
+        self.t = 0.0             # animation time (s), advanced by update() at `speed` x real time
+        self.last_update = 0.0   # self.t when the effect started
+        self.level = 1.0         # 0..1 for level effects (battery_charge)
+        self.fire_cooling = 55   # fire_2012: how fast the flames cool (higher = shorter flames)
+        self.fire_sparking = 120 # fire_2012: chance of a new spark per tick, out of 255
+
         # State variables for effects
         self.pos = 0
         self.direction = 1
@@ -70,18 +73,25 @@ class EffectBase:
         self.pixels = [color] * self.num_pixels
 
     def fade_to_black(self, scale=10):
-        """Dim all pixels by a scaling factor."""
-        for i in range(self.num_pixels):
-            r, g, b = self.pixels[i]
-            r = 0 if r <= 10 else int(r * (255 - scale) / 255)
-            g = 0 if g <= 10 else int(g * (255 - scale) / 255)
-            b = 0 if b <= 10 else int(b * (255 - scale) / 255)
-            self.pixels[i] = (r, g, b)
+        """Dim every pixel by scale/255 of its value. Each call takes at least 1 off a lit
+        channel, so a fade always reaches black, but dim colours are not cut off: before, any
+        channel at 10 or below went black at the first call."""
+        scale = max(0, min(255, int(scale)))
+        if scale == 0:
+            return
+        keep = 255 - scale
+
+        def dim(v):
+            n = v * keep // 255
+            return n if n < v else max(0, v - 1)
+        self.pixels = [(dim(r), dim(g), dim(b)) for r, g, b in self.pixels]
 
     def reset_state(self):
         """Call this when changing effects to clear internal counters."""
         self.step = 0
-        self.last_update = time.time()
+        self.t = 0.0
+        self.last_update = 0.0
+        self.__dict__.pop('_drops', None)
         self.clear()
 
     def trigger_beat(self, intensity=1.0):

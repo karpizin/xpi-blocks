@@ -6,7 +6,7 @@ package_name = 'xpi_sensors'
 
 setup(
     name=package_name,
-    version='0.4.0',
+    version='0.5.0',
     packages=[package_name],
     data_files=[
         ('share/ament_index/resource_index/packages',
@@ -64,12 +64,10 @@ setup(
             'sgp30_node = xpi_sensors.sgp30_node:main',
             'shift_register_165_node = xpi_sensors.shift_register_165_node:main',
             'sht3x_node = xpi_sensors.sht3x_node:main',
-            'sonar_node = xpi_sensors.sonar_node:main',
             'sw6106_node = xpi_sensors.sw6106_node:main',
-            'tcs3200_node = xpi_sensors.tcs3200_node:main',
             'tcs34725_node = xpi_sensors.tcs34725_node:main',
             'tf_lidar_node = xpi_sensors.tf_serial_node:main',
-            'tfmini_plus_node = xpi_sensors.tfmini_plus_node:main',
+            'tfmini_plus_node = xpi_sensors.tf_serial_node:main_tfmini_plus',
             'tsl2561_node = xpi_sensors.tsl2561_node:main',
             'tsl2591_node = xpi_sensors.tsl2591_node:main',
             'veml6070_node = xpi_sensors.veml6070_node:main',
@@ -77,6 +75,7 @@ setup(
             'ltr390_node = xpi_sensors.ltr390_node:main',
             'vl53l1x_node = xpi_sensors.vl53l1x_node:main',
             'vl53lxcx_node = xpi_sensors.vl53lxcx_node:main',
+            'dtof64x8_node = xpi_sensors.dtof64x8_node:main',
             'wind_vane_digital_node = xpi_sensors.wind_vane_digital_node:main',
             'wind_vane_node = xpi_sensors.wind_vane_node:main',
             'yamnet_node = xpi_sensors.yamnet_node:main',
@@ -84,6 +83,8 @@ setup(
             'bmv080_node = xpi_sensors.bmv080_node:main',
             'bmi323_node = xpi_sensors.bmi323_node:main',
             'thermal_mi48_node = xpi_sensors.thermal_mi48_node:main',
+            'thermal_mlx90640_node = xpi_sensors.thermal_mlx90640_node:main',
+            'mmwave_radar_node = xpi_sensors.mmwave_radar_node:main',
         ],
     },
 )

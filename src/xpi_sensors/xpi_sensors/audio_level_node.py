@@ -6,14 +6,14 @@ import math
 import random
 
 import numpy as np
-import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 
-class AudioLevelNode(Node):
+class AudioLevelNode(SensorNode):
     def __init__(self):
         super().__init__('audio_level_node')
 
@@ -73,15 +73,7 @@ class AudioLevelNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = AudioLevelNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(AudioLevelNode, args)
 
 
 if __name__ == '__main__':

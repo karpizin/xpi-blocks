@@ -1,12 +1,13 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature
 from xpi_commons.i2c_helper import get_smbus
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
-class LM75ANode(Node):
+class LM75ANode(SensorNode):
     """
     ROS2 Node for the LM75A digital temperature sensor with thermostat function.
     Reads temperature via I2C and publishes sensor_msgs/Temperature.
@@ -129,15 +130,7 @@ class LM75ANode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = LM75ANode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(LM75ANode, args)
 
 if __name__ == '__main__':
     main()

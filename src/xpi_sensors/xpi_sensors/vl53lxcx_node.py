@@ -9,12 +9,12 @@ import threading
 import time
 
 import numpy as np
-import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Image, PointCloud2, PointField, Range
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_sensors import vl53lxcx as tofgeo
+from xpi_commons.run import run_node
 
 MODEL_CHOICES = ('auto', 'VL53L5CX', 'VL53L8CX')
 
@@ -48,7 +48,7 @@ class MockToF:
         pass
 
 
-class VL53LxCXNode(Node):
+class VL53LxCXNode(SensorNode):
     def __init__(self, sensor=None):
         super().__init__('vl53lxcx_node')
 
@@ -193,15 +193,7 @@ class VL53LxCXNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = VL53LxCXNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(VL53LxCXNode, args)
 
 
 if __name__ == '__main__':

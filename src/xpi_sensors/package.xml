@@ -2,18 +2,19 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>xpi_sensors</name>
-  <version>0.4.0</version>
+  <version>0.5.0</version>
   <description>Sensor blocks for XPI (Lidar, Sonar, IMU, Environmental)</description>
   <maintainer email="viacheslav.karpizin@gmail.com">Viacheslav Karpizin</maintainer>
   <license>Apache-2.0</license>
 
-  <exec_depend>xpi_realtime</exec_depend>  <!-- hx711.launch.py starts its C++ node -->
+  <exec_depend>xpi_realtime</exec_depend>  <!-- hx711, sonar, tcs3200 launch files start its C++ nodes -->
 
   <depend>rclpy</depend>
 
   <exec_depend>xpi_commons</exec_depend>
   <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
   <!-- gpiozero 2.x comes from requirements.txt (pip): Ubuntu's python3-gpiozero 1.6 has no Pi 5 support -->
 
   <depend>geometry_msgs</depend>

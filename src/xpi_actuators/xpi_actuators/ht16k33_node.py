@@ -17,7 +17,6 @@ Segment displays: ``~/display_text`` (scrolls when long; ``.`` and ``:`` as on t
 import datetime
 
 import numpy as np
-import rclpy
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image
@@ -25,6 +24,8 @@ from std_msgs.msg import Bool, Float32, Float64, Int8MultiArray, String, UInt8
 
 from xpi_actuators.lib import segment_text as st
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.numeric import clamp_finite
+from xpi_commons.run import run_node
 
 SEGMENT_DEVICES = ('seg7x4', 'bigseg7x4', 'seg14x4')
 MATRIX_SIZES = {'matrix8x8': (8, 8), 'matrix16x8': (16, 8), 'matrix8x8x2': (8, 8)}
@@ -279,7 +280,12 @@ class HT16K33Node(Node):
 
     def set_level_callback(self, msg):
         """Bargraph 0.0-1.0: green, then yellow from 60 %, red from 85 %."""
-        n = round(max(0.0, min(1.0, msg.data)) * 24)
+        level = clamp_finite(msg.data, 0.0, 1.0)
+        if level is None:
+            self.get_logger().warning(f'HT16K33: ignoring non-finite ~/set_level value {msg.data}',
+                                      throttle_duration_sec=5.0)
+            return
+        n = round(level * 24)
         for i in range(24):
             color = LED_GREEN if i < 15 else (LED_YELLOW if i < 20 else LED_RED)
             self.device[i] = color if i < n else LED_OFF
@@ -297,15 +303,7 @@ class HT16K33Node(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = HT16K33Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(HT16K33Node, args)
 
 
 if __name__ == '__main__':

@@ -86,3 +86,11 @@ The PN532 answers at the fixed I2C address 0x24 on bus 1.
 ## ⚠️ Troubleshooting
 *   **"Found PN532" but no tags read:** Ensure the tag is 13.56 MHz. 125 KHz (EM4100) tags will NOT work.
 *   **I2C Errors:** Check wiring and ensure I2C is enabled in `raspi-config`. Ensure the DIP switches are correctly set for I2C mode.
+
+## ⚙️ More Parameters
+
+*   `i2c_bus` (int, default: `1`): I2C bus (`/dev/i2c-N`); other than 1 needs `adafruit-extended-bus`.
+*   `mock_hardware` (bool, default: `false`): run without the device — a simulated tag (UID 4A 3C 1D 92) for 3 s every 10 s.
+
+Without `mock_hardware` a missing or unreachable device stops the node with one clear
+error (what was not found where) instead of leaving it running without data.

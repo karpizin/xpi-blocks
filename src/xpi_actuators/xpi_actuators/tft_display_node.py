@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Image
 from std_msgs.msg import String
@@ -9,9 +8,17 @@ from PIL import Image as PILImage
 from PIL import ImageDraw, ImageFont
 import json
 
-import board
-import digitalio
-from adafruit_rgb_display import st7789, st7735
+from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.numeric import clamp_finite, finite_or_none
+from xpi_commons.run import run_node
+
+
+class _SimulatedDisplay:
+    """mock_hardware: keeps the last frame (``last_image``) instead of driving a panel."""
+    last_image = None
+
+    def image(self, img):
+        self.last_image = img
 
 class TFTDisplayNode(Node):
     """
@@ -34,41 +41,40 @@ class TFTDisplayNode(Node):
         self.declare_parameter('dc_pin', 25)
         self.declare_parameter('rst_pin', 27)
         self.declare_parameter('bl_pin', 24)  # Backlight
+        self.declare_parameter('mock_hardware', False)
 
         self.display_type = self.get_parameter('display_type').value.upper()
         self.width = self.get_parameter('width').value
         self.height = self.get_parameter('height').value
         self.rotation = self.get_parameter('rotation').value
 
-        # 2. Hardware Setup
-        try:
-            spi = board.SPI()
-            cs = digitalio.DigitalInOut(getattr(board, f"D{self.get_parameter('cs_pin').value}"))
-            dc = digitalio.DigitalInOut(getattr(board, f"D{self.get_parameter('dc_pin').value}"))
-            rst = digitalio.DigitalInOut(getattr(board, f"D{self.get_parameter('rst_pin').value}"))
-            
-            # Backlight
-            bl = digitalio.DigitalInOut(getattr(board, f"D{self.get_parameter('bl_pin').value}"))
-            bl.direction = digitalio.Direction.OUTPUT
-            bl.value = True # Turn on
+        if self.display_type not in ('ST7789', 'ST7735'):
+            raise ValueError(f"display_type must be ST7789 or ST7735, not '{self.display_type}'")
 
-            if self.display_type == 'ST7789':
-                self.display = st7789.ST7789(
-                    spi, cs=cs, dc=dc, rst=rst, 
-                    width=self.width, height=self.height, 
-                    rotation=self.rotation, baudrate=self.get_parameter('baudrate').value
-                )
-            else: # ST7735
-                self.display = st7735.ST7735R(
-                    spi, cs=cs, dc=dc, rst=rst, 
-                    width=self.width, height=self.height, 
-                    rotation=self.rotation, baudrate=self.get_parameter('baudrate').value
-                )
-            
-            self.get_logger().info(f"Initialized {self.display_type} ({self.width}x{self.height})")
-        except Exception as e:
-            self.get_logger().error(f"Failed to init display: {e}")
-            self.display = None
+        # 2. Hardware Setup
+        if self.get_parameter('mock_hardware').value:
+            self.display = _SimulatedDisplay()
+            self.get_logger().warning('TFT display: running in MOCK mode')
+        else:
+            try:
+                import board
+                import digitalio
+                from adafruit_rgb_display import st7735, st7789
+
+                def pin(name):
+                    return digitalio.DigitalInOut(getattr(board, f"D{self.get_parameter(name).value}"))
+                spi = board.SPI()
+                cs, dc, rst = pin('cs_pin'), pin('dc_pin'), pin('rst_pin')
+                bl = pin('bl_pin')                           # backlight on
+                bl.direction = digitalio.Direction.OUTPUT
+                bl.value = True
+                driver = st7789.ST7789 if self.display_type == 'ST7789' else st7735.ST7735R
+                self.display = driver(spi, cs=cs, dc=dc, rst=rst, width=self.width, height=self.height,
+                                      rotation=self.rotation, baudrate=self.get_parameter('baudrate').value)
+            except Exception as e:  # noqa: BLE001 - library missing, SPI off, pin busy
+                hardware_unavailable(self, f'{self.display_type} TFT display on SPI0 '
+                                     '(is SPI enabled?)', e)
+        self.get_logger().info(f"Initialized {self.display_type} ({self.width}x{self.height})")
 
         # 3. ROS Interfaces
         self.bridge = CvBridge()
@@ -82,8 +88,6 @@ class TFTDisplayNode(Node):
         self.get_logger().info("TFT Display Node Ready.")
 
     def _image_callback(self, msg):
-        if not self.display:
-            return
         try:
             # Convert ROS Image to OpenCV
             cv_img = self.bridge.imgmsg_to_cv2(msg, desired_encoding='rgb8')
@@ -99,8 +103,6 @@ class TFTDisplayNode(Node):
 
     def _text_callback(self, msg):
         """Standard full-screen text output"""
-        if not self.display:
-            return
         try:
             # Create black image
             self.canvas = PILImage.new("RGB", (self.width, self.height), (0, 0, 0))
@@ -121,39 +123,42 @@ class TFTDisplayNode(Node):
         - {"command": "clear"}
         - {"command": "text", "text": "Hi", "x": 10, "y": 50, "color": [255,0,0]}
         """
-        if not self.display:
-            return
         try:
             cmd = json.loads(msg.data)
-            action = cmd.get('command')
-            
-            if action == 'clear':
-                self.canvas = PILImage.new("RGB", (self.width, self.height), (0, 0, 0))
-            
-            elif action == 'text':
-                draw = ImageDraw.Draw(self.canvas)
-                text = cmd.get('text', '')
-                x = cmd.get('x', 0)
-                y = cmd.get('y', 0)
-                color = tuple(cmd.get('color', [255, 255, 255]))
-                
-                draw.text((x, y), text, font=self.font, fill=color)
-            
+        except ValueError as e:
+            self.get_logger().warning(f'~/cmd: not JSON ({e})', throttle_duration_sec=5.0)
+            return
+        if not isinstance(cmd, dict):
+            self.get_logger().warning('~/cmd: expected a JSON object like {"command": "clear"}',
+                                      throttle_duration_sec=5.0)
+            return
+        action = cmd.get('command')
+        if action == 'clear':
+            self.canvas = PILImage.new("RGB", (self.width, self.height), (0, 0, 0))
+        elif action == 'text':
+            x, y = finite_or_none(cmd.get('x', 0)), finite_or_none(cmd.get('y', 0))
+            color = cmd.get('color', [255, 255, 255])
+            if x is None or y is None:
+                self.get_logger().warning('~/cmd text: x and y must be numbers', throttle_duration_sec=5.0)
+                return
+            if not (isinstance(color, (list, tuple)) and len(color) == 3
+                    and all(finite_or_none(c) is not None for c in color)):
+                self.get_logger().warning('~/cmd text: color must be [r, g, b]', throttle_duration_sec=5.0)
+                return
+            color = tuple(int(clamp_finite(c, 0, 255)) for c in color)
+            draw = ImageDraw.Draw(self.canvas)
+            draw.text((int(x), int(y)), str(cmd.get('text', '')), font=self.font, fill=color)
+        else:
+            self.get_logger().warning(f'~/cmd: unknown command {action!r} (clear, text)',
+                                      throttle_duration_sec=5.0)
+            return
+        try:
             self.display.image(self.canvas)
-            
-        except Exception as e:
-            self.get_logger().warn(f"Command Error: {e}")
+        except Exception as e:  # noqa: BLE001 - SPI / display errors
+            self.get_logger().warning(f"Command Error: {e}", throttle_duration_sec=5.0)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = TFTDisplayNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(TFTDisplayNode, args)
 
 if __name__ == '__main__':
     main()

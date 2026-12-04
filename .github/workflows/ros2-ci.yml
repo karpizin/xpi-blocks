@@ -31,7 +31,7 @@ jobs:
         run: |
           # Pattern matches any Cyrillic characters. 
           # We check src, blocks, docs, projects and tests directories.
-          if grep -rP '[а-яА-ЯёЁ]' src/ blocks/ docs/ projects/ tests/ --exclude-dir=.git; then
+          if grep -rP '[а-яА-ЯёЁ]' src/ blocks/ docs/ projects/ tests/ firmware/ --exclude-dir=.git; then
             echo "Error: Russian characters found in code or documentation. Please use English only."
             exit 1
           fi
@@ -59,6 +59,74 @@ jobs:
       - name: Run smoke tests
         run: python -m pytest tests/ projects/hexapod_master/test -rs
 
+  # micro-ROS firmware for ESP32 / Pico (firmware/xpi_mcu): host tests of the board-independent
+  # logic, then a build for every board. The first build of each board compiles the micro-ROS
+  # library from source (a few minutes); the cache keeps it until platformio.ini or a meta changes.
+  firmware:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: firmware/xpi_mcu
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Cache PlatformIO and the micro-ROS builds
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.platformio/packages
+            ~/.platformio/platforms
+            firmware/xpi_mcu/.pio/libdeps
+          key: pio-${{ hashFiles('firmware/xpi_mcu/platformio.ini', 'firmware/xpi_mcu/*.meta') }}
+
+      - name: Install PlatformIO
+        # The micro-ROS build script activates ~/.platformio/penv, the layout of the official
+        # installer: install into exactly that venv.
+        run: |
+          python -m venv ~/.platformio/penv
+          ~/.platformio/penv/bin/pip install platformio==6.2.0
+          echo "$HOME/.platformio/penv/bin" >> "$GITHUB_PATH"
+
+      - name: Host tests (lib/xpi_core)
+        run: pio test -e native
+
+      - name: Build every board
+        env:
+          # placeholders: the Wi-Fi build only has to compile
+          XPI_WIFI_SSID: ci
+          XPI_WIFI_PASS: ci
+          XPI_AGENT_IP: 192.168.1.10
+        run: >-
+          pio run -e esp32_serial -e esp32_wifi -e esp32s3_serial -e esp32s3_usb -e esp32s3_wifi
+          -e esp32c3_serial -e esp32c3_usb -e esp32c3_wifi -e pico_serial -e pico2_serial
+          -e example_esp32_rover -e example_pico_arm
+
+      - name: Build the other options (two-PWM driver, stop button, battery, closed loop)
+        env:
+          OPTIONS: >-
+            -DXPI_MOTOR_DRIVER=XPI_DRIVER_PWM_PWM -DXPI_ESTOP_NORMALLY_CLOSED=0
+            -DXPI_MAX_TICKS_PER_S=3000 -DXPI_PIN_ENC_B1=-1 -Werror
+        run: |
+          PLATFORMIO_BUILD_FLAGS="$OPTIONS -DXPI_PIN_ESTOP=23 -DXPI_PIN_BATTERY=34" pio run -e esp32_serial
+          PLATFORMIO_BUILD_FLAGS="$OPTIONS -DXPI_PIN_ESTOP=15 -DXPI_PIN_BATTERY=26" pio run -e pico_serial
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_PIN_ESTOP=21 -DXPI_PIN_BATTERY=1" pio run -e esp32s3_usb
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_PIN_ESTOP=20 -DXPI_PIN_ENC_B2=-1 -DXPI_PIN_BATTERY=4" pio run -e esp32c3_usb
+
+      - name: Build the module variants the examples do not cover
+        run: |
+          # ESP32: the I2C parts (BNO055, VL53L0X, PCA9685)
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_IMU=XPI_IMU_BNO055 -DXPI_RANGE=XPI_RANGE_VL53L0X -DXPI_OBSTACLE_STOP_MM=200 -DXPI_SERVO=XPI_SERVO_PCA9685 -DXPI_PIN_LEDS=15 -DXPI_LED_STATUS=0 -DXPI_LED_RGB=0x00FF80" pio run -e esp32_serial
+          # Pico: MPU6050, HC-SR04 + gate, servos on pins (PIO), GPIO / ADC
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_IMU=XPI_IMU_MPU6050 -DXPI_RANGE=XPI_RANGE_HCSR04 -DXPI_PIN_TRIG=14 -DXPI_PIN_ECHO=15 -DXPI_OBSTACLE_STOP_MM=250 -DXPI_SERVO=XPI_SERVO_DIRECT -DXPI_SERVO_PINS={16,17} -DXPI_GPIO_OUT_PINS={19} -DXPI_ADC_PINS={26,27}" pio run -e pico_serial
+          # S3: everything on pins
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_IMU=XPI_IMU_MPU6050 -DXPI_RANGE=XPI_RANGE_HCSR04 -DXPI_PIN_TRIG=13 -DXPI_PIN_ECHO=14 -DXPI_SERVO=XPI_SERVO_DIRECT -DXPI_SERVO_PINS={38,39,40,41} -DXPI_PIN_LEDS=42 -DXPI_GPIO_IN_PINS={21} -DXPI_ADC_PINS={1,2}" pio run -e esp32s3_usb
+          # C3: the I2C parts and two servos on pins
+          PLATFORMIO_BUILD_FLAGS="-Werror -DXPI_IMU=XPI_IMU_BNO055 -DXPI_RANGE=XPI_RANGE_VL53L0X -DXPI_SERVO=XPI_SERVO_DIRECT -DXPI_SERVO_PINS={20,21} -DXPI_PIN_LEDS=2" pio run -e esp32c3_usb
+
   build-and-test:
     needs: [linting, smoke-test]
     runs-on: ubuntu-22.04
@@ -68,7 +136,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # setup-ros downloads ros2-apt-source from GitHub releases; that download fails now and
+      # then (HTTP 5xx / 618) and curl does not retry those. One more try after a pause.
       - name: Setup ROS 2
+        id: setup_ros
+        continue-on-error: true
+        uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: humble
+
+      - name: Wait before retrying Setup ROS 2
+        if: steps.setup_ros.outcome == 'failure'
+        run: sleep 60
+
+      - name: Setup ROS 2 (retry)
+        if: steps.setup_ros.outcome == 'failure'
         uses: ros-tooling/setup-ros@v0.7
         with:
           required-ros-distributions: humble
@@ -80,8 +162,8 @@ jobs:
           # gpiozero at the image's version (2.x; Ubuntu's python3-gpiozero 1.6 has no Pi 5
           # support and is not used anywhere else any more); the package tests use its mock pins
           pip install -c requirements-amd64.lock gpiozero
-          # Install dependencies from package.xml
-          rosdep update
+          # Install dependencies from package.xml (rosdep update fetches from GitHub: retried)
+          for attempt in 1 2 3; do rosdep update && break; sleep 15; done
           rosdep install --from-paths src --ignore-src -r -y
 
       - name: Build Workspace
@@ -150,4 +232,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ github.workflow }}
-          cache-to: type=gha,scope=${{ github.workflow }},mode=max
+          # The cache service answers 504 now and then; a failed cache upload must not fail
+          # a build that succeeded (the next run just has less cache).
+          cache-to: type=gha,scope=${{ github.workflow }},mode=max,ignore-error=true

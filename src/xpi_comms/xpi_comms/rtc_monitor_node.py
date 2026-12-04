@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 from sensor_msgs.msg import Temperature
 import os
 import subprocess
+from xpi_commons.run import run_node
 
 HWMON = '/sys/class/hwmon'
 
@@ -92,15 +92,7 @@ class RTCMonitorNode(Node):
             self.status_pub.publish(String(data=f"RTC Error: {str(e).strip()}"))
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = RTCMonitorNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(RTCMonitorNode, args)
 
 if __name__ == '__main__':
     main()

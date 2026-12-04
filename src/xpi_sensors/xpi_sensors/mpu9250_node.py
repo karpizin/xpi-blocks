@@ -1,9 +1,12 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu, MagneticField, Temperature
+from std_srvs.srv import Trigger
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_sensors import imu_fusion
+from xpi_commons.run import run_node
 
 # Try to import the hardware library
 try:
@@ -13,7 +16,7 @@ try:
 except ImportError:
     HAS_HARDWARE = False
 
-class MPU9250Node(Node):
+class MPU9250Node(SensorNode):
     """
     ROS2 Node for the MPU9250 9-DOF IMU.
     Publishes acceleration, angular velocity, and magnetic field data.
@@ -28,6 +31,12 @@ class MPU9250Node(Node):
         self.declare_parameter('publish_rate', 20.0) # Hz
         self.declare_parameter('frame_id', 'mpu9250_link')
         self.declare_parameter('mock_hardware', not HAS_HARDWARE)
+        self.declare_parameter('calibrate_gyro', True)       # measure the gyro bias at start (keep still)
+        self.declare_parameter('gyro_calibration_time', 2.0)  # s
+        self.declare_parameter('orientation', True)           # Madgwick filter -> Imu orientation
+        self.declare_parameter('madgwick_beta', 0.1)          # higher: trusts the accelerometer more
+        self.declare_parameter('use_magnetometer', False)     # 9-axis fusion (calibrate the magnetometer first)
+        self.declare_parameter('mag_axes', 'y,x,-z')          # AK8963 axes in the accel/gyro frame
 
         self.rate = self.get_parameter('publish_rate').value
         self.frame_id = self.get_parameter('frame_id').value
@@ -61,6 +70,16 @@ class MPU9250Node(Node):
                     hardware_unavailable(self, 'MPU9250', e)
                 self.get_logger().error(f'Failed to initialize MPU9250 hardware: {e}')
 
+        self.mag_axes = imu_fusion.parse_axes(self.get_parameter('mag_axes').value)
+        self.use_mag = bool(self.get_parameter('use_magnetometer').value)
+        self.fusion = imu_fusion.ImuProcessor(
+            calibrate=bool(self.get_parameter('calibrate_gyro').value),
+            duration=float(self.get_parameter('gyro_calibration_time').value),
+            orientation=bool(self.get_parameter('orientation').value),
+            beta=float(self.get_parameter('madgwick_beta').value),
+            use_mag=self.use_mag)
+        self.create_service(Trigger, '~/calibrate_gyro', imu_fusion.recalibrate_service(self.fusion))
+
         # Publishers
         self.imu_pub = self.create_publisher(Imu, '~/imu', 10)
         self.mag_pub = self.create_publisher(MagneticField, '~/mag', 10)
@@ -74,7 +93,7 @@ class MPU9250Node(Node):
             if self.mock_mode:
                 # Simulate some movement
                 t = time.monotonic() - self.mock_time
-                accel = [0.0, 0.0, 9.81]
+                accel = [0.0, 0.0, 1.0]           # g, as the library returns it
                 gyro = [0.1 * math.sin(t), 0.0, 0.0]
                 mag = [20.0, 30.0, -10.0]
                 temp = 25.0 + math.sin(t)
@@ -97,13 +116,14 @@ class MPU9250Node(Node):
             imu_msg.linear_acceleration.y = float(accel[1]) * 9.80665
             imu_msg.linear_acceleration.z = float(accel[2]) * 9.80665
             
-            # Angular Velocity (convert dps to rad/s)
-            imu_msg.angular_velocity.x = math.radians(float(gyro[0]))
-            imu_msg.angular_velocity.y = math.radians(float(gyro[1]))
-            imu_msg.angular_velocity.z = math.radians(float(gyro[2]))
-            
-            # No orientation estimation in this simple driver (published as identity)
-            imu_msg.orientation.w = 1.0
+            # Angular Velocity (convert dps to rad/s), bias removed; orientation from the filter
+            a = imu_msg.linear_acceleration
+            mag_imu = self.mag_axes([float(v) for v in mag])      # magnetometer in the IMU axes
+            rates, q, event = self.fusion.process(
+                time.monotonic(), tuple(math.radians(float(g)) for g in gyro), (a.x, a.y, a.z), mag_imu)
+            imu_fusion.report(self, self.fusion, event)
+            imu_msg.angular_velocity.x, imu_msg.angular_velocity.y, imu_msg.angular_velocity.z = rates
+            imu_fusion.fill_orientation(imu_msg, q, self.use_mag)
             
             self.imu_pub.publish(imu_msg)
 
@@ -111,9 +131,10 @@ class MPU9250Node(Node):
             mag_msg = MagneticField()
             mag_msg.header.stamp = current_time
             mag_msg.header.frame_id = self.frame_id
-            mag_msg.magnetic_field.x = float(mag[0]) * 1e-6
-            mag_msg.magnetic_field.y = float(mag[1]) * 1e-6
-            mag_msg.magnetic_field.z = float(mag[2]) * 1e-6
+            # in the frame of the Imu message (AK8963 axes realigned by mag_axes)
+            mag_msg.magnetic_field.x = mag_imu[0] * 1e-6
+            mag_msg.magnetic_field.y = mag_imu[1] * 1e-6
+            mag_msg.magnetic_field.z = mag_imu[2] * 1e-6
             self.mag_pub.publish(mag_msg)
 
             # 3. Temperature
@@ -127,15 +148,7 @@ class MPU9250Node(Node):
             self.get_logger().error(f'Error reading MPU9250: {e}')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MPU9250Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MPU9250Node, args)
 
 if __name__ == '__main__':
     main()

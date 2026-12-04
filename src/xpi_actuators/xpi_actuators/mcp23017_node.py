@@ -1,8 +1,8 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Int32, String
 import time
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 # Try to import the hardware library
 try:
@@ -65,15 +65,21 @@ class MCP23017Node(Node):
 
     def output_callback(self, msg):
         """Sets a pin to output mode and changes its state. Format: 'pin:state' (e.g. '0:1')"""
+        parts = msg.data.split(':')
         try:
-            parts = msg.data.split(':')
-            pin_idx = int(parts[0])
-            state = bool(int(parts[1]))
-
-            if not (0 <= pin_idx <= 15):
-                self.get_logger().error(f"Invalid pin index: {pin_idx}")
-                return
-
+            if len(parts) != 2:
+                raise ValueError
+            pin_idx, state = int(parts[0]), int(parts[1])
+        except ValueError:
+            self.get_logger().warning(f"~/set_output: expected 'pin:state' like '0:1', got {msg.data[:40]!r}",
+                                      throttle_duration_sec=5.0)
+            return
+        if not (0 <= pin_idx <= 15) or state not in (0, 1):
+            self.get_logger().warning(f'~/set_output: pin must be 0-15 and state 0 or 1, got {pin_idx}:{state}',
+                                      throttle_duration_sec=5.0)
+            return
+        state = bool(state)
+        try:
             if self.mock_mode:
                 self.get_logger().info(f"MOCK: Set Pin {pin_idx} to {state}")
             else:
@@ -106,15 +112,7 @@ class MCP23017Node(Node):
             self.get_logger().error(f"Error reading inputs: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MCP23017Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MCP23017Node, args)
 
 if __name__ == '__main__':
     main()

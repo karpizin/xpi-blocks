@@ -18,6 +18,7 @@ Best for: SLAM (Simultaneous Localization and Mapping), navigation, floor cleani
 Best for: Object recognition, complex obstacle avoidance, gesture control.
 *   **Stereo Depth:** Luxonis OAK-D (recommended), Intel RealSense.
 *   **3D LiDAR:** Livox Mid-360, HPS-3D160.
+*   **Solid-state matrix dToF (supported):** DFRobot SEN0682, 64×8 points over 120°×20°, up to 5 m — a wide 3D bumper rather than a mapping LiDAR.
 
 ---
 

@@ -38,16 +38,16 @@ Connect the ESC Ground wire (Black or Brown) to a Raspberry Pi Ground pin.
 ### Topics
 | Topic | Type | Direction | Description |
 | :--- | :--- | :--- | :--- |
-| `~/cmd` | `std_msgs/Float32` | Input | Motor command. Range: `[-1.0, 1.0]`. |
+| `~/cmd` | `std_msgs/Float32` | Input | Motor command. Range: `[-1.0, 1.0]` (clamped). NaN / inf stops the motor at once and does not count as a command. |
 
 ### Parameters
 *   `pin` (int, default: `12`): GPIO pin connected to ESC signal.
 *   `min_pulse` (float, default: `0.001`): Min pulse width (1ms).
 *   `max_pulse` (float, default: `0.002`): Max pulse width (2ms).
-*   `stop_value` (float, default: `-1.0`): Value to send on safety timeout or startup.
+*   `stop_value` (float, default: `-1.0`, `[-1.0, 1.0]`): Value to send on safety timeout, startup or a non-finite command.
     *   `-1.0`: For unidirectional ESCs (Stop).
     *   `0.0`: For bidirectional ESCs (Neutral).
-*   `timeout` (float, default: `0.5`): Time in seconds before motor stops if no command is received.
+*   `timeout` (float, default: `0.5`, > 0): Time in seconds before motor stops if no command is received. Measured on the monotonic clock, so a system time change (NTP, RTC) does not delay the stop.
 
 ## ✅ Verification
 1.  **Run the node (Unidirectional example):**

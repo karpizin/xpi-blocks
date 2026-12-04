@@ -4,7 +4,6 @@ import math
 import time
 
 import numpy as np
-import rclpy
 from rclpy.node import Node
 from ament_index_python.packages import get_package_share_directory
 from sensor_msgs.msg import Image as ImageMsg
@@ -27,6 +26,7 @@ from .expression_model import (
     normalize_expression_spec,
     render_face_image,
 )
+from xpi_commons.run import run_node
 
 class ExpressionEngineNode(Node):
     def __init__(self):
@@ -148,15 +148,7 @@ class ExpressionEngineNode(Node):
         self.image_pub.publish(ros_msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ExpressionEngineNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(ExpressionEngineNode, args)
 
 if __name__ == '__main__':
     main()

@@ -1,11 +1,12 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32, String
 from xpi_commons.i2c_helper import get_smbus
 from xpi_commons.hardware import hardware_unavailable
 import time
+from xpi_commons.run import run_node
 
-class WindVaneDigitalNode(Node):
+class WindVaneDigitalNode(SensorNode):
     """
     ROS2 Node for a Digital Wind Vane using AS5600 magnetic encoder.
     Reads absolute angle via I2C and publishes direction in degrees and cardinal points.
@@ -119,16 +120,7 @@ class WindVaneDigitalNode(Node):
             self.get_logger().error(f"Error reading AS5600: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = WindVaneDigitalNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.bus.close()
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(WindVaneDigitalNode, args, cleanup=lambda node: node.bus.close())
 
 if __name__ == '__main__':
     main()

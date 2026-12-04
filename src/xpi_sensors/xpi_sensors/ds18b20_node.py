@@ -1,11 +1,12 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature
 import glob
 from xpi_commons.hardware import hardware_unavailable
 import time
+from xpi_commons.run import run_node
 
-class DS18B20Node(Node):
+class DS18B20Node(SensorNode):
     """
     ROS2 Node for reading temperature from DS18B20 1-Wire sensors.
     Publishes sensor_msgs/Temperature.
@@ -109,15 +110,7 @@ class DS18B20Node(Node):
             self.get_logger().warn('DS18B20: Could not read temperature.')
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = DS18B20Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(DS18B20Node, args)
 
 if __name__ == '__main__':
     main()

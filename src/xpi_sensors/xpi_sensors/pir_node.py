@@ -1,72 +1,82 @@
-import rclpy
-from rclpy.node import Node
+"""PIR motion sensor (HC-SR501, AM312, ...) on a GPIO: ~/motion and ~/presence with a hold time."""
+import time
+
 from std_msgs.msg import Bool
-from gpiozero import MotionSensor, Device
-from gpiozero.pins.mock import MockFactory, MockPWMPin
 
-class PIRNode(Node):
-    """
-    ROS2 Node for a Passive Infrared (PIR) motion sensor.
-    Publishes motion detection state via GPIO.
-    """
+from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.sensor_node import SensorNode
+from xpi_sensors.presence import PresenceOutput
+from xpi_commons.run import run_node
 
+
+class SimulatedMotion:
+    """mock_hardware: someone walks by for a few seconds every 40 s, a short twitch in between."""
+
+    def __init__(self):
+        self.t0 = time.monotonic()
+
+    @property
+    def motion_detected(self):
+        t = (time.monotonic() - self.t0) % 40.0
+        return t < 6.0 or 20.0 <= t < 20.5
+
+    is_active = motion_detected
+
+    def close(self):
+        pass
+
+
+class PIRNode(SensorNode):
     def __init__(self):
         super().__init__('pir_node')
 
-        # Parameters
         self.declare_parameter('gpio_pin', 26)
-        self.declare_parameter('publish_rate', 10.0) # Hz
+        self.declare_parameter('publish_rate', 10.0)    # Hz for ~/motion
+        self.declare_parameter('hold_time', 30.0)       # s without motion before presence ends
+        self.declare_parameter('trigger_count', 1)      # motion onsets needed to start presence
+        self.declare_parameter('trigger_window', 10.0)  # s
         self.declare_parameter('mock_hardware', False)
 
-        pin_num = self.get_parameter('gpio_pin').value
-        publish_rate = self.get_parameter('publish_rate').value
-        mock_mode = self.get_parameter('mock_hardware').value
+        pin = int(self.get_parameter('gpio_pin').value)
+        rate = float(self.get_parameter('publish_rate').value)
+        if rate <= 0:
+            raise ValueError('publish_rate must be > 0')
+        if self.get_parameter('mock_hardware').value:
+            self.pir = SimulatedMotion()
+            self.get_logger().warning('PIR: running in MOCK mode')
+        else:
+            try:
+                from gpiozero import MotionSensor
+                self.pir = MotionSensor(pin)
+            except Exception as e:  # noqa: BLE001 - no GPIO, pin busy
+                hardware_unavailable(self, f'PIR sensor on GPIO {pin}', e)
+            self.get_logger().info(f'PIR sensor on GPIO {pin}')
 
-        if mock_mode:
-            Device.pin_factory = MockFactory(pin_class=MockPWMPin)
-            self.get_logger().warn('PIR: Running in MOCK mode.')
-
-        # Hardware Setup
-        try:
-            # We use MotionSensor from gpiozero which handles edge detection
-            self.pir = MotionSensor(pin_num)
-            self.get_logger().info(f"PIR Sensor initialized on GPIO {pin_num}")
-        except Exception as e:
-            self.get_logger().error(f"Failed to initialize PIR Sensor: {e}")
-            raise e
-
-        # Publisher
         self.motion_pub = self.create_publisher(Bool, '~/motion', 10)
-
-        # Timer
-        self.timer = self.create_timer(1.0 / publish_rate, self.timer_callback)
+        self.presence = PresenceOutput(self, '~/presence', float(self.get_parameter('hold_time').value),
+                                       int(self.get_parameter('trigger_count').value),
+                                       float(self.get_parameter('trigger_window').value))
+        self.timer = self.create_timer(1.0 / rate, self.timer_callback)
 
     def timer_callback(self):
         try:
-            msg = Bool()
-            msg.data = self.pir.motion_detected
-            self.motion_pub.publish(msg)
-            
-            if msg.data:
-                self.get_logger().debug("Motion detected!")
-
-        except Exception as e:
-            self.get_logger().error(f"Error reading PIR sensor: {e}")
+            motion = bool(self.pir.motion_detected)
+        except Exception as e:  # noqa: BLE001 - GPIO error
+            self.get_logger().warning(f'Error reading PIR sensor: {e}', throttle_duration_sec=10.0)
+            return
+        self.motion_pub.publish(Bool(data=motion))
+        self.presence.update(motion)
 
     def destroy_node(self):
-        self.pir.close()
+        pir = getattr(self, 'pir', None)
+        if pir is not None:
+            pir.close()
         super().destroy_node()
 
+
 def main(args=None):
-    rclpy.init(args=args)
-    node = PIRNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(PIRNode, args)
+
 
 if __name__ == '__main__':
     main()

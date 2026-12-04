@@ -1,12 +1,13 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity
 from xpi_commons.i2c_helper import get_smbus
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
-class AHT20Node(Node):
+class AHT20Node(SensorNode):
     """
     ROS2 Node for AHT10/AHT20 temperature and humidity sensors.
     Publishes sensor_msgs/Temperature and sensor_msgs/RelativeHumidity.
@@ -114,15 +115,7 @@ class AHT20Node(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = AHT20Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(AHT20Node, args)
 
 if __name__ == '__main__':
     main()

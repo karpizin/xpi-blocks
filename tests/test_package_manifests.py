@@ -57,7 +57,9 @@ LAUNCH_REF_RE = re.compile(
 # Started only by an optional launch file and too heavy for the image (GUI, SLAM): install them
 # yourself when you use that launch file.
 OPTIONAL_LAUNCH_DEPS = {'xpi_navigation': {'slam_toolbox', 'rviz2'},
-                        'xpi_sensors': {'v4l2_camera'}}   # camera.launch.py: apt ros-humble-v4l2-camera
+                        'xpi_sensors': {'v4l2_camera'},   # camera.launch.py: apt ros-humble-v4l2-camera
+                        # rover_mcu.launch.py agent:=serial|udp; the default runs the agent's own image
+                        'xpi_projects': {'micro_ros_agent'}}
 
 
 def _declared(pkg):

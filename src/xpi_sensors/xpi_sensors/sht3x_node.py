@@ -1,12 +1,13 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity
 from xpi_commons.i2c_helper import get_smbus
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
-class SHT3xNode(Node):
+class SHT3xNode(SensorNode):
     """
     ROS2 Node for SHT30/SHT31/SHT35 temperature and humidity sensors.
     Publishes sensor_msgs/Temperature and sensor_msgs/RelativeHumidity.
@@ -107,15 +108,7 @@ class SHT3xNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = SHT3xNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(SHT3xNode, args)
 
 if __name__ == '__main__':
     main()

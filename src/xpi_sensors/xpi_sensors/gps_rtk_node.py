@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import NavSatFix, NavSatStatus
 from geometry_msgs.msg import TwistWithCovarianceStamped
 from std_msgs.msg import String, Int32
-from pyubx2 import UBXReader, UBXMessage
+from pyubx2 import SET, UBXReader, UBXMessage
 import serial
 import threading
 import math
+from xpi_commons.run import run_node
 
-class GpsRtkNode(Node):
+class GpsRtkNode(SensorNode):
     """
     ROS2 Driver for RTK-capable GPS modules (e.g. u-blox ZED-F9P).
     Handles high-precision positioning, RTCM correction injection, and velocity.
@@ -37,17 +37,20 @@ class GpsRtkNode(Node):
         self.create_subscription(String, '/rtk/corrections', self.correction_callback, 10)
 
         # 4. Serial Init
+        self._stop = threading.Event()
         try:
             self.ser = serial.Serial(self.port, self.baud, timeout=0.1)
             self.ubr = UBXReader(self.ser)
             self.get_logger().info(f"Connected to RTK GPS on {self.port} at {self.baud}")
-            
-            # Configure Rate
-            self.configure_rate(self.freq)
-            
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - serial errors
             self.get_logger().error(f"Failed to open serial port: {e}")
             return
+        try:
+            self.configure_rate(self.freq)
+        except Exception as e:  # noqa: BLE001 - keep reading at the receiver's own rate
+            # this used to share the try with opening the port: a failed configuration
+            # ("Failed to open serial port") left the node without its reader thread
+            self.get_logger().warning(f"Could not set the update rate: {e}")
 
         # 5. Reader Thread
         self.thread = threading.Thread(target=self.read_loop, daemon=True)
@@ -63,6 +66,7 @@ class GpsRtkNode(Node):
         msg = UBXMessage(
             "CFG",
             "CFG-RATE",
+            SET,          # pyubx2 requires the mode: without it every start failed with TypeError
             measRate=meas_rate_ms,
             navRate=1,
             timeRef=1  # 1 = GPS Time
@@ -81,16 +85,27 @@ class GpsRtkNode(Node):
 
     def read_loop(self):
         """Continuously reads UBX/NMEA messages from the serial port."""
-        while rclpy.ok():
+        while not self._stop.is_set():
             try:
                 (raw_data, parsed_data) = self.ubr.read()
-                if parsed_data:
-                    # Look for UBX-NAV-PVT (Position, Velocity, Time)
-                    if parsed_data.identity == "NAV-PVT":
-                        self.publish_fix(parsed_data)
-                        self.publish_vel(parsed_data)
-            except Exception as e:
-                self.get_logger().warn(f"Read error: {e}")
+            except Exception as e:  # noqa: BLE001 - unplugged, garbage
+                if self._stop.is_set():
+                    break
+                # used to retry at full speed, a warning per try
+                self.get_logger().warn(f"Read error: {e}", throttle_duration_sec=5.0)
+                self._stop.wait(0.2)
+                continue
+            if parsed_data is not None and getattr(parsed_data, 'identity', '') == "NAV-PVT":
+                self.publish_fix(parsed_data)
+                self.publish_vel(parsed_data)
+
+    def destroy_node(self):
+        self._stop.set()
+        if getattr(self, 'thread', None) is not None:
+            self.thread.join(timeout=1.0)
+        if getattr(self, 'ser', None) is not None:
+            self.ser.close()
+        super().destroy_node()
 
     def publish_fix(self, data):
         """Converts UBX NAV-PVT data to ROS2 NavSatFix with Covariance."""
@@ -98,9 +113,11 @@ class GpsRtkNode(Node):
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = self.frame_id
 
-        # UBX data is in 1e-7 degrees
-        msg.latitude = data.lat * 1e-7
-        msg.longitude = data.lon * 1e-7
+        # pyubx2 already scales NAV-PVT: lat / lon in degrees, headMot in degrees, the lengths
+        # and speeds in mm and mm/s. (They were multiplied by 1e-7 once more: every fix came out
+        # within a metre of 0 N 0 E.)
+        msg.latitude = float(data.lat)
+        msg.longitude = float(data.lon)
         msg.altitude = float(data.hMSL * 1e-3) # Height above Mean Sea Level in meters
 
         # Covariance
@@ -142,7 +159,7 @@ class GpsRtkNode(Node):
         # gSpeed is ground speed (2D). headMot is heading of motion.
         
         speed_m_s = data.gSpeed / 1000.0
-        heading_rad = math.radians(data.headMot * 1e-5) # headMot is 1e-5 deg
+        heading_rad = math.radians(data.headMot)   # degrees (pyubx2 applies the 1e-5 scale)
         
         # Convert polar (speed, heading) to Cartesian (x, y) relative to North?
         # Standard Twist message usually implies body frame velocity for robots, 
@@ -162,11 +179,7 @@ class GpsRtkNode(Node):
         self.vel_pub.publish(msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = GpsRtkNode()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    return run_node(GpsRtkNode, args)
 
 if __name__ == '__main__':
     main()

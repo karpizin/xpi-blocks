@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import BatteryState
 import smbus2
+from xpi_commons.run import run_node
 
-class IP5306Node(Node):
+class IP5306Node(SensorNode):
     """
     ROS2 Node for IP5306 Power Bank IC.
     Commonly used in T-Power and other RPi Power HATs.
@@ -72,15 +73,7 @@ class IP5306Node(Node):
         self.battery_pub.publish(msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = IP5306Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(IP5306Node, args)
 
 if __name__ == '__main__':
     main()

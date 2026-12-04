@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from xpi_commons.i2c_helper import get_smbus
+from xpi_commons.run import run_node
 
-class OPT3001Node(Node):
+class OPT3001Node(SensorNode):
     def __init__(self):
         super().__init__('opt3001_node')
 
@@ -93,15 +93,7 @@ class OPT3001Node(Node):
             self.get_logger().warning(f"Error reading OPT3001: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = OPT3001Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(OPT3001Node, args)
 
 if __name__ == '__main__':
     main()

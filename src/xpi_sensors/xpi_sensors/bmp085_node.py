@@ -1,13 +1,14 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, FluidPressure
 from xpi_commons.i2c_helper import get_smbus
 import time
 import struct
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
-class BMP085Node(Node):
+class BMP085Node(SensorNode):
     """
     ROS2 Node for the BMP085/BMP180 environmental sensor.
     Reads temperature and pressure via I2C.
@@ -216,15 +217,7 @@ class BMP085Node(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BMP085Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(BMP085Node, args)
 
 if __name__ == '__main__':
     main()

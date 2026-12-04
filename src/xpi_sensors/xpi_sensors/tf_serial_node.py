@@ -1,127 +1,110 @@
-import rclpy
-from rclpy.node import Node
+"""Benewake single-point LiDARs over UART: TF-Luna, TFmini / TFmini-S / TFmini Plus, TF02-Pro, TF03.
+
+Publishes sensor_msgs/Range (+inf when there is no target, REP 117), the signal strength and,
+where the sensor reports it, its temperature. Sets the sensor's frame rate at start and filters
+readings by signal strength. See benewake.py.
+"""
+import math
+
 from sensor_msgs.msg import Range
-from std_msgs.msg import Int32, Float32
-import serial
+from std_msgs.msg import Float32, Int32
+
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
+from xpi_commons.sensor_node import SensorNode
+from xpi_sensors import benewake
 
-class TFSerialNode(Node):
-    """
-    Universal ROS2 Node for Benewake TF series LiDARs (TF-Luna, TFmini, TF02, TF03).
-    Supports 9-byte binary protocol via UART.
-    """
 
-    def __init__(self):
-        super().__init__('tf_lidar_node')
+class TFSerialNode(SensorNode):
+    def __init__(self, name='tf_lidar_node', default_model='tf02_pro', default_frame='tf_lidar_link'):
+        super().__init__(name)
 
-        # Parameters
         self.declare_parameter('port', '/dev/ttyS0')
         self.declare_parameter('baudrate', 115200)
-        self.declare_parameter('publish_rate', 20.0)
-        self.declare_parameter('model', 'tf02_pro') # luna, mini, tf02_pro, tf03
-        self.declare_parameter('frame_id', 'tf_lidar_link')
+        self.declare_parameter('publish_rate', 20.0)       # Hz: median of the frames in between
+        self.declare_parameter('model', default_model)     # tf_luna, tfmini, tfmini_plus, tf02_pro, tf03
+        self.declare_parameter('frame_rate', 100.0)        # Hz, sensor output; 0 = leave as set
+        self.declare_parameter('min_strength', 100)        # below: no target (+inf)
+        self.declare_parameter('frame_id', default_frame)
         self.declare_parameter('mock_hardware', False)
 
-        port = self.get_parameter('port').value
-        baud = self.get_parameter('baudrate').value
-        self.rate = self.get_parameter('publish_rate').value
-        self.model = self.get_parameter('model').value
+        self.rate = float(self.get_parameter('publish_rate').value)
+        if self.rate <= 0:
+            raise ValueError('publish_rate must be > 0')
+        model = self.get_parameter('model').value
+        benewake.model_info(model)                         # ValueError for an unknown model
+        frame_rate = float(self.get_parameter('frame_rate').value)
+        if frame_rate < 0:
+            raise ValueError('frame_rate must be >= 0')
+        min_strength = int(self.get_parameter('min_strength').value)
         self.frame_id = self.get_parameter('frame_id').value
-        self.mock_mode = self.get_parameter('mock_hardware').value
+        port = self.get_parameter('port').value
+        baud = int(self.get_parameter('baudrate').value)
+        self.mock_mode = bool(self.get_parameter('mock_hardware').value)
+        try:
+            if self.mock_mode:
+                self.ser = benewake.SimulatedPort()
+            else:
+                import serial
+                self.ser = serial.Serial(port, baud, timeout=0)
+            self.reader = benewake.RangeReader(self.ser, model, min_strength)
+            confirmed = None
+            if frame_rate:
+                frame_rate, confirmed = self.reader.set_frame_rate(frame_rate)
+        except Exception as e:  # noqa: BLE001 - no pyserial, no port
+            hardware_unavailable(self, f'Benewake {model} on {port}', e)
+        r = self.reader
+        if confirmed is False:
+            self.get_logger().warning(f'{r.model}: the sensor did not confirm the {frame_rate:g} Hz frame rate '
+                                      '(wrong baud rate, or an older firmware)')
+        if frame_rate and frame_rate < self.rate:
+            self.get_logger().warning(f'publish_rate {self.rate:g} Hz is above the frame rate {frame_rate:g} Hz')
 
-        # Configure max range based on model
-        self.max_range = 40.0
-        if 'luna' in self.model:
-            self.max_range = 8.0
-        elif 'mini' in self.model:
-            self.max_range = 12.0
-        elif 'tf03' in self.model:
-            self.max_range = 100.0
-
-        # Hardware Setup
-        if self.mock_mode:
-            self.get_logger().warn(f'TF LiDAR ({self.model}): Running in MOCK mode.')
-        else:
-            try:
-                self.ser = serial.Serial(port, baud, timeout=0.1)
-                self.get_logger().info(f'TF LiDAR ({self.model}) initialized on {port}.')
-            except Exception as e:
-                if not self.mock_mode:
-                    hardware_unavailable(self, 'TF LiDAR serial port', e)
-                self.get_logger().error(f'Failed to open serial port {port}: {e}')
-
-        # Publishers
         self.range_pub = self.create_publisher(Range, '~/range', 10)
         self.strength_pub = self.create_publisher(Int32, '~/strength', 10)
-        self.temp_pub = self.create_publisher(Float32, '~/temp', 10)
-
-        # Timer
+        self.temp_pub = self.create_publisher(Float32, '~/temp', 10) if r.has_temp else None
         self.timer = self.create_timer(1.0 / self.rate, self.timer_callback)
-
-    def read_packet(self):
-        """Standard 9-byte packet reader for TF series."""
-        if self.mock_mode:
-            import random
-            return 10.0 + random.uniform(-0.1, 0.1), 1500, 35.0
-
-        while self.ser.in_waiting >= 9:
-            if self.ser.read(1) == b'\x59':
-                if self.ser.read(1) == b'\x59':
-                    data = self.ser.read(7)
-                    if len(data) < 7:
-                        break
-                    
-                    # Distance: bytes 2 and 3
-                    distance = (data[1] << 8) | data[0]
-                    # Strength: bytes 4 and 5
-                    strength = (data[3] << 8) | data[2]
-                    # Temperature: bytes 6 and 7
-                    temp_raw = (data[5] << 8) | data[4]
-                    temperature = temp_raw / 8.0 - 256.0
-                    
-                    return distance / 100.0, strength, temperature
-        return None, None, None
+        self.get_logger().info(f'{r.model} on {port}: max {r.max_range:g} m, frame rate '
+                               f'{frame_rate:g} Hz, strength >= {min_strength}{" (MOCK)" if self.mock_mode else ""}')
 
     def timer_callback(self):
-        dist, strength, temp = self.read_packet()
-        
-        if dist is not None:
-            # Publish Range
-            msg = Range()
-            msg.header.stamp = self.get_clock().now().to_msg()
-            msg.header.frame_id = self.frame_id
-            msg.radiation_type = Range.INFRARED
-            msg.field_of_view = 0.05 # ~3 degrees
-            msg.min_range = 0.1
-            msg.max_range = self.max_range
-            msg.range = float(dist)
-            self.range_pub.publish(msg)
-
-            # Publish Strength
-            s_msg = Int32()
-            s_msg.data = int(strength)
-            self.strength_pub.publish(s_msg)
-
-            # Publish Temperature
-            t_msg = Float32()
-            t_msg.data = float(temp)
-            self.temp_pub.publish(t_msg)
+        try:
+            reading = self.reader.read()
+        except OSError as e:
+            self.get_logger().warning(f'LiDAR read failed: {e}', throttle_duration_sec=10.0)
+            return
+        if reading is None:
+            return
+        dist, strength, temp = reading
+        r = self.reader
+        msg = Range()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.frame_id = self.frame_id
+        msg.radiation_type = Range.INFRARED
+        msg.field_of_view = math.radians(r.fov_deg)
+        msg.min_range, msg.max_range = r.min_range, r.max_range
+        msg.range = float(dist)
+        self.range_pub.publish(msg)
+        self.strength_pub.publish(Int32(data=int(strength)))
+        if self.temp_pub is not None and math.isfinite(temp):
+            self.temp_pub.publish(Float32(data=float(temp)))
 
     def destroy_node(self):
-        if not self.mock_mode and hasattr(self, 'ser'):
-            self.ser.close()
+        ser = getattr(self, 'ser', None)
+        if ser is not None:
+            ser.close()
         super().destroy_node()
 
-def main(args=None):
-    rclpy.init(args=args)
-    node = TFSerialNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+
+def main(args=None, name='tf_lidar_node', default_model='tf02_pro', default_frame='tf_lidar_link'):
+    return run_node(TFSerialNode, args, node_kwargs={
+        'name': name, 'default_model': default_model, 'default_frame': default_frame})
+
+
+def main_tfmini_plus(args=None):
+    """``tfmini_plus_node``: the same node with the TFmini Plus as default model."""
+    return main(args, 'tfmini_plus_node', 'tfmini_plus', 'tfmini_plus_link')
+
 
 if __name__ == '__main__':
     main()

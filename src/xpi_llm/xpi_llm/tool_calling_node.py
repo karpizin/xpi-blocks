@@ -1,4 +1,3 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String, Bool, Float32MultiArray
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
@@ -8,6 +7,7 @@ from xpi_llm.command_queue import CommandQueue
 from xpi_llm.estop import DEFAULT_ESTOP_TOPIC, REFUSAL, EstopMonitor
 from rcl_interfaces.msg import ParameterDescriptor
 from xpi_llm.tool_args import as_bool, as_float, as_int, relay_topic
+from xpi_commons.run import run_node
 
 class ToolCallingNode(Node):
     """
@@ -234,15 +234,7 @@ class ToolCallingNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ToolCallingNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(ToolCallingNode, args)
 
 if __name__ == '__main__':
     main()

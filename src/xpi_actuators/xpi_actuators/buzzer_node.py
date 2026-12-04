@@ -1,4 +1,3 @@
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, String
 from gpiozero import Buzzer, TonalBuzzer, Device
@@ -6,6 +5,7 @@ from gpiozero.tones import Tone
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 import time
 import threading
+from xpi_commons.run import run_node
 
 class BuzzerNode(Node):
     """
@@ -107,6 +107,9 @@ class BuzzerNode(Node):
                 if s.startswith('b='):
                     bpm = int(s[2:])
 
+            if bpm <= 0 or duration <= 0:
+                self.get_logger().warning(f'RTTTL: bad settings (b={bpm}, d={duration}), not playing')
+                return
             beat_duration = 60.0 / bpm
             self.get_logger().info(f"Playing melody: {name}")
 
@@ -123,7 +126,9 @@ class BuzzerNode(Node):
                     note_dur += n[0]
                     n = n[1:]
                 d = int(note_dur) if note_dur else duration
-                
+                if not n or d <= 0:
+                    continue        # empty note ("a,,b") or a zero duration: skip it
+
                 # 2. Key
                 key = n[0]
                 n = n[1:]
@@ -166,16 +171,7 @@ class BuzzerNode(Node):
             self._silence()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BuzzerNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.stop_requested = True
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(BuzzerNode, args, cleanup=lambda node: setattr(node, 'stop_requested', True))
 
 if __name__ == '__main__':
     main()

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32
 from gpiozero import Button, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 import os
 import time
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
-class AnemometerNode(Node):
+class AnemometerNode(SensorNode):
     """
     ROS2 Node for a mechanical Anemometer (wind speed sensor).
     Counts pulses from a reed switch or Hall effect sensor over a sliding window.
@@ -87,15 +88,7 @@ class AnemometerNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = AnemometerNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(AnemometerNode, args)
 
 if __name__ == '__main__':
     main()

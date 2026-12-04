@@ -13,19 +13,24 @@ Emergency stop:
   pressed. After a release every source must send a zero command before it is obeyed again.
 * ``~/estop_active`` (std_msgs/Bool, latched) and ``~/active_input`` (std_msgs/String) report
   the state.
+
+Safety inputs (``safety_inputs``, 'name:topic:timeout', std_msgs/Bool): while one says true,
+or has been silent for longer than its timeout, the output is zero (``~/active_input`` is
+``safety:<name>``). They release by themselves, e.g. ``radar:/mmwave_radar/stop:0.5`` stops the
+robot while a person is too close and lets it go on when they step back.
 """
 import os
 import time
 
-import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 
-from xpi_actuators.cmd_vel_mux import TwistMux, parse_inputs
+from xpi_actuators.cmd_vel_mux import TwistMux, parse_inputs, parse_safety_inputs
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 # Highest priority first: a person holding the RC transmitter or gamepad beats everything,
 # then the web/BLE teleop, then autonomous sources.
@@ -44,6 +49,7 @@ class CmdVelMuxNode(Node):
     def __init__(self):
         super().__init__('cmd_vel_mux_node')
         self.declare_parameter('inputs', DEFAULT_INPUTS)   # 'name:topic:priority:timeout'
+        self.declare_parameter('safety_inputs', [''])      # 'name:topic:timeout' (Bool, true = stop)
         self.declare_parameter('output_topic', 'cmd_vel_safe')
         self.declare_parameter('publish_rate', 20.0)       # Hz
         self.declare_parameter('estop_topic', 'estop')
@@ -53,7 +59,8 @@ class CmdVelMuxNode(Node):
         self.declare_parameter('mock_hardware', False)
 
         self.inputs = parse_inputs(self.get_parameter('inputs').value)
-        self.mux = TwistMux(self.inputs)
+        self.safety = parse_safety_inputs(self.get_parameter('safety_inputs').value)
+        self.mux = TwistMux(self.inputs, self.safety)
         rate = float(self.get_parameter('publish_rate').value)
         if rate <= 0:
             raise ValueError('publish_rate must be > 0')
@@ -65,6 +72,9 @@ class CmdVelMuxNode(Node):
         for inp in self.inputs:
             self.create_subscription(
                 Twist, inp.topic, lambda msg, name=inp.name: self._on_input(name, msg), 10)
+        for s in self.safety:
+            self.create_subscription(
+                Bool, s.topic, lambda msg, name=s.name: self._on_safety(name, msg), 10)
         self.create_subscription(Bool, self.get_parameter('estop_topic').value, self._on_estop, 10)
         self.create_service(Trigger, '~/release_estop', self._on_release)
 
@@ -76,9 +86,11 @@ class CmdVelMuxNode(Node):
         self._active = None   # last ~/active_input label; the first tick always publishes
         self._publish_estop_state()
         self.create_timer(1.0 / rate, self._tick)
+        safety = (' | safety: ' + ', '.join(f'{s.name} {s.topic}' for s in self.safety)
+                  if self.safety else '')
         self.get_logger().info(
             'cmd_vel mux: ' + ', '.join(f'{i.name}({i.priority}) {i.topic}' for i in self.inputs) +
-            f" -> {self.get_parameter('output_topic').value}")
+            f" -> {self.get_parameter('output_topic').value}{safety}")
 
     # ---------------------------------------------------------------- stop button
     def _setup_button(self):
@@ -114,6 +126,9 @@ class CmdVelMuxNode(Node):
     def _on_input(self, name, msg):
         self.mux.update(name, msg.linear.x, msg.angular.z, time.monotonic())
 
+    def _on_safety(self, name, msg):
+        self.mux.update_safety(name, msg.data, time.monotonic())
+
     def _on_estop(self, msg):
         if msg.data:
             self._engage(f"{self.get_parameter('estop_topic').value} topic")
@@ -143,11 +158,18 @@ class CmdVelMuxNode(Node):
         self.estop_pub.publish(Bool(data=self.mux.estop_engaged))
 
     def _tick(self):
-        name, v, w = self.mux.select(time.monotonic())
+        now = time.monotonic()
+        name, v, w = self.mux.select(now)
         out = Twist()
         out.linear.x, out.angular.z = float(v), float(w)
         self.out_pub.publish(out)
-        label = 'estop' if self.mux.estop_engaged else (name or 'none')
+        block = None if self.mux.estop_engaged else self.mux.safety_block(now)
+        if self.mux.estop_engaged:
+            label = 'estop'
+        elif block is not None:
+            label = f'safety:{block}'
+        else:
+            label = name or 'none'
         if label != self._active:
             self._active = label
             self.active_pub.publish(String(data=label))
@@ -163,15 +185,7 @@ class CmdVelMuxNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = CmdVelMuxNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(CmdVelMuxNode, args)
 
 
 if __name__ == '__main__':

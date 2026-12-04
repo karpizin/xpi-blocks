@@ -22,6 +22,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 
 ### Communication & Comms (Wireless & Wired)
 *   **Serial Bridge (UART / Arduino / ESP32)** -> `xpi_comms/serial_bridge`
+*   **micro-ROS firmware (ESP32 / Raspberry Pi Pico)** -> `firmware/xpi_mcu`, `xpi_projects/rover_mcu.launch.py`
 *   **MQTT Bridge (Standardized Telemetry)** -> `xpi_comms/mqtt_bridge_node`
 *   **Web Virtual Joystick (Browser + WebSocket)** -> `xpi_inputs/web_joystick_node`
 *   **LoRa Raw Radio (SX1276/SX1278)** -> `xpi_comms/lora_raw_node`
@@ -47,18 +48,21 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **Analog Sensor Interpreter (via ADS1115)** -> `xpi_sensors/analog_sensor_interpreter`
 *   **Sensirion STCC4 (Miniature CO2)** -> `xpi_sensors/stcc4_node`
 *   **Bosch BMV080 (Fanless PM, DFRobot Gravity module)** -> `xpi_sensors/bmv080_node`
+*   **Hi-Link mmWave Radars LD2450 / LD6004 (people positions, stop signal)** -> `xpi_sensors/mmwave_radar_node`
 
 ### Sensors (Motion, Distance & Lidar)
-*   **Ultrasonic HC-SR04 / JSN-SR04T (GPIO)** -> `xpi_sensors/sonar_node`
+*   **Ultrasonic HC-SR04 / JSN-SR04T (GPIO)** -> `xpi_realtime/sonar_node` (C++)
 *   **MPU6050 / MPU9250 (6/9-DOF IMU)** -> `xpi_sensors/mpu6050`
 *   **Bosch BNO055 Absolute Orientation** -> `xpi_sensors/bno055_node`
 *   **Bosch BMI323 IMU + BMM350 Magnetometer** -> `xpi_sensors/bmi323_node`
 *   **Waveshare 80x62 Thermal Camera (MI48)** -> `xpi_sensors/thermal_mi48_node`
+*   **MLX90640 32x24 Thermal Camera** -> `xpi_sensors/thermal_mlx90640_node`
 *   **UWB Ranging (Qorvo DWM1001, PANS firmware)** -> `xpi_navigation/uwb_ranging_node`
 *   **ST VL53L1X Time-of-Flight (ToF)** -> `xpi_sensors/vl53l1x_node`
 *   **ST VL53L5CX / VL53L8CX Multizone ToF (8x8)** -> `xpi_sensors/vl53lxcx_node`
 *   **TF-Luna / TFmini Plus (Lidar Range)** -> `xpi_sensors/tfmini_plus_node`
 *   **LDROBOT LD19 / D300 (360 Lidar)** -> `xpi_realtime/ld19_node` (C++)
+*   **DFRobot SEN0682 64x8 dToF Solid-State LiDAR** -> `xpi_sensors/dtof64x8_node`
 *   **RCWL-0516 Doppler Radar** -> `xpi_sensors/rcwl0516_node`
 *   **PIR Motion Sensors (HC-SR501, AM312)** -> `xpi_sensors/pir_node`
 *   **HX711 (Load Cell / Weight Sensor)** -> `xpi_sensors/hx711_node`
@@ -104,18 +108,15 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 
 ## 🚧 High Priority (Next Up)
 New modules from the 2025–2026 market survey (AliExpress, DFRobot, Waveshare, Hi-Link, Seeed):
-*   **mmWave radars (Hi-Link LD2450 / LD2461 24 GHz, LD6004 60 GHz 3D)** - People positions
-    through fabric and in the dark, over UART; a natural input for the emergency stop.
+*   **HLK-LD2461 radar (24 GHz, 5 targets)** - Needs Hi-Link's serial protocol document to
+    decode the coordinates (LD2450 and LD6004 are done).
 *   **Feetech STS / SCS bus servos (STS3215, SO-101 / LeRobot arm)** - Position, load and
     temperature of each servo on one half-duplex UART bus.
-*   **DFRobot SEN0682 64x8 dToF solid-state LiDAR** - 120°x20° point cloud up to 5 m over UART/USB,
-    built like the VL53L5CX node (PointCloud2 + nearest obstacle).
 *   **HUSKYLENS 2 (Kendryte K230)** - On-camera detection (YOLO, faces, tags) over UART/I2C into
     ROS topics; its own MCP service fits next to `mcp_server_node`.
 *   **Quectel LG290P quad-band RTK** - Check and extend `gps_rtk_node` for the low-cost Waveshare
     board (L1/L2/L5/E6, RTCM 3 base mode).
 *   **Victron VE.Direct Driver** - Support for high-end solar controllers.
-*   **MLX90640 Thermal Camera** - 32x24 pixel IR array (cheaper than the 80x62 MI48).
 *   **3D / Depth Perception Expansion** - Next step after the current RTK and 2D LiDAR baseline.
 
 ## 📋 Backlog (Future Supported Sensors)

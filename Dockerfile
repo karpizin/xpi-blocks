@@ -8,6 +8,8 @@ FROM ros:humble-ros-base
 
 # Prevent prompts during installation
 ENV DEBIAN_FRONTEND=noninteractive
+# Mirrors time out now and then in CI: apt retries every download instead of failing the build
+RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 
 # Install essential system dependencies
 RUN apt-get update && apt-get install -y \
@@ -44,21 +46,34 @@ WORKDIR /xpi_ws
 COPY --from=manifests /src ./src
 # Retried: under QEMU (the arm64 build in CI) dpkg's libc-bin trigger sometimes segfaults
 # (exit 139) and leaves packages half-configured; dpkg --configure -a finishes them first.
+# A retry that "succeeds" can still leave a package half-installed, so dpkg --audit must
+# come back empty: a broken package fails here, not later as a puzzling CMake error.
 RUN apt-get update && \
-    rosdep update && \
+    for attempt in 1 2 3; do rosdep update && break; sleep 10; done && \
     for attempt in 1 2 3; do \
         rosdep install --from-paths src --ignore-src -r -y && ok=1 && break; \
         echo "rosdep install failed (attempt $attempt of 3), retrying" >&2; \
         dpkg --configure -a || true; sleep 5; \
     done && \
     [ "$ok" = 1 ] && \
+    dpkg --configure -a && \
+    broken="$(dpkg --audit)" && \
+    if [ -n "$broken" ]; then echo "$broken" >&2; exit 1; fi && \
     rm -rf /var/lib/apt/lists/*
 
 # Copy the entire project
 COPY . .
 
-# Build the workspace
-RUN /bin/bash -c "source /opt/ros/humble/setup.bash && rm -rf build install log && colcon build --merge-install --event-handlers console_direct+"
+# Build the workspace.
+# CMAKE_LIBRARY_ARCHITECTURE is given, not detected: under QEMU (arm64 in CI) CMake's compiler
+# check sometimes comes back without it, and find_library then misses /usr/lib/<arch>
+# ("Could NOT find OpenSSL (missing: OPENSSL_CRYPTO_LIBRARY)", "rcutils exports library 'dl'
+# which couldn't be found"). One clean retry covers the rarer QEMU crashes; a real compile
+# error fails twice.
+RUN /bin/bash -c 'source /opt/ros/humble/setup.bash && \
+    build() { rm -rf build install log && colcon build --merge-install --event-handlers console_direct+ \
+        --cmake-args -DCMAKE_LIBRARY_ARCHITECTURE="$(gcc -print-multiarch)"; } && \
+    { build || { echo "colcon build failed, retrying once (QEMU)" >&2; build; }; }'
 
 # The nodes run as the unprivileged user "xpi" (UID 1000, usually the same as the first user
 # on the Pi, so files in mounted folders keep their owner). The entrypoint gives it the groups

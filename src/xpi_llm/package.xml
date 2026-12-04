@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>xpi_llm</name>
-  <version>0.4.0</version>
+  <version>0.5.0</version>
   <description>LLM/VLM integration for sensor analysis and smart control</description>
   <maintainer email="viacheslav.karpizin@gmail.com">Viacheslav Karpizin</maintainer>
   <license>Apache-2.0</license>
@@ -10,6 +10,7 @@
   <depend>rclpy</depend>
   <exec_depend>xpi_commons</exec_depend>
   <depend>std_msgs</depend>
+  <depend>diagnostic_msgs</depend>
   <depend>sensor_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>rcl_interfaces</depend>

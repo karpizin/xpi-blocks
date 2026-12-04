@@ -1,10 +1,9 @@
-import time
 import math
 
 class UtilityEffectsMixin:
-    def effect_battery_charge(self, speed=100.0):
-        # speed: percentage (0-100)
-        percent = max(0, min(100, speed))
+    def effect_battery_charge(self):
+        # level 0..1 (LedEffects.level, the driver's ~/set_level)
+        percent = max(0.0, min(100.0, self.level * 100.0))
         fill_up_to = int((percent / 100.0) * self.num_pixels)
         
         # Determine color based on percentage
@@ -39,7 +38,7 @@ class UtilityEffectsMixin:
             self.set_pixel(i, (0, 255, 0)) # Green
 
     def effect_ambulance(self, speed=10.0):
-        phase = int(time.time() * speed) % 2
+        phase = int(self.t) % 2
         self.clear()
         color = (255, 0, 0) if phase == 0 else (255, 255, 255)
         for i in range(self.num_pixels):
@@ -58,7 +57,7 @@ class UtilityEffectsMixin:
 
     def effect_error_alert(self, speed=15.0):
         # Fast red pulse
-        val = (math.sin(time.time() * speed) + 1.0) / 2.0
+        val = (math.sin(self.t) + 1.0) / 2.0
         self.fill((int(255 * val), 0, 0))
 
     def effect_success(self, speed=2.0):

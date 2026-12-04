@@ -1,12 +1,15 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Imu, Temperature
+from std_srvs.srv import Trigger
 from xpi_commons.i2c_helper import get_smbus
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_sensors import imu_fusion
+from xpi_commons.run import run_node
 
-class MPU6050Node(Node):
+class MPU6050Node(SensorNode):
     """
     ROS2 Node for MPU6050 6-DOF IMU sensor.
     Reads accelerometer, gyroscope, and temperature via I2C.
@@ -17,6 +20,7 @@ class MPU6050Node(Node):
     SMPLRT_DIV   = 0x19
     CONFIG       = 0x1A
     GYRO_CONFIG  = 0x1B
+    ACCEL_CONFIG = 0x1C
     INT_ENABLE   = 0x38
     ACCEL_XOUT_H = 0x3B
     ACCEL_YOUT_H = 0x3D
@@ -36,7 +40,7 @@ class MPU6050Node(Node):
     # 2 = +/- 1000 deg/s
     # 3 = +/- 2000 deg/s
 
-    # Accel Full Scale Range (ACCEL_CONFIG) - part of CONFIG register
+    # Accel Full Scale Range (ACCEL_CONFIG, 0x1C)
     # 0 = +/- 2g
     # 1 = +/- 4g
     # 2 = +/- 8g
@@ -53,6 +57,10 @@ class MPU6050Node(Node):
         self.declare_parameter('gyro_fsr', 0)  # Gyro Full Scale Range (0=250dps, 1=500dps, 2=1000dps, 3=2000dps)
         self.declare_parameter('frame_id', 'imu_link')
         self.declare_parameter('mock_hardware', False)
+        self.declare_parameter('calibrate_gyro', True)       # measure the gyro bias at start (keep still)
+        self.declare_parameter('gyro_calibration_time', 2.0)  # s
+        self.declare_parameter('orientation', True)           # Madgwick filter -> Imu orientation
+        self.declare_parameter('madgwick_beta', 0.1)          # higher: trusts the accelerometer more
 
         # 2. Read Parameters
         self.bus_id = self.get_parameter('i2c_bus').value
@@ -86,8 +94,18 @@ class MPU6050Node(Node):
             self.mock_temp = 25.0
             self.mock_counter = 0
 
+        self.fusion = imu_fusion.ImuProcessor(
+            calibrate=bool(self.get_parameter('calibrate_gyro').value),
+            duration=float(self.get_parameter('gyro_calibration_time').value),
+            orientation=bool(self.get_parameter('orientation').value),
+            beta=float(self.get_parameter('madgwick_beta').value))
+        self.create_service(Trigger, '~/calibrate_gyro', imu_fusion.recalibrate_service(self.fusion))
+
         # 4. Publishers
         self.imu_publisher = self.create_publisher(Imu, '~/imu/data_raw', 10)
+        # with orientation, as imu_filter_madgwick would publish it
+        self.imu_data_publisher = (self.create_publisher(Imu, '~/imu/data', 10)
+                                   if self.fusion.filter is not None else None)
         self.temp_publisher = self.create_publisher(Temperature, '~/temperature', 10)
         
         # 5. Timer for publishing
@@ -126,12 +144,11 @@ class MPU6050Node(Node):
         # Set sample rate divider (e.g., to 7 for 125Hz if internal is 1kHz)
         self.bus.write_byte_data(self.address, self.SMPLRT_DIV, int(1000 / self.publish_rate) - 1)
 
-        # Set Accelerometer Full Scale Range
-        # Read CONFIG register and mask out existing ACCEL_CONFIG bits, then set new
-        config_reg = self.bus.read_byte_data(self.address, self.CONFIG)
-        config_reg &= 0b11100111 # Clear ACCEL_FS_SEL bits (bit 3 & 4)
-        config_reg |= (self.accel_fsr_val << 3)
-        self.bus.write_byte_data(self.address, self.CONFIG, config_reg)
+        # Set Accelerometer Full Scale Range: ACCEL_CONFIG (0x1C) bits 4:3
+        accel_config_reg = self.bus.read_byte_data(self.address, self.ACCEL_CONFIG)
+        accel_config_reg &= 0b11100111 # Clear AFS_SEL bits (bit 3 & 4)
+        accel_config_reg |= (self.accel_fsr_val << 3)
+        self.bus.write_byte_data(self.address, self.ACCEL_CONFIG, accel_config_reg)
 
         # Set Gyroscope Full Scale Range
         gyro_config_reg = self.bus.read_byte_data(self.address, self.GYRO_CONFIG)
@@ -206,20 +223,23 @@ class MPU6050Node(Node):
                 self.get_logger().error(f'MPU6050: Error reading sensor data: {e}')
                 return # Skip publishing if error
 
+        a = imu_msg.linear_acceleration
+        w = imu_msg.angular_velocity
+        gyro, q, event = self.fusion.process(time.monotonic(), (w.x, w.y, w.z), (a.x, a.y, a.z))
+        imu_fusion.report(self, self.fusion, event)
+        w.x, w.y, w.z = gyro
+        imu_msg.orientation_covariance[0] = -1.0       # data_raw: no orientation
         self.imu_publisher.publish(imu_msg)
+        if self.imu_data_publisher is not None:
+            data = Imu()
+            data.header = imu_msg.header
+            data.linear_acceleration, data.angular_velocity = imu_msg.linear_acceleration, imu_msg.angular_velocity
+            imu_fusion.fill_orientation(data, q, use_mag=False)
+            self.imu_data_publisher.publish(data)
         self.temp_publisher.publish(temp_msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = MPU6050Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.bus.close() # Close I2C bus
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(MPU6050Node, args, cleanup=lambda node: node.bus.close())
 
 if __name__ == '__main__':
     main()

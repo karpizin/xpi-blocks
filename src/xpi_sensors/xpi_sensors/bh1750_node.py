@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 import smbus2
 import time
+from xpi_commons.run import run_node
 
-class BH1750Node(Node):
+class BH1750Node(SensorNode):
     """
     ROS2 Driver for BH1750 Light Sensor via I2C.
     Publishes illuminance in Lux.
@@ -105,15 +106,7 @@ class BH1750Node(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BH1750Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(BH1750Node, args)
 
 if __name__ == '__main__':
     main()

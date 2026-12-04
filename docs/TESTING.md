@@ -23,6 +23,13 @@ python -m pytest tests/ projects/hexapod_master/test -rs
 See [tests/README.md](../tests/README.md) for what the ROS stub checks.
 `tests/test_no_silent_mock.py` also starts every hardware node with `mock_hardware:=false` and no
 hardware, and fails if a node switches to mock mode on its own or publishes anything.
+`tests/test_actuator_inputs.py` feeds every subscription of every actuator node (xpi_actuators,
+xpi_hci; in each configuration listed in `CONFIGS`) the default message and hostile ones: NaN and
+inf in every float field, long strings and arrays, strings like `nan`, `:` or `0:1:2`. A callback
+must not let a programming error escape, timers must keep running and `destroy_node()` must
+complete. When you add an actuator node with a mode parameter, add its modes to `CONFIGS`.
+`tests/test_led_catalog.py` keeps the [LED effects catalog](../blocks/actuators/leds/ws2812_effects/EFFECTS_CATALOG.md)
+and the effect count in its README in step with the library.
 
 ### Via colcon (Recommended)
 This command builds packages and runs all tests in the workspace:

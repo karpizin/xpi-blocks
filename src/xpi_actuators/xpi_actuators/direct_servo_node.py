@@ -6,13 +6,13 @@ anything that must hold still under load (use a PCA9685 for that).
 """
 import math
 
-import rclpy
 from gpiozero import Device, Servo
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 from rclpy.node import Node
 from std_msgs.msg import Float32
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 
 class DirectServoNode(Node):
@@ -61,15 +61,7 @@ class DirectServoNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = DirectServoNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(DirectServoNode, args)
 
 
 if __name__ == '__main__':

@@ -7,14 +7,14 @@ SHT4x next to the STCC4, ambient temperature and humidity topics.
 import math
 import time
 
-import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import FluidPressure, RelativeHumidity, Temperature
 from std_msgs.msg import Int32
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_sensors import stcc4
+from xpi_commons.run import run_node
 
 
 class _SimulatedBus:
@@ -41,7 +41,7 @@ class _SimulatedBus:
         return stcc4.pack_words(words)[:n]
 
 
-class STCC4Node(Node):
+class STCC4Node(SensorNode):
     def __init__(self):
         super().__init__('stcc4_node')
 
@@ -164,15 +164,7 @@ class STCC4Node(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = STCC4Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(STCC4Node, args)
 
 
 if __name__ == '__main__':

@@ -41,4 +41,4 @@ The MCP23017 is a 16-bit, general-purpose parallel I/O expansion for I2C bus. It
 *   `~/inputs` ([std_msgs/Int32](http://docs.ros.org/en/api/std_msgs/html/msg/Int32.html)): Current state of all 16 pins as a bitmask.
 
 ## 📡 Subscribed Topics
-*   `~/set_output` ([std_msgs/String](http://docs.ros.org/en/api/std_msgs/html/msg/String.html)): Set pin state using "pin:state" format (e.g. "7:1").
+*   `~/set_output` ([std_msgs/String](http://docs.ros.org/en/api/std_msgs/html/msg/String.html)): Set pin state using "pin:state" format (e.g. "7:1"): pin 0-15, state 0 or 1. Anything else is ignored with a warning.

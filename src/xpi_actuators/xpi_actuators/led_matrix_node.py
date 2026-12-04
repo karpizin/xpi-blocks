@@ -3,13 +3,13 @@
 Frames are drawn as PIL images and sent with luma's device.display(). Text uses luma's 8-pixel
 CP437 font (proportional), so it fits the 8 rows; text wider than the display scrolls.
 """
-import rclpy
 from PIL import Image
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Int8MultiArray, String
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 try:
     from luma.core.legacy import text as legacy_text
@@ -175,15 +175,7 @@ class LEDMatrixNode(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = LEDMatrixNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(LEDMatrixNode, args)
 
 
 if __name__ == '__main__':

@@ -6,14 +6,14 @@ With auto_range (default) the gain and integration time follow the light level, 
 import math
 import time
 
-import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from std_msgs.msg import Int32
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_sensors import veml7700
+from xpi_commons.run import run_node
 
 
 class _SimulatedBus:
@@ -36,7 +36,7 @@ class _SimulatedBus:
         return min(int(lux / veml7700.resolution(gain, it)), 0xFFFF)
 
 
-class VEML7700Node(Node):
+class VEML7700Node(SensorNode):
     def __init__(self):
         super().__init__('veml7700_node')
 
@@ -108,15 +108,7 @@ class VEML7700Node(Node):
 
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = VEML7700Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(VEML7700Node, args)
 
 
 if __name__ == '__main__':

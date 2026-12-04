@@ -1,12 +1,14 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
+from xpi_sensors.atmosphere import STANDARD_SEA_LEVEL_HPA, DerivedOutputs
 from sensor_msgs.msg import Temperature, RelativeHumidity, FluidPressure
 from xpi_commons.i2c_helper import get_smbus
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
-class BME280Node(Node):
+class BME280Node(SensorNode):
     """
     ROS2 Node for the BME280 environmental sensor.
     Reads temperature, humidity, and pressure via I2C.
@@ -75,6 +77,7 @@ class BME280Node(Node):
         self.declare_parameter('mode', self.MODE_NORMAL) # Power mode
         self.declare_parameter('frame_id', 'bme280_link')
         self.declare_parameter('mock_hardware', False)
+        self.declare_parameter('sea_level_pressure', STANDARD_SEA_LEVEL_HPA)  # hPa, for ~/altitude
 
         # 2. Read Parameters
         self.bus_id = self.get_parameter('i2c_bus').value
@@ -113,6 +116,8 @@ class BME280Node(Node):
         self.temp_publisher = self.create_publisher(Temperature, '~/temperature', 10)
         self.hum_publisher = self.create_publisher(RelativeHumidity, '~/humidity', 10)
         self.press_publisher = self.create_publisher(FluidPressure, '~/pressure', 10)
+        self.derived = DerivedOutputs(self, self.frame_id,
+                                      float(self.get_parameter('sea_level_pressure').value))
         
         # 5. Timer for publishing
         self.timer = self.create_timer(1.0 / self.publish_rate, self.timer_callback)
@@ -221,8 +226,10 @@ class BME280Node(Node):
         if var1 == 0:
             return 0  # Avoid division by zero
         pressure_pa = ((1048576.0 - adc_P) - (var2 / 4096.0)) * 6250.0 / var1
-        var1 = (dig_P9 * (((pressure_pa / 256.0) * (pressure_pa / 256.0)) / 8192.0)) / 16.0
-        var2 = ((pressure_pa * dig_P8) / 32.0)
+        # Bosch: var1 = P9 * p^2 / 2^31, var2 = p * P8 / 2^15 (this read p^2 / 2^33 and
+        # p * P8 / 2^5, which gave about -2.8 MPa for a normal atmosphere)
+        var1 = dig_P9 * pressure_pa * pressure_pa / 2147483648.0
+        var2 = pressure_pa * dig_P8 / 32768.0
         pressure_pa = pressure_pa + ((var1 + var2 + dig_P7) / 16.0)
         return pressure_pa
 
@@ -268,23 +275,12 @@ class BME280Node(Node):
             
         else:
             try:
-                # Read raw sensor data
-                # Temp data
-                xlsb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_TEMPDATA)
-                lsb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_TEMPDATA + 1)
-                msb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_TEMPDATA + 2)
-                adc_T = (msb << 12) | (lsb << 4) | (xlsb >> 4)
-
-                # Pressure data
-                xlsb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_PRESSDATA)
-                lsb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_PRESSDATA + 1)
-                msb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_PRESSDATA + 2)
-                adc_P = (msb << 12) | (lsb << 4) | (xlsb >> 4)
-                
-                # Humidity data
-                lsb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_HUMIDDATA)
-                msb = self.bus.read_byte_data(self.address, self.BME280_REGISTER_HUMIDDATA + 1)
-                adc_H = (msb << 8) | lsb
+                # One burst read of 0xF7..0xFE: the chip keeps the data registers consistent
+                # only within a single transfer (byte-by-byte reads can mix two measurements).
+                d = self.bus.read_i2c_block_data(self.address, self.BME280_REGISTER_PRESSDATA, 8)
+                adc_P = (d[0] << 12) | (d[1] << 4) | (d[2] >> 4)
+                adc_T = (d[3] << 12) | (d[4] << 4) | (d[5] >> 4)
+                adc_H = (d[6] << 8) | d[7]
 
                 # Compensate and get final values
                 temp_msg.temperature = self._compensate_temperature(adc_T)
@@ -301,21 +297,15 @@ class BME280Node(Node):
         self.temp_publisher.publish(temp_msg)
         self.hum_publisher.publish(hum_msg)
         self.press_publisher.publish(press_msg)
+        self.derived.publish(current_time, temp_msg.temperature, hum_msg.relative_humidity,
+                             press_msg.fluid_pressure)
 
     def destroy_node(self):
         self.bus.close()
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = BME280Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(BME280Node, args)
 
 if __name__ == '__main__':
     main()

@@ -1,12 +1,13 @@
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Int32, String
 from xpi_commons.i2c_helper import get_smbus
 from xpi_commons.hardware import hardware_unavailable
 import time
 import math
+from xpi_commons.run import run_node
 
-class VEML6070Node(Node):
+class VEML6070Node(SensorNode):
     """
     ROS2 Node for the VEML6070 UV sensor.
     Uses two I2C addresses (0x38, 0x39) to read UVA intensity.
@@ -110,16 +111,7 @@ class VEML6070Node(Node):
             self.get_logger().error(f"Error reading VEML6070: {e}")
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = VEML6070Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.bus.close()
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(VEML6070Node, args, cleanup=lambda node: node.bus.close())
 
 if __name__ == '__main__':
     main()

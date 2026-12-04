@@ -1,10 +1,10 @@
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Joy
 import serial
 import time
 import math
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.run import run_node
 
 SBUS_STARTBYTE = 0x0F
 SBUS_FRAME_SIZE = 25   # start byte, 22 bytes of 16 x 11-bit channels, flags, end byte
@@ -195,15 +195,7 @@ class SbusReceiverNode(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = SbusReceiverNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(SbusReceiverNode, args)
 
 if __name__ == '__main__':
     main()

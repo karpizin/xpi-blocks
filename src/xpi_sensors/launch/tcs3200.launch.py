@@ -1,3 +1,5 @@
+"""TCS3200 / GY-31 colour sensor. The node is C++ (xpi_realtime tcs3200_node): each filter's
+frequency comes from kernel edge timestamps instead of a pulse count in Python callbacks."""
 from launch import LaunchDescription
 from launch_ros.actions import Node
 from launch.actions import DeclareLaunchArgument
@@ -15,7 +17,7 @@ def generate_launch_description():
         DeclareLaunchArgument('mock_hardware', default_value='false'),
 
         Node(
-            package='xpi_sensors',
+            package='xpi_realtime',
             executable='tcs3200_node',
             name='tcs3200',
             parameters=[{

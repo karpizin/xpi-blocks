@@ -115,10 +115,12 @@ class MeshtasticDriver:
         self.interface.sendText(payload, destinationId=target_node, wantAck=True)
         logger.info(f"Sent command to {target_node}: {payload}")
 
-    def get_neighbor_states(self) -> List[Dict]:
-        """Returns a list of current states of all neighbors."""
-        # Optional: filter by time (remove those missing for > 5 min)
-        return list(self.neighbors.values())
+    def get_neighbor_states(self, max_age=None) -> List[Dict]:
+        """States of the neighbours, only those heard within max_age seconds if given."""
+        if max_age is None:
+            return list(self.neighbors.values())
+        now = time.time()
+        return [n for n in self.neighbors.values() if now - n["timestamp"] <= max_age]
 
     def close(self):
         if self.interface:

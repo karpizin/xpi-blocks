@@ -3,14 +3,15 @@ import struct
 import threading
 import time
 
-import rclpy
-from rclpy.node import Node
+
+from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import Float32, Float32MultiArray
 
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
+from xpi_commons.run import run_node
 
-class ADS1115Node(Node):
+class ADS1115Node(SensorNode):
     """
     ROS2 Node for the ADS1115 16-bit ADC.
     Reads analog values from up to 4 channels via I2C and publishes them as raw voltages.
@@ -224,15 +225,7 @@ class ADS1115Node(Node):
         super().destroy_node()
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = ADS1115Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    return run_node(ADS1115Node, args)
 
 if __name__ == '__main__':
     main()

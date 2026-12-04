@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-import rclpy
-from rclpy.node import Node
+from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Temperature, RelativeHumidity
 import time
+from xpi_commons.run import run_node
 try:
     from smbus2 import SMBus
 except ImportError:
     SMBus = None
 
-class HDC1080Node(Node):
+class HDC1080Node(SensorNode):
     def __init__(self):
         super().__init__('hdc1080_node')
         
@@ -87,15 +87,7 @@ class HDC1080Node(Node):
         self.hum_pub.publish(h_msg)
 
 def main(args=None):
-    rclpy.init(args=args)
-    node = HDC1080Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    return run_node(HDC1080Node, args)
 
 if __name__ == '__main__':
     main()

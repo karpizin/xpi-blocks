@@ -1,27 +1,29 @@
 import random
 import math
-import time
 
 class SpecialEffectsMixin:
     def effect_matrix(self, speed=1.0):
-        # Green digital rain
-        self.fade_to_black(70) # Fast decay for "tail"
-        for i in range(self.num_pixels):
-            # Chance to spawn a "drop head"
-            if random.random() < (0.02 * speed):
-                self.set_pixel(i, (0, 255, 0)) # Bright green head
-            
-        # Optional: shift logic? Rain usually falls. 
-        # For a strip, we can just use random sparkles + decay
-        # For better look, let's drift pixels
-        for i in range(self.num_pixels - 1, 0, -1):
-            if self.pixels[i-1] == (0, 255, 0):
-                self.set_pixel(i, (0, 150, 0)) # Dimming tail
-                self.set_pixel(i-1, (0,0,0))
+        # Green digital rain: drops start at LED 0 and run along the strip, one LED per tick
+        # (some every second tick), a pale head and a green tail that fades behind them
+        drops = self.__dict__.setdefault('_drops', [])
+        self.fade_to_black(40)
+        for i in range(self.num_pixels):          # the tail turns green as it fades
+            r, g, b = self.pixels[i]
+            self.pixels[i] = (r // 2, g, b // 2)
+        if random.random() < 0.12 and len(drops) < max(1, self.num_pixels // 4):
+            drops.append([0.0, random.choice((0.5, 1.0))])
+        alive = []
+        for d in drops:
+            d[0] += d[1]
+            i = int(d[0])
+            if i < self.num_pixels:
+                self.set_pixel(i, (170, 255, 170))
+                alive.append(d)
+        drops[:] = alive
 
     def effect_dna(self, speed=2.0):
         # Two intertwining sine waves
-        t = time.time() * speed
+        t = self.t
         self.clear()
         for i in range(self.num_pixels):
             # Wave 1 (Blue)
@@ -61,23 +63,18 @@ class SpecialEffectsMixin:
         
         # Draw the pulse shape
         # QRS complex (the sharp peak)
+        def dim(k):                      # the whole colour, not just its red channel
+            return tuple(int(c * k) for c in color)
         self.set_pixel(pos, color)
-        self.set_pixel((pos-1)%self.num_pixels, (int(color[0]*0.5), 0, 0))
+        self.set_pixel((pos-1)%self.num_pixels, dim(0.5))
         # P and T waves (small bumps)
-        self.set_pixel((pos-5)%self.num_pixels, (int(color[0]*0.2), 0, 0))
-        self.set_pixel((pos+3)%self.num_pixels, (int(color[0]*0.2), 0, 0))
+        self.set_pixel((pos-5)%self.num_pixels, dim(0.2))
+        self.set_pixel((pos+3)%self.num_pixels, dim(0.2))
 
     def effect_morse_code(self, color=(255, 255, 255), speed=1.0):
-        # Flashes "XPI" in Morse: -..-  .--.  ..
-        # Total duration based on speed
-        pattern = [3,1,1,3, 0, 1,3,3,1, 0, 1,1] # 3=dash, 1=dot, 0=space
-        t = int(time.time() * 5 * speed) % (len(pattern) * 2)
-        idx = t // 2
-        if t % 2 == 0 and idx < len(pattern):
-            if pattern[idx] > 0:
-                self.fill(color)
-            else:
-                self.clear()
+        # "XPI" (-..- .--. ..) with standard Morse timing (dashes were as short as dots before)
+        if self._morse_on('XPI', self.t):
+            self.fill(color)
         else:
             self.clear()
 
