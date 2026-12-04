@@ -1,6 +1,5 @@
 import random
 import math
-import time
 from .base import hsv_to_rgb
 
 class MeditativeEffectsMixin:
@@ -11,7 +10,7 @@ class MeditativeEffectsMixin:
             self.set_pixel(i, (0, 0, 20))
             
         # Twisted noise logic for twinkling
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             # Each pixel has its own twinkling phase
             noise = math.sin(i * 0.5 + t * 0.2) * math.cos(i * 0.8 - t * 0.3)
@@ -29,14 +28,14 @@ class MeditativeEffectsMixin:
                 self.set_pixel(i, (0, 5, 0)) # Very dim green background
         
         # Chance to spawn a firefly
-        if random.random() < (0.03 * speed):
+        if random.random() < (0.03 * abs(speed)):
             idx = random.randint(0, self.num_pixels - 1)
             # Yellow-green firefly
             self.set_pixel(idx, (150, 255, 0))
 
     def effect_fireplace(self, speed=1.0):
         # Embers effect
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             # Base glow
             pulse = math.sin(t + i * 0.2) * 0.2 + 0.8
@@ -49,7 +48,7 @@ class MeditativeEffectsMixin:
 
     def effect_calm_ocean(self, speed=0.5):
         # Slow morphing of blues and cyans
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             # Use HSV for smoother transitions
             hue = 0.55 + math.sin(i * 0.1 + t * 0.1) * 0.05 # Blue range
@@ -59,7 +58,7 @@ class MeditativeEffectsMixin:
 
     def effect_sunny_forest(self, speed=0.5):
         # Greens with sunbeams
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             # Base green
             base_hue = 0.25 + math.sin(i * 0.05) * 0.05 # Green range
@@ -77,7 +76,7 @@ class MeditativeEffectsMixin:
 
     def effect_aurora_borealis(self, speed=0.3):
         # Slow waving of green, purple, blue
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             # Complex wave for "dancing" feel
             w1 = math.sin(i * 0.1 + t)
@@ -91,7 +90,7 @@ class MeditativeEffectsMixin:
 
     def effect_zen_pulse(self, color=(255, 150, 50), speed=0.1):
         # Very slow breathing (10s cycle default)
-        t = time.time() * speed * 2 * math.pi
+        t = self.t * 2 * math.pi
         # Use smooth sin wave 0 to 1
         scale = (math.sin(t) + 1.0) / 2.0
         # Make it even smoother at edges
@@ -101,7 +100,7 @@ class MeditativeEffectsMixin:
 
     def effect_morning_mist(self, speed=0.2):
         # Moving clouds of grey-blue and white
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             w = math.sin(i * 0.05 + t) * math.cos(i * 0.1 - t * 0.3)
             val = (w + 1.0) / 2.0 # 0 to 1
@@ -121,7 +120,7 @@ class MeditativeEffectsMixin:
                 self.set_pixel(i, (20, 5, 0))
         
         # Falling leaf
-        if random.random() < (0.02 * speed):
+        if random.random() < (0.02 * abs(speed)):
             idx = random.randint(0, self.num_pixels - 1)
             # Bright Gold/Orange
             self.set_pixel(idx, (255, 150, 0))
@@ -129,7 +128,7 @@ class MeditativeEffectsMixin:
     def effect_deep_space(self, speed=0.2):
         # Black with occasional nebula gas clouds
         self.fade_to_black(10)
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             # Large scale noise for nebulas
             noise = math.sin(i * 0.05 + t) * math.cos(i * 0.02 - t * 0.1)

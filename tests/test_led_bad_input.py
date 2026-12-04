@@ -51,16 +51,17 @@ def test_nan_speed_means_still_not_crash():
 
 def test_speed_is_clamped():
     fx = LedEffects(10)
-    fx.update('loading_spinner', (255, 0, 0), 1e12)
-    assert fx.step == MAX_SPEED
+    fx.update('breathe', (255, 0, 0), 1e12, now=0.0)
+    fx.update('breathe', (255, 0, 0), 1e12, now=0.1)
+    assert fx.t == pytest.approx(0.1 * MAX_SPEED)
 
 
 def test_fire_runs_backwards_speed_as_its_magnitude():
     import random
     random.seed(1)
     fx = LedEffects(30)
-    for _ in range(30):
-        fx.update('fire', (0, 0, 0), -2.0)
+    for k in range(30):
+        fx.update('fire', (0, 0, 0), -2.0, now=k / 30)
     assert any(p != (0, 0, 0) for p in fx.pixels)
 
 
@@ -86,7 +87,7 @@ def test_bad_speed_message_is_ignored(ros):
 
 
 def test_bad_colour_message_is_ignored(ros):
-    node = _make(ros, initial_effect='solid', initial_color=[0, 0, 255])
+    node = _make(ros, initial_effect='solid', initial_color=[0, 0, 255], gamma=1.0)
     node.cb_set_color(ColorRGBA(r=math.nan, g=0.0, b=0.0, a=1.0))
     assert node.current_color == (0, 0, 255)
     node.update_loop()

@@ -56,6 +56,14 @@ ros2 launch xpi_actuators ws2812.launch.py strip_type:=ws2812_spi \
     panels; `matrix_vertical`: the strip runs in columns. If the picture comes out mirrored or
     scrambled, change these.
 *   Effects run in reading order (left to right, top to bottom), not along the snake.
+*   **Matrix effects** draw in x / y: `fire_2d`, `plasma_2d`, `rain_2d` (digital rain),
+    `text_scroll`, `equalizer`, `clock` ([catalog](ws2812_effects/EFFECTS_CATALOG.md#-group-14-matrix-2d)).
+    ```bash
+    ros2 topic pub --once /ws2812_strip_driver/set_text std_msgs/msg/String "{data: 'Hello'}"
+    ros2 topic pub --once /ws2812_strip_driver/set_effect std_msgs/msg/String "{data: text_scroll}"
+    ```
+    `text_scroll` uses a 5x7 font (Latin, Cyrillic, digits, punctuation); `equalizer` reads
+    `/audio/spectrum` from the [beat detector](../../sensors/audio/beat_detector/README.md).
 *   **Images:** a `sensor_msgs/Image` on `~/set_frame` (`rgb8`, `bgr8`, `rgba8`, `bgra8`, `mono8`,
     any size: each LED gets the average of its block) replaces the effect. Without a new frame for
     `frame_timeout` seconds (default 2, `0` = keep the last frame) the effect comes back.
@@ -144,9 +152,16 @@ Connect the data input of your strip to a suitable GPIO pin on the Raspberry Pi 
 *   `~/set_effect` (`std_msgs/String`): animation by name (`solid`, `blink`, `rainbow_cycle`,
     `fire`, `meteor_rain`, ...; the full list is in [WS2812 effects](ws2812_effects/README.md),
     and on the latched topic `~/available_effects`). An unknown name is refused with a warning.
-*   `~/set_speed` (`std_msgs/Float32`): animation speed factor.
+*   `~/set_speed` (`std_msgs/Float32`): speed multiplier: `1.0` = the normal pace of the effect,
+    `2.0` twice as fast, `0` frozen, negative = backwards. The pace follows the clock, not the
+    frame rate: changing `update_rate` makes the animation smoother, not faster.
+*   `~/set_brightness` (`std_msgs/Float32`): perceived brightness 0..1, ramped over `transition_time`.
+*   `~/set_level` (`std_msgs/Float32`): 0..1 for the level effects (`battery_charge`).
 *   `/audio/beat` (`std_msgs/Float32`, parameter `beat_topic`): beat intensity for the music-reactive effects.
 *   `~/set_frame` (`sensor_msgs/Image`, parameter `frame_topic`, matrix mode only): image to show.
+*   `~/set_text` (`std_msgs/String`): text of `text_scroll` (at most 500 characters).
+*   `/audio/spectrum` (`std_msgs/Float32MultiArray`, parameter `spectrum_topic`): bands 0..1 for
+    `equalizer`; older than 1 s counts as silence.
 
 ### Publishers
 *   `~/available_effects` (`std_msgs/String`, latched): JSON list of the effect names.
@@ -168,6 +183,8 @@ Single pixels are not addressable over ROS: the node renders effects, or images 
 *   `matrix_start` (string, default: `top_left`), `matrix_serpentine` (bool, default: `true`),
     `matrix_vertical` (bool, default: `false`): how the strip is folded.
 *   `frame_topic` (string, default: `~/set_frame`), `frame_timeout` (float, default: `2.0`): image input of a matrix.
+*   `text` (string, default: `''`): start text of `text_scroll`.
+*   `spectrum_topic` (string, default: `/audio/spectrum`): spectrum for `equalizer`; `''` = none.
 *   `led_count` (int, default: `30`): Number of LEDs in your strip.
 *   `led_pin` (int, default: `18`): BCM GPIO pin. Recommended: `18` (PWM0) or `10` (PCM).
 *   `led_freq_hz` (int, default: `800000`): Signal frequency (800kHz is standard).
@@ -176,7 +193,16 @@ Single pixels are not addressable over ROS: the node renders effects, or images 
 *   `led_invert` (bool, default: `false`): Invert signal.
 *   `led_channel` (int, default: `0`): PWM channel (0 or 1).
 *   `mock_hardware` (bool, default: `false`): Run in mock mode.
-*   `update_rate` (float, default: `30.0`): Internal update rate for `strip.show()`.
+*   `update_rate` (float, default: `30.0`): frames per second sent to the strip (smoothness, not pace).
+*   `brightness` (float, default: `1.0`): perceived brightness 0..1 at start (applied before gamma,
+    so `0.5` looks half as bright); `led_brightness` stays the hardware maximum.
+*   `gamma` (float, default: `2.2`): gamma correction of the output, so fades and dim colours look
+    even (LEDs are linear, eyes are not). `1.0` = off, the look before this option existed.
+*   `fire_cooling` (int, default: `55`), `fire_sparking` (int, default: `120`): 0..255, the
+    flames of `fire_2012` (higher cooling = shorter flames, higher sparking = livelier); can be
+    changed while it runs: `ros2 param set /ws2812_strip_driver fire_cooling 80`.
+*   `transition_time` (float, default: `0.3`): seconds of cross-fade when the effect changes, and of
+    the brightness ramp; `0` = switch at once.
 *   `initial_effect` (string, default: `solid`), `initial_speed` (float, default: `1.0`),
     `initial_color` (int list, default: `[0, 0, 0]`, 0-255): state at start.
 

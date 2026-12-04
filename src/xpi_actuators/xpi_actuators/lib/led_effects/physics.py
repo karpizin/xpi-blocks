@@ -1,6 +1,5 @@
 import random
 import math
-import time
 from .base import wheel
 
 class PhysicsEffectsMixin:
@@ -34,7 +33,7 @@ class PhysicsEffectsMixin:
 
     def effect_water(self, speed=1.0):
         # speed: flow speed
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             # Overlapping sine waves
             w = math.sin(i * 0.3 + t) * 0.5 + 0.5
@@ -43,7 +42,7 @@ class PhysicsEffectsMixin:
             self.set_pixel(i, (0, int(100 * val), int(255 * val)))
 
     def effect_plasma(self, speed=1.0):
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             v1 = math.sin(i * 0.1 + t)
             v2 = math.sin(0.1 * (i * math.sin(t/2.0) + 10 * math.sin(t/3.0)))
@@ -59,12 +58,12 @@ class PhysicsEffectsMixin:
                 self.pixels[i-1] = (0,0,0)
         
         # New bubble at bottom
-        if random.random() < (0.1 * speed):
+        if random.random() < (0.1 * abs(speed)):
             self.set_pixel(0, color)
 
     def effect_lava(self, speed=1.0):
         # speed: morphing speed
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             # Complex noise-like wave from multiple sines
             v1 = math.sin(i * 0.2 + t)

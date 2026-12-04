@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- **Matrix effects** for LED panels (WS2812 driver in matrix mode): `fire_2d` (Fire2012 per
+  column, `fire_cooling` / `fire_sparking`), `plasma_2d`, `rain_2d` (digital rain down the
+  columns), `text_scroll` (own 5x7 font with Latin and Cyrillic; `~/set_text`, parameter
+  `text`), `equalizer` (bars with falling peaks from `/audio/spectrum`, parameter
+  `spectrum_topic`) and `clock` (HH:MM in 3x5 digits, one or two lines, or scrolling).
+  `LedEffects(n, width, height)`; on a plain strip the 2D effects run as a 1-row matrix.
+- `beat_detector_node` publishes `/audio/spectrum` (`spectrum_bands` log-spaced bands 60 Hz -
+  16 kHz, 0..1 with auto-gain; `spectrum_rate`, `spectrum_window`; `0` bands = off).
+- LED effects that drew the wrong thing: `rhythmic_alternating` lit one LED instead of every
+  second one (`clear()` inside the loop); `sos` cut the second S to one dot, and `sos` /
+  `morse_code` now use standard Morse timing (`morse_code` showed dashes as short as dots);
+  `heartbeat` lost its P / T / dip in any colour but red; `fade_to_black` turned every channel
+  at 10 or below black at once (dim colours vanished) - it now takes at least 1 per call and
+  keeps the rest; `matrix` drops now run along the strip with a green tail (they died after
+  one step); `fire_2012` takes `fire_cooling` / `fire_sparking` (driver parameters, also at
+  run time).
+- **LED effects run on a clock, speed is a multiplier** (WS2812 driver, `lib/led_effects`).
+  The pace no longer depends on `update_rate`: time-based effects read an animation clock, the
+  others (positions, fades, sparks, fire) advance in ticks of 1/30 s of effect time, so at
+  speed 1.0 they look as they did at the old default 30 fps; a higher `update_rate` is now
+  smoother instead of faster. `speed` is the same everywhere: a multiplier of that clock (0 =
+  frozen, negative = backwards), limited to +-100.
+  **Changed meaning:** the rhythmic effects are 120 BPM x speed (speed was the BPM);
+  `fade_in` / `fade_out` last 1 s / speed (speed was the duration); `battery_charge` takes its
+  level from the new `~/set_level` (0..1; speed was the percentage). `color_wipe`,
+  `reverse_wipe` and `wipe_random` no longer leave gaps at high speed.
+- WS2812 driver output stage: `gamma` (default 2.2; `1.0` = the previous look), perceived
+  `brightness` 0..1 and `~/set_brightness` (ramped), `transition_time` (default 0.3 s) cross-fade
+  between effects. `effect_names()` no longer lists the helper `names`.
+
 - xpi_mcu firmware: **LED effects on the board** (`lib/xpi_core/xpi_led_fx.h`): `solid`, `off`,
   `blink`, `breathe`, `static_rainbow`, `rainbow_cycle`, `comet`, `larson_scanner`,
   `theater_chase`, `color_wipe`, `sparkle`, `fire_2012`, with the names and the clock of the Pi's

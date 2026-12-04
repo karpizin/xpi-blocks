@@ -1,5 +1,4 @@
 import random
-import time
 import math
 from .base import hsv_to_rgb
 
@@ -7,7 +6,7 @@ class ExtraEffectsMixin:
     def effect_police(self, speed=5.0):
         # Red and Blue strobe
         # Pattern: R R R - B B B - R R R - B B B
-        t = int(time.time() * 10 * speed)
+        t = int(self.t * 10)
         phase = t % 4
         
         self.clear()
@@ -19,10 +18,13 @@ class ExtraEffectsMixin:
                 self.set_pixel(i, (0, 0, 255))
         # Phases 1 and 3 are black (pause)
 
-    def effect_fire_2012(self, cooling=55, sparking=120, speed=15.0):
+    def effect_fire_2012(self, cooling=None, sparking=None, speed=15.0):
         # Classic Fire 2012 algorithm tailored for 1D strip
-        # Requires persistent state for heat
-        if not hasattr(self, '_heat'):
+        # cooling / sparking: the variants pass their own; the effect itself uses fire_cooling /
+        # fire_sparking (the driver's parameters of the same names)
+        cooling = self.fire_cooling if cooling is None else cooling
+        sparking = self.fire_sparking if sparking is None else sparking
+        if len(getattr(self, '_heat', ())) != self.num_pixels:
             self._heat = [0] * self.num_pixels
 
         # 1. Cool down every cell a little
@@ -75,7 +77,7 @@ class ExtraEffectsMixin:
     def effect_confetti(self, speed=1.0):
         # Random colored speckles that blink in and fade smoothly
         self.fade_to_black(10)
-        if random.random() < (0.05 * speed):
+        if random.random() < (0.05 * abs(speed)):
             idx = random.randint(0, self.num_pixels - 1)
             # Random HSV color
             rgb = hsv_to_rgb(random.random(), 1.0, 1.0)
@@ -84,7 +86,7 @@ class ExtraEffectsMixin:
     def effect_juggle(self, speed=1.0):
         # Eight colored dots, weaving in and out of sync with each other
         self.fade_to_black(20)
-        curr_time = time.time() * speed
+        curr_time = self.t
         for i in range(8):
             # i/8.0 moves the wave phase
             pos = int((self.num_pixels - 1) * ((math.sin(curr_time + i/2.0) + 1.0) / 2.0))
@@ -123,7 +125,7 @@ class ExtraEffectsMixin:
 
     def effect_aurora_fast(self, speed=0.8):
         """Dynamic Solar Storm Aurora"""
-        t = time.time() * speed
+        t = self.t
         for i in range(self.num_pixels):
             # Faster, more turbulent waves
             w1 = math.sin(i * 0.15 + t)
