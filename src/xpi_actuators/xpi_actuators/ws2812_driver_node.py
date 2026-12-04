@@ -5,7 +5,7 @@ import time
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import Image
-from std_msgs.msg import ColorRGBA, String, Float32
+from std_msgs.msg import ColorRGBA, Float32, Float32MultiArray, String
 
 from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult  # not exported by rclpy.parameter
 from xpi_actuators.lib import led_strips
@@ -65,6 +65,9 @@ class WS2812DriverNode(Node):
         self.declare_parameter('mock_hardware', False)
         self.declare_parameter('update_rate', 30.0)
         self.declare_parameter('beat_topic', '/audio/beat')   # beat_detector_node; '' = no audio sync
+        self.declare_parameter('spectrum_topic', '/audio/spectrum', ParameterDescriptor(
+            description="Float32MultiArray of bands 0..1 for the equalizer (beat_detector_node); '' = none"))
+        self.declare_parameter('text', '', ParameterDescriptor(description='Start text of text_scroll'))
         self.declare_parameter('max_current_ma', 0.0, ParameterDescriptor(
             description='Supply current limit in mA (0 = none); frames above it are dimmed'))
         self.declare_parameter('led_current_ma', 20.0, ParameterDescriptor(
@@ -168,7 +171,12 @@ class WS2812DriverNode(Node):
         self._effect_frame = None                         # last frame of the effect (before output stage)
 
         # Initialize Logic
-        self.effects_lib = LedEffects(self.led_count)
+        if self.matrix is not None:             # the 2D effects draw on the matrix
+            self.effects_lib = LedEffects(self.led_count, self.matrix.width, self.matrix.height)
+        else:
+            self.effects_lib = LedEffects(self.led_count)
+        self.effects_lib.text = str(self.get_parameter('text').value)[:MAX_TEXT]
+        self.spectrum_time = None
         for name in ('fire_cooling', 'fire_sparking'):
             value = self.get_parameter(name).value
             if not _byte(value):
@@ -186,6 +194,10 @@ class WS2812DriverNode(Node):
         self.create_subscription(ColorRGBA, '~/set_color', self.cb_set_color, 10)
         self.create_subscription(Float32, '~/set_brightness', self.cb_set_brightness, 10)
         self.create_subscription(Float32, '~/set_level', self.cb_set_level, 10)
+        self.create_subscription(String, '~/set_text', self.cb_set_text, 10)
+        spectrum_topic = self.get_parameter('spectrum_topic').value
+        if spectrum_topic:
+            self.create_subscription(Float32MultiArray, spectrum_topic, self.cb_spectrum, 5)
         
         # Matrix frames
         self.frame, self.frame_time = None, 0.0
@@ -264,6 +276,15 @@ class WS2812DriverNode(Node):
             return
         self._brightness_from, self._brightness_start = self.brightness, time.monotonic()
         self.brightness_target = max(0.0, min(1.0, float(msg.data)))
+
+    def cb_set_text(self, msg):
+        """Text of text_scroll (Latin, Cyrillic, digits, punctuation; at most MAX_TEXT characters)."""
+        self.effects_lib.text = msg.data[:MAX_TEXT]
+
+    def cb_spectrum(self, msg):
+        """Bands 0..1 for the equalizer; older than SPECTRUM_TIMEOUT s counts as silence."""
+        self.effects_lib.spectrum = [float(v) for v in msg.data[:MAX_BANDS]]
+        self.spectrum_time = time.monotonic()
 
     def cb_set_level(self, msg):
         """0..1 for the level effects (battery_charge)."""
@@ -414,6 +435,8 @@ class WS2812DriverNode(Node):
 
     def update_loop(self):
         now = time.monotonic()
+        if self.spectrum_time is not None and now - self.spectrum_time > SPECTRUM_TIMEOUT:
+            self.effects_lib.spectrum, self.spectrum_time = None, None
         if self.matrix is not None and self._frame_active():
             pixels = self.frame
         else:
@@ -445,6 +468,11 @@ class WS2812DriverNode(Node):
         except Exception as e:  # noqa: BLE001 - the strip is gone already; we are shutting down
             self.get_logger().debug(f'LED strip close: {e}')
         super().destroy_node()
+
+MAX_TEXT = 500
+MAX_BANDS = 128
+SPECTRUM_TIMEOUT = 1.0
+
 
 def _byte(v):
     return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 255

@@ -2,10 +2,11 @@ import threading
 import time
 
 from rclpy.node import Node
-from std_msgs.msg import Float32, Bool
+from std_msgs.msg import Bool, Float32, Float32MultiArray
 import numpy as np
 import pyaudio
 from xpi_commons.run import run_node
+from xpi_audio.spectrum import AutoGain, spectrum_bands
 try:
     import aubio
 except ImportError:
@@ -20,6 +21,9 @@ class BeatDetectorNode(Node):
         self.declare_parameter('sample_rate', 44100)
         self.declare_parameter('buffer_size', 512)
         self.declare_parameter('hop_size', 256)
+        self.declare_parameter('spectrum_bands', 16)    # /audio/spectrum for the LED equalizer; 0 = off
+        self.declare_parameter('spectrum_rate', 30.0)   # Hz
+        self.declare_parameter('spectrum_window', 2048) # samples of each FFT
         
         rate = self.get_parameter('sample_rate').value
         self.buffer_size = self.get_parameter('buffer_size').value
@@ -28,6 +32,18 @@ class BeatDetectorNode(Node):
         # Publishers
         self.beat_pub = self.create_publisher(Float32, '/audio/beat', 10)
         self.is_beat_pub = self.create_publisher(Bool, '/audio/is_beat', 10)
+        self.rate = rate
+        self.n_bands = int(self.get_parameter('spectrum_bands').value)
+        spectrum_rate = float(self.get_parameter('spectrum_rate').value)
+        window = int(self.get_parameter('spectrum_window').value)
+        if self.n_bands < 0 or (self.n_bands and not (spectrum_rate > 0 and window >= 64)):
+            raise ValueError('spectrum_bands >= 0, spectrum_rate > 0, spectrum_window >= 64')
+        if self.n_bands:
+            self.spectrum_pub = self.create_publisher(Float32MultiArray, '/audio/spectrum', 5)
+            self.spectrum_period = 1.0 / spectrum_rate
+            self.window = np.zeros(window, dtype=np.float32)
+            self.gain = AutoGain()
+            self.last_spectrum = 0.0
         
         # Audio Setup
         self.p = pyaudio.PyAudio()
@@ -63,6 +79,8 @@ class BeatDetectorNode(Node):
         try:
             data = self.stream.read(self.hop_size, exception_on_overflow=False)
             samples = np.frombuffer(data, dtype=np.float32)
+            if self.n_bands:
+                self._spectrum(samples)
             
             is_beat = False
             confidence = 0.0
@@ -91,6 +109,18 @@ class BeatDetectorNode(Node):
         except Exception as e:
             self.get_logger().error(f"Audio error: {e}", throttle_duration_sec=5.0)
             time.sleep(0.1)   # a broken stream must not spin the thread
+
+    def _spectrum(self, samples):
+        k = min(len(samples), len(self.window))
+        self.window = np.roll(self.window, -k)
+        self.window[-k:] = samples[-k:]
+        now = time.monotonic()
+        dt = now - self.last_spectrum
+        if dt < self.spectrum_period:
+            return
+        self.last_spectrum = now
+        levels = self.gain(spectrum_bands(self.window, self.rate, self.n_bands), min(dt, 1.0))
+        self.spectrum_pub.publish(Float32MultiArray(data=[float(v) for v in levels]))
 
     def destroy_node(self):
         self._running = False

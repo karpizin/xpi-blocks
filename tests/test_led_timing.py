@@ -2,6 +2,7 @@
 and the driver's output stage (brightness, gamma, cross-fade, level)."""
 import math
 import random
+import time
 
 import pytest
 from std_msgs.msg import Float32, String
@@ -83,6 +84,7 @@ def test_time_effects_really_are_functions_of_time(name):
     for seed, history in ((1, 0), (2, 0), (3, 9)):
         random.seed(seed)
         fx = LedEffects(40)
+        fx.wall_clock = lambda: time.struct_time((2026, 1, 1, 12, 34, 0, 3, 1, 0))   # clock
         for k in range(history):
             fx.update(name, COLOR, 1.0, now=k * 0.07)
         fx.t = 1.234
