@@ -66,7 +66,6 @@ setup(
             'sht3x_node = xpi_sensors.sht3x_node:main',
             'sonar_node = xpi_sensors.sonar_node:main',
             'sw6106_node = xpi_sensors.sw6106_node:main',
-            'tcs3200_node = xpi_sensors.tcs3200_node:main',
             'tcs34725_node = xpi_sensors.tcs34725_node:main',
             'tf_lidar_node = xpi_sensors.tf_serial_node:main',
             'tfmini_plus_node = xpi_sensors.tf_serial_node:main_tfmini_plus',
