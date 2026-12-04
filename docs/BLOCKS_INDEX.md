@@ -47,7 +47,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[MQTT Bridge](../blocks/comms/mqtt_bridge/README.md)** - Bidirectional gateway to Home Assistant / IoT (Smart Gateway with JSON support), TLS and password from a file or the environment.
 *   **[Raw LoRa (SX1276/SX1278)](../blocks/comms/lora_raw/README.md)** - Low-level long-range SPI radio communication.
 *   **[HC-12 Wireless Serial](../blocks/comms/hc12/README.md)** - Long-range 433MHz wireless UART bridge.
-*   **[ESP32 / Pico smart block (micro-ROS)](../blocks/mcu/xpi_mcu/README.md)** - Firmware for a microcontroller next to the Pi: two motors with an encoder speed loop, stop button, battery; watchdogs on the board; USB serial or Wi-Fi.
+*   **[ESP32 / Pico smart block (micro-ROS)](../blocks/mcu/xpi_mcu/README.md)** - Firmware for an ESP32 / S3 / C3 or Pico / Pico 2 next to the Pi: two motors with an encoder speed loop, stop button, battery; optional modules for an IMU, range sensors with an obstacle stop, servos, an LED strip with on-board effects, GPIO / ADC; watchdogs on the board; USB serial or Wi-Fi.
 *   **[Universal Serial Bridge](../blocks/comms/serial_bridge/README.md)** - Bidirectional UART communication (Arduino/ESP32).
 *   **[Modbus RTU Master](../blocks/comms/modbus_rtu/README.md)** - Generic RS-485 reader for industrial sensors.
 *   **[LTE / 4G Modem](../blocks/comms/lte_4g/README.md)** - Cellular communication, SMS and GPS (SIM7600).
@@ -169,7 +169,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[LED Matrix (MAX7219)](../blocks/actuators/led_displays/README.md)** - 8x8 dot matrix display.
 *   **[7-Segment (TM1637)](../blocks/actuators/led_displays/README.md)** - 4/6-digit display: numbers with a decimal point, clock with a colon, scrolling text.
 *   **[HT16K33 LED Backpacks](../blocks/actuators/led_displays/README.md#ht16k33-led-backpacks-714-segment-matrices-bargraph)** - I2C 7/14-segment displays (chainable), 8x8/16x8/bicolor matrices, 24-bar bargraph.
-*   **[Addressable LED Strips](../blocks/actuators/leds/ws2812_effects/README.md)** - WS2812B/NeoPixel, SK6812 RGBW and APA102/SK9822 (SPI) strips, any color order, 100+ effects.
+*   **[Addressable LED Strips](../blocks/actuators/leds/ws2812_effects/README.md)** - WS2812B/NeoPixel, SK6812 RGBW and APA102/SK9822 (SPI) strips and matrices, any color order, 123 effects (2D matrix effects, audio spectrum, scrolling text), gamma, brightness and cross-fades.
 *   **[Status Indicator (USIS)](../blocks/actuators/leds/status_indicator/README.md)** - Standardized visual system status manager.
 *   **[LED Bar (MY9221)](../blocks/actuators/leds/README.md)** - 10-segment LED bar graph.
 

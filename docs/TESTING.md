@@ -28,6 +28,8 @@ xpi_hci; in each configuration listed in `CONFIGS`) the default message and host
 inf in every float field, long strings and arrays, strings like `nan`, `:` or `0:1:2`. A callback
 must not let a programming error escape, timers must keep running and `destroy_node()` must
 complete. When you add an actuator node with a mode parameter, add its modes to `CONFIGS`.
+`tests/test_led_catalog.py` keeps the [LED effects catalog](../blocks/actuators/leds/ws2812_effects/EFFECTS_CATALOG.md)
+and the effect count in its README in step with the library.
 
 ### Via colcon (Recommended)
 This command builds packages and runs all tests in the workspace:
