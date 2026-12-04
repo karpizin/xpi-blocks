@@ -2,6 +2,53 @@
 
 ## Unreleased
 
+- **LED simulator in the browser** (`led_web_preview_node`, `led_simulator.launch.py`): shows
+  what `ws2812_driver` puts on the LEDs as a strip, ring or matrix (with the driver's own matrix
+  wiring) and works as a remote (effect, speed, colour, brightness, text, level). With the driver
+  in `mock_hardware` mode no strip is needed. Audio for the reactive effects: a synthetic test
+  song (`lib/synthetic_audio.py`) or the browser microphone. Token and origin checks as
+  web_joystick.
+- `ws2812_driver`: new topics `~/pixels` (frames after brightness, gamma and the current limit, at
+  `preview_rate`, only while subscribed; `preview_topic` `''` = off), `~/layout` and `~/state`
+  (latched JSON).
+- `xpi_commons.web_access`: the token / Origin / bind-address checks of web pages, shared by
+  web_joystick and led_web_preview.
+
+- **L298 / L293 stepper in C++**: `l298_stepper_node` (xpi_realtime) replaces the stepper mode of
+  the Python `l298_driver_node`, which stepped from a Python thread with `time.sleep` (jitter,
+  no ramp). Same topics and parameter names; new: real-time step thread, acceleration ramp,
+  `wave` / `full` / `half` sequences, enable lines on only while moving, `~/position`.
+  `l298.launch.py driver_mode:=stepper` starts it under the old name. The Python node keeps the
+  DC mode; `driver_mode:=stepper` there now says where the stepper went. Fixed on the way:
+  `l298.launch.py driver_mode:=dc_dual` passed the PWM pins as the string `'None'`, which
+  failed on real hardware (mock mode only logged an error).
+- Stepper nodes (`a4988`, `unipolar`, `l298`): `cmd_timeout` stops continuous rotation when
+  `~/cmd_speed` goes silent; default 0.5 s for L298 (as the Python mode had), 0 (off) for the others.
+
+- **HC-SR04 sonar in C++**: `sonar_node` (xpi_realtime) replaces the Python node, which timed the
+  echo with gpiozero in Python callbacks (0.1 ms of latency = 1.7 cm). Both echo edges now carry
+  kernel timestamps (libgpiod). Same launch file, node name, topics and parameters (temperature
+  and humidity compensation, `~/alert`, `/diagnostics`). Changed: REP 117 — `+inf` for nothing
+  within `max_distance` and `-inf` closer than 2 cm (`out_of_range:=max` gives the old
+  `max_distance`); a ranging without an echo pulse publishes nothing instead of a stale value;
+  `median_window` (3) filters single bad echoes; at most one ranging per 60 ms (datasheet).
+
+- **TCS3200 colour sensor in C++**: `tcs3200_node` (xpi_realtime) replaces the Python node, which
+  counted pulses in gpiozero callbacks over the sample window (off by a whole pulse: ±20 % at
+  50 Hz / 100 ms). Each filter's frequency now comes from the kernel timestamps of its rising
+  edges. Same launch file, node name, topics and parameters; `/diagnostics` (dark sensor = ERROR);
+  `~/color` stays zero while the clear channel is dark; the LEDs go off at exit.
+- xpi_realtime GPIO: edge inputs can report rising or falling edges only (`Edge::kRising`).
+
+- **Wheel odometry in C++**: `wheel_odometry_node` (xpi_realtime) reads both wheel encoders from
+  kernel edge events and publishes `/odom` and the TF. The wheel speeds come from the edge
+  timestamps: with two `rotary_encoder_node`s and the Python odometry the `~/ticks` topics and the
+  odometry timer were not in step, so a period saw 0, 1 or 2 new counts and the twist jumped.
+  `diff_drive_odometry.launch.py` now starts the C++ node (same parameters, name
+  `diff_drive_odometry`; the counts are on `~/left_ticks` / `~/right_ticks` instead of
+  `/left_encoder/ticks`). `diff_drive_odometry_node` (Python) stays for counts from topics
+  (xpi_mcu).
+
 - **Documentation refresh**: `NEXT_KEY_TASKS.md` rewritten as the open work (hardware checks incl.
   the micro-ROS firmware, executor blocking, swarm message authentication, CI time, LED ideas);
   `CAPABILITIES.md` and `BLOCKS_INDEX.md` describe the LED library (123 effects, 2D, smooth output)

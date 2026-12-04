@@ -7,12 +7,14 @@
 #include <sstream>
 #include <chrono>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <thread>
 
 #include "rclcpp/rclcpp.hpp"
 #include "hx711_sim.hpp"
 #include "xpi_realtime/nodes.hpp"
+#include "xpi_realtime/realtime.hpp"
 
 using namespace xpi_realtime;
 using namespace std::chrono_literals;
@@ -175,13 +177,318 @@ TEST_F(Ros, UnipolarSpeedCommand)
   exec_->remove_node(node);
 }
 
+TEST_F(Ros, L298StepsReleasesAndLegacyParameters)
+{
+  // Parameters as the old Python stepper mode had them ('None' = no enable pin).
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<L298StepperNode>(opts({
+      {"stepper_enable_pin", 5}, {"stepper_steps_per_revolution", 200},
+      {"stepper_step_delay_s", 0.001}, {"stepper_motor_max_rpm", 120},
+      {"acceleration_rpm_per_s", 6000.0}}), chip);
+  exec_->add_node(node);
+  EXPECT_DOUBLE_EQ(node->engine().max_speed(), 400.0);   // 120 rpm x 200 < 1 / 1 ms
+  EXPECT_FALSE(chip->level(5));                            // off while idle
+  auto pub = helper_->create_publisher<std_msgs::msg::Int32>("/l298_stepper_node/cmd_steps", 10);
+  ASSERT_TRUE(spin_until([&] {return pub->get_subscription_count() > 0;}, 2s));
+  std_msgs::msg::Int32 m;
+  m.data = 50;
+  pub->publish(m);
+  EXPECT_TRUE(spin_until([&] {return chip->level(5);}, 2s));  // enabled while moving
+  ASSERT_TRUE(spin_until([&] {return node->engine().position() == 50 && node->engine().idle();}, 5s));
+  EXPECT_TRUE(spin_until([&] {
+      return !chip->level(5) && !chip->level(17) && !chip->level(27) && !chip->level(22) &&
+      !chip->level(23);
+    }, 2s));
+  exec_->remove_node(node);
+
+  auto legacy = std::make_shared<FakeGpioChip>();
+  L298StepperNode old(opts({{"stepper_enable_pin", "None"}, {"sequence", "half"},
+      {"stepper_step_delay_s", 0.0}, {"stepper_motor_max_rpm", 60}}), legacy);
+  EXPECT_FALSE(legacy->is_output(5));
+  EXPECT_DOUBLE_EQ(old.engine().max_speed(), 400.0);      // half steps: 400 per revolution
+  EXPECT_THROW(L298StepperNode(opts({{"sequence", "quarter"}}), std::make_shared<FakeGpioChip>()),
+    std::invalid_argument);
+  EXPECT_THROW(L298StepperNode(opts({{"stepper_motor_max_rpm", 0}}), std::make_shared<FakeGpioChip>()),
+    std::invalid_argument);
+}
+
+TEST_F(Ros, L298SpeedWatchdog)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<L298StepperNode>(opts({{"cmd_timeout", 0.3},
+      {"stepper_step_delay_s", 0.002}, {"acceleration_rpm_per_s", 0.0}}), chip);
+  exec_->add_node(node);
+  auto pub = helper_->create_publisher<std_msgs::msg::Float32>("/l298_stepper_node/cmd_speed", 10);
+  ASSERT_TRUE(spin_until([&] {return pub->get_subscription_count() > 0;}, 2s));
+  std_msgs::msg::Float32 m;
+  m.data = 0.5f;
+  pub->publish(m);
+  EXPECT_TRUE(spin_until([&] {return node->engine().position() > 20;}, 2s));
+  // the publisher goes silent: the motor stops after cmd_timeout
+  EXPECT_TRUE(spin_until([&] {return node->engine().idle();}, 2s));
+  const int64_t stopped = node->engine().position();
+  spin_until([] {return false;}, 300ms);
+  EXPECT_EQ(node->engine().position(), stopped);
+  exec_->remove_node(node);
+}
+
+TEST_F(Ros, SonarPublishesRangeAlertAndDiagnostics)
+{
+  // A module that answers every trigger with a 0.3 m echo (1747 us at 343.5 m/s).
+  auto chip = std::make_shared<FakeGpioChip>();
+  chip->on_output([w = std::weak_ptr<FakeGpioChip>(chip)](unsigned off, bool level) {
+      auto c = w.lock();
+      if (c && off == 23 && !level) {
+        const int64_t t = xpi_realtime::monotonic_ns() + 400000;
+        c->drive_at(24, true, t);
+        c->drive_at(24, false, t + 1747000);
+      }
+    });
+  auto node = std::make_shared<SonarNode>(opts({{"update_rate", 16.0}, {"alert_source", "~/range"},
+      {"alert_below", 0.5}, {"diagnostics_period", 0.2}, {"temperature", 20.0}}), chip);
+  exec_->add_node(node);
+  std::vector<float> ranges;
+  bool alert = false;
+  uint8_t level = 255;
+  auto rs = helper_->create_subscription<sensor_msgs::msg::Range>("/sonar_node/range", 10,
+      [&](sensor_msgs::msg::Range::ConstSharedPtr m) {ranges.push_back(m->range);});
+  auto as = helper_->create_subscription<std_msgs::msg::Bool>("/sonar_node/alert", 10,
+      [&](std_msgs::msg::Bool::ConstSharedPtr m) {alert = m->data;});
+  auto ds = helper_->create_subscription<diagnostic_msgs::msg::DiagnosticArray>("/diagnostics", 10,
+      [&](diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr m) {level = m->status[0].level;});
+  ASSERT_TRUE(spin_until([&] {return ranges.size() >= 3 && level != 255;}, 3s));
+  EXPECT_NEAR(ranges.back(), 0.3, 0.002);
+  EXPECT_TRUE(alert);
+  EXPECT_EQ(level, diagnostic_msgs::msg::DiagnosticStatus::OK);
+  exec_->remove_node(node);
+}
+
+TEST_F(Ros, SonarRep117AndNoEcho)
+{
+  auto chip = std::make_shared<FakeGpioChip>();   // nobody answers: no echo at all
+  auto node = std::make_shared<SonarNode>(opts({{"median_window", 1}, {"stale_timeout", 0.3},
+      {"diagnostics_period", 0.1}, {"max_distance", 1.5}}), chip);
+  exec_->add_node(node);
+  std::vector<float> ranges;
+  uint8_t level = 255;
+  auto rs = helper_->create_subscription<sensor_msgs::msg::Range>("/sonar_node/range", 10,
+      [&](sensor_msgs::msg::Range::ConstSharedPtr m) {ranges.push_back(m->range);});
+  auto ds = helper_->create_subscription<diagnostic_msgs::msg::DiagnosticArray>("/diagnostics", 10,
+      [&](diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr m) {level = m->status[0].level;});
+  ASSERT_TRUE(spin_until([&] {return level == diagnostic_msgs::msg::DiagnosticStatus::ERROR;}, 3s));
+  EXPECT_TRUE(ranges.empty());                    // nothing invented
+  EXPECT_GT(node->no_echo_count(), 0u);
+
+  SonarReading far;
+  far.status = SonarReading::Status::kOutOfRange;
+  far.distance = 3.0;
+  node->handle(far);
+  SonarReading near;
+  near.status = SonarReading::Status::kTooClose;
+  node->handle(near);
+  ASSERT_TRUE(spin_until([&] {return ranges.size() >= 2;}, 1s));
+  EXPECT_TRUE(std::isinf(ranges[0]) && ranges[0] > 0);   // nothing within range
+  EXPECT_TRUE(std::isinf(ranges[1]) && ranges[1] < 0);   // closer than 2 cm
+  exec_->remove_node(node);
+
+  auto legacy = std::make_shared<SonarNode>(opts({{"out_of_range", "max"}, {"median_window", 1},
+      {"max_distance", 1.5}}), std::make_shared<FakeGpioChip>());
+  exec_->add_node(legacy);
+  float got = 0;
+  auto ls = helper_->create_subscription<sensor_msgs::msg::Range>("/sonar_node/range", 10,
+      [&](sensor_msgs::msg::Range::ConstSharedPtr m) {got = m->range;});
+  legacy->handle(far);
+  EXPECT_TRUE(spin_until([&] {return got == 1.5f;}, 1s));   // as the old gpiozero node
+  exec_->remove_node(legacy);
+}
+
+TEST_F(Ros, SonarTemperatureAndParameters)
+{
+  auto node = std::make_shared<SonarNode>(opts({{"mock_hardware", true},
+      {"temperature_topic", "/bme280/temperature"}, {"humidity_topic", "/bme280/humidity"}}));
+  exec_->add_node(node);
+  EXPECT_NEAR(node->speed(), 343.52, 0.01);
+  auto tp = helper_->create_publisher<sensor_msgs::msg::Temperature>("/bme280/temperature", 10);
+  auto hp = helper_->create_publisher<sensor_msgs::msg::RelativeHumidity>("/bme280/humidity", 10);
+  ASSERT_TRUE(spin_until([&] {return tp->get_subscription_count() > 0 && hp->get_subscription_count() > 0;}, 2s));
+  sensor_msgs::msg::Temperature t;
+  t.temperature = 30.0;
+  tp->publish(t);
+  ASSERT_TRUE(spin_until([&] {return std::abs(node->speed() - 349.58) < 0.01;}, 2s));
+  t.temperature = std::numeric_limits<double>::quiet_NaN();
+  tp->publish(t);
+  t.temperature = 500.0;
+  tp->publish(t);
+  sensor_msgs::msg::RelativeHumidity h;
+  h.relative_humidity = 0.5;
+  hp->publish(h);
+  ASSERT_TRUE(spin_until([&] {return std::abs(node->speed() - 350.2) < 0.01;}, 2s));
+  exec_->remove_node(node);
+  for (auto bad : std::vector<rclcpp::Parameter>{{"max_distance", 9.0}, {"update_rate", 0.0},
+      {"median_window", 0}, {"out_of_range", "zero"}, {"temperature", 200.0},
+      {"alert_source", "temperature"}}) {
+    EXPECT_THROW(SonarNode(opts({{"mock_hardware", true}, bad})), std::invalid_argument) << bad.get_name();
+  }
+  EXPECT_THROW(SonarNode(opts({{"mock_hardware", true}, {"alert_source", "~/range"}})),
+    std::invalid_argument);
+}
+
+TEST_F(Ros, Tcs3200ColourFromTheFilters)
+{
+  // A sensor that answers each filter (S2, S3) with its own frequency, exact timestamps.
+  auto chip = std::make_shared<FakeGpioChip>();
+  std::atomic<int64_t> half_ns{500000};
+  std::atomic<bool> run{true};
+  chip->on_output([&](unsigned off, bool) {
+      if (off != 25 && off != 8) {
+        return;
+      }
+      const bool s2 = chip->level(25), s3 = chip->level(8);
+      const double hz = (!s2 && !s3) ? 1200 : (s2 && s3) ? 900 : (!s2 && s3) ? 600 : 3000;
+      half_ns = static_cast<int64_t>(5e8 / hz);
+    });
+  auto node = std::make_shared<Tcs3200Node>(opts({{"sample_duration", 0.03}, {"settle_time", 0.002},
+      {"publish_rate", 5.0}}), chip);
+  std::thread wave([&] {
+      int64_t t = xpi_realtime::monotonic_ns();
+      bool level = false;
+      while (run) {
+        t += half_ns.load();
+        while (run && xpi_realtime::monotonic_ns() < t) {
+          std::this_thread::sleep_for(std::chrono::microseconds(50));
+        }
+        level = !level;
+        chip->drive_at(7, level, t);
+      }
+    });
+  EXPECT_TRUE(chip->level(24));     // S1: 2 % scaling
+  EXPECT_FALSE(chip->level(23));
+  EXPECT_TRUE(chip->level(12));     // LEDs on
+  exec_->add_node(node);
+  std::vector<int32_t> freqs;
+  std_msgs::msg::ColorRGBA color;
+  auto fs = helper_->create_subscription<std_msgs::msg::Int32MultiArray>("/tcs3200_node/raw_frequencies", 10,
+      [&](std_msgs::msg::Int32MultiArray::ConstSharedPtr m) {freqs = m->data;});
+  auto cs = helper_->create_subscription<std_msgs::msg::ColorRGBA>("/tcs3200_node/color", 10,
+      [&](std_msgs::msg::ColorRGBA::ConstSharedPtr m) {color = *m;});
+  // the first round may start before the subscriptions: wait for one that is fully seen
+  ASSERT_TRUE(spin_until([&] {return freqs.size() == 4 && color.a == 1.0f;}, 3s));
+  run = false;
+  wave.join();
+  // a filter switch inside a sample window can blur one channel: allow 2 %
+  EXPECT_NEAR(freqs[0], 1200, 24);
+  EXPECT_NEAR(freqs[1], 900, 18);
+  EXPECT_NEAR(freqs[2], 600, 12);
+  EXPECT_NEAR(freqs[3], 3000, 60);
+  EXPECT_NEAR(color.r, 0.4, 0.02);
+  EXPECT_NEAR(color.b, 0.2, 0.01);
+  exec_->remove_node(node);
+  node.reset();
+  EXPECT_FALSE(chip->level(12));    // LEDs off at exit
+}
+
+TEST_F(Ros, Tcs3200DarkSensorAndParameters)
+{
+  auto chip = std::make_shared<FakeGpioChip>();   // OUT never toggles
+  auto node = std::make_shared<Tcs3200Node>(opts({{"sample_duration", 0.01}, {"settle_time", 0.0},
+      {"publish_rate", 20.0}, {"stale_timeout", 0.2}, {"diagnostics_period", 0.1}}), chip);
+  exec_->add_node(node);
+  uint8_t level = 255;
+  std_msgs::msg::ColorRGBA color;
+  color.a = 5.0f;
+  auto ds = helper_->create_subscription<diagnostic_msgs::msg::DiagnosticArray>("/diagnostics", 10,
+      [&](diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr m) {level = m->status[0].level;});
+  auto cs = helper_->create_subscription<std_msgs::msg::ColorRGBA>("/tcs3200_node/color", 10,
+      [&](std_msgs::msg::ColorRGBA::ConstSharedPtr m) {color = *m;});
+  EXPECT_TRUE(spin_until([&] {return level == diagnostic_msgs::msg::DiagnosticStatus::ERROR;}, 3s));
+  EXPECT_TRUE(spin_until([&] {return color.a == 0.0f;}, 2s));   // dark: no colour invented
+  exec_->remove_node(node);
+  for (auto bad : std::vector<rclcpp::Parameter>{{"frequency_scaling", 50}, {"sample_duration", 0.0},
+      {"publish_rate", -1.0}}) {
+    EXPECT_THROW(Tcs3200Node(opts({{"mock_hardware", true}, bad})), std::invalid_argument)
+      << bad.get_name();
+  }
+  auto mock = std::make_shared<Tcs3200Node>(opts({{"mock_hardware", true}, {"sample_duration", 0.01},
+      {"settle_time", 0.0}}));
+  exec_->add_node(mock);
+  std::vector<int32_t> freqs;
+  auto fs = helper_->create_subscription<std_msgs::msg::Int32MultiArray>("/tcs3200_node/raw_frequencies", 10,
+      [&](std_msgs::msg::Int32MultiArray::ConstSharedPtr m) {freqs = m->data;});
+  EXPECT_TRUE(spin_until([&] {return freqs.size() == 4 && freqs[3] > 2000;}, 3s));
+  exec_->remove_node(mock);
+}
+
+TEST_F(Ros, WheelOdometryFromTwoEncoders)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<WheelOdometryNode>(opts({{"ticks_per_revolution", 400.0},
+      {"wheel_radius", 0.05}, {"wheel_separation", 0.2}, {"invert_right", true},
+      {"publish_rate", 50.0}, {"pull_up", false}}), chip);   // lines start low: state 00
+  exec_->add_node(node);
+  nav_msgs::msg::Odometry odom;
+  int n = 0;
+  auto os = helper_->create_subscription<nav_msgs::msg::Odometry>("/odom", 10,
+      [&](nav_msgs::msg::Odometry::ConstSharedPtr m) {odom = *m; ++n;});
+  // both wheels forward at 1000 counts/s (the right encoder is mounted mirrored: it counts down)
+  static const bool seq[4][2] = {{true, false}, {true, true}, {false, true}, {false, false}};
+  std::atomic<bool> run{true};
+  std::thread wheels([&] {
+      int64_t t = xpi_realtime::monotonic_ns();
+      for (int k = 0; run && k < 400; ++k) {
+        t += 1000000;
+        while (xpi_realtime::monotonic_ns() < t) {
+          std::this_thread::sleep_for(std::chrono::microseconds(100));
+        }
+        const bool * f = seq[k % 4];
+        const bool * r = seq[(2 - k % 4 + 4) % 4];   // the same cycle backwards from 00
+        chip->drive_at(17, f[0], t);
+        chip->drive_at(27, f[1], t);
+        chip->drive_at(22, r[0], t);
+        chip->drive_at(23, r[1], t);
+      }
+    });
+  // mid-run: the speed is the true one (1000 counts/s x 0.785 mm = 0.785 m/s), no aliasing
+  ASSERT_TRUE(spin_until([&] {return n > 12;}, 3s));
+  const double mpt = 2 * M_PI * 0.05 / 400;
+  EXPECT_NEAR(odom.twist.twist.linear.x, 1000 * mpt, 1000 * mpt * 0.02);
+  EXPECT_NEAR(odom.twist.twist.angular.z, 0.0, 0.05);
+  wheels.join();
+  ASSERT_TRUE(spin_until([&] {return node->count(0) == 400 && node->count(1) == 400;}, 2s));
+  ASSERT_TRUE(spin_until([&] {return std::abs(odom.pose.pose.position.x - 400 * mpt) < 1e-9;}, 2s));
+  EXPECT_NEAR(odom.pose.pose.position.y, 0.0, 1e-9);
+  EXPECT_EQ(odom.header.frame_id, "odom");
+  EXPECT_EQ(odom.child_frame_id, "base_link");
+  run = false;
+  exec_->remove_node(node);
+}
+
+TEST_F(Ros, WheelOdometryMockAndParameters)
+{
+  auto node = std::make_shared<WheelOdometryNode>(opts({{"mock_hardware", true}, {"publish_tf", false}}));
+  exec_->add_node(node);
+  nav_msgs::msg::Odometry odom;
+  auto os = helper_->create_subscription<nav_msgs::msg::Odometry>("/odom", 10,
+      [&](nav_msgs::msg::Odometry::ConstSharedPtr m) {odom = *m;});
+  EXPECT_TRUE(spin_until([&] {return odom.pose.pose.position.x > 0.01 && odom.twist.twist.angular.z < 0.0;}, 3s));
+  exec_->remove_node(node);
+  for (auto bad : std::vector<rclcpp::Parameter>{{"wheel_radius", 0.0}, {"ticks_per_revolution", -1.0},
+      {"publish_rate", 0.0}, {"wheel_separation", 0.0}}) {
+    EXPECT_THROW(WheelOdometryNode(opts({{"mock_hardware", true}, bad})), std::invalid_argument)
+      << bad.get_name();
+  }
+}
+
 TEST_F(Ros, MissingHardwareIsFatal)
 {
   // No mock, no injected chip, and no such GPIO chip: refuse instead of inventing data.
   EXPECT_THROW(RotaryEncoderNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(A4988DriverNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(L298StepperNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(Ld19Node(opts({{"port", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(Hx711Node(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(SonarNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(Tcs3200Node(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(WheelOdometryNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
 }
 
 TEST_F(Ros, Ld19MockPublishesFixedScans)
