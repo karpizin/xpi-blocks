@@ -1,4 +1,3 @@
-import time
 import random
 from .base import wheel, hsv_to_rgb
 
@@ -15,7 +14,7 @@ class RainbowEffectsMixin:
             self.set_pixel(i, wheel(idx))
 
     def effect_rainbow_breathe(self, speed=0.2):
-        hue = (time.time() * speed) % 1.0
+        hue = (self.t) % 1.0
         rgb = hsv_to_rgb(hue, 1.0, 1.0)
         self.fill(rgb)
 
@@ -35,8 +34,8 @@ class RainbowEffectsMixin:
             self.set_pixel(idx, (255, 255, 255))
 
     def effect_rainbow_strobe(self, speed=10.0):
-        if (time.time() * speed) % 2 < 0.5:
-            self.fill(wheel(int(time.time() * 50) & 255))
+        if (self.t) % 2 < 0.5:
+            self.fill(wheel(int(self.t * 50) & 255))
         else:
             self.fill((0, 0, 0))
 

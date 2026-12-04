@@ -108,7 +108,7 @@ def test_ws281x_strip_type(rgbw, order, expected):
 
 def make(ros, **params):
     from xpi_actuators.ws2812_driver_node import WS2812DriverNode
-    ros.OVERRIDES.update({'led_count': 4, **params})
+    ros.OVERRIDES.update({'led_count': 4, 'gamma': 1.0, **params})   # exact bytes: no gamma
     return WS2812DriverNode()
 
 

@@ -8,7 +8,7 @@ class ReactiveEffectsMixin:
             self.fill(color)
             self.beat_triggered = False # Reset flag
         else:
-            self.fade_to_black(int(10 * speed))
+            self.fade_to_black(int(10 * abs(speed)))
 
     def effect_reactive_random_color(self, speed=5.0):
         if self.beat_triggered:
@@ -16,7 +16,7 @@ class ReactiveEffectsMixin:
             self.fill(wheel(int(self.fade_val)))
             self.beat_triggered = False
         else:
-            self.fade_to_black(int(10 * speed))
+            self.fade_to_black(int(10 * abs(speed)))
 
     def effect_reactive_burst(self, color=(255, 0, 255), speed=1.0):
         # Explosion from center
@@ -34,7 +34,7 @@ class ReactiveEffectsMixin:
                 if mid - i >= 0:
                     self.set_pixel(mid - i, color)
             
-            self.step += 2 * speed # Explosion speed
+            self.step += 2 * abs(speed)  # explosion speed
             if self.step > mid + 1:
                 self.step = 0 # End explosion
 
@@ -60,4 +60,4 @@ class ReactiveEffectsMixin:
                 self.set_pixel(i, color)
         
         # Smooth gravity fall
-        self.fade_val = max(0, self.fade_val - 0.5 * speed)
+        self.fade_val = max(0, self.fade_val - 0.5 * abs(speed))

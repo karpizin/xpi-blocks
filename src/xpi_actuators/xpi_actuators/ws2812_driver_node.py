@@ -87,7 +87,14 @@ class WS2812DriverNode(Node):
 
         # 2. Effect Parameters (Initial State)
         self.declare_parameter('initial_effect', 'solid', ParameterDescriptor(description='Startup effect name'))
-        self.declare_parameter('initial_speed', 1.0, ParameterDescriptor(description='Effect speed'))
+        self.declare_parameter('initial_speed', 1.0, ParameterDescriptor(
+            description='Speed multiplier: 1.0 = the normal pace of the effect, 2.0 twice as fast'))
+        self.declare_parameter('brightness', 1.0, ParameterDescriptor(
+            description='0..1, perceived brightness (applied before gamma); ~/set_brightness at run time'))
+        self.declare_parameter('gamma', 2.2, ParameterDescriptor(
+            description='Gamma correction of the output (LEDs are linear, eyes are not); 1.0 = off'))
+        self.declare_parameter('transition_time', 0.3, ParameterDescriptor(
+            description='s: cross-fade between effects and brightness ramp; 0 = switch at once'))
         self.declare_parameter('initial_color', [0, 0, 0], ParameterDescriptor(description='Initial RGB color [0-255, 0-255, 0-255]'))
 
         # Read Params
@@ -140,6 +147,20 @@ class WS2812DriverNode(Node):
         if len(ic) != 3 or not all(isinstance(c, (int, float)) and math.isfinite(c) and 0 <= c <= 255 for c in ic):
             raise ValueError(f'initial_color must be [r, g, b] with values 0..255, not {ic}')
         self.current_color = tuple(int(c) for c in ic)
+        self.gamma = float(self.get_parameter('gamma').value)
+        if not (math.isfinite(self.gamma) and 0.2 <= self.gamma <= 5.0):
+            raise ValueError(f'gamma must be within 0.2..5 (1.0 = off), not {self.gamma}')
+        self.transition_time = float(self.get_parameter('transition_time').value)
+        if not (math.isfinite(self.transition_time) and self.transition_time >= 0):
+            raise ValueError(f'transition_time must be >= 0 s, not {self.transition_time}')
+        b = float(self.get_parameter('brightness').value)
+        if not (math.isfinite(b) and 0.0 <= b <= 1.0):
+            raise ValueError(f'brightness must be within 0..1, not {b}')
+        self.brightness = self.brightness_target = b
+        self._brightness_from, self._brightness_start = b, 0.0
+        self._lut, self._lut_key = None, None
+        self._fade_from, self._fade_start = None, 0.0     # cross-fade between effects
+        self._effect_frame = None                         # last frame of the effect (before output stage)
 
         # Initialize Logic
         self.effects_lib = LedEffects(self.led_count)
@@ -152,6 +173,8 @@ class WS2812DriverNode(Node):
         self.create_subscription(String, '~/set_effect', self.cb_set_effect, 10)
         self.create_subscription(Float32, '~/set_speed', self.cb_set_speed, 10)
         self.create_subscription(ColorRGBA, '~/set_color', self.cb_set_color, 10)
+        self.create_subscription(Float32, '~/set_brightness', self.cb_set_brightness, 10)
+        self.create_subscription(Float32, '~/set_level', self.cb_set_level, 10)
         
         # Matrix frames
         self.frame, self.frame_time = None, 0.0
@@ -194,6 +217,8 @@ class WS2812DriverNode(Node):
                                    f"(the names are on {self.effects_pub.topic_name})")
             return
         self.current_effect = msg.data
+        if self.transition_time > 0 and self._effect_frame is not None:
+            self._fade_from, self._fade_start = list(self._effect_frame), time.monotonic()
         # Effects share counters (step grows every frame). Without a reset a long-running
         # effect left a huge step behind, and the next one (meteor_rain shifts the strip
         # `step` times per frame) froze the node for seconds.
@@ -209,6 +234,51 @@ class WS2812DriverNode(Node):
             self.get_logger().warning(f'~/set_speed: {msg.data:g} limited to {MAX_SPEED:g}',
                                       throttle_duration_sec=5.0)
         self.effect_speed = max(-MAX_SPEED, min(MAX_SPEED, float(msg.data)))
+
+    def cb_set_brightness(self, msg):
+        """0..1 (perceived; clamped), ramped over transition_time."""
+        if not math.isfinite(msg.data):
+            self.get_logger().warning(f'~/set_brightness: {msg.data} ignored', throttle_duration_sec=5.0)
+            return
+        self._brightness_from, self._brightness_start = self.brightness, time.monotonic()
+        self.brightness_target = max(0.0, min(1.0, float(msg.data)))
+
+    def cb_set_level(self, msg):
+        """0..1 for the level effects (battery_charge)."""
+        if not math.isfinite(msg.data):
+            self.get_logger().warning(f'~/set_level: {msg.data} ignored', throttle_duration_sec=5.0)
+            return
+        self.effects_lib.level = max(0.0, min(1.0, float(msg.data)))
+
+    def _ramp(self, now):
+        """0..1 progress of a transition that started at `start` (smoothstep)."""
+        def k(start):
+            if self.transition_time <= 0:
+                return 1.0
+            x = min(1.0, max(0.0, (now - start) / self.transition_time))
+            return x * x * (3 - 2 * x)
+        return k
+
+    def _output_stage(self, pixels, now):
+        """Cross-fade from the previous effect, then brightness and gamma."""
+        k = self._ramp(now)
+        if self._fade_from is not None:
+            a = k(self._fade_start)
+            if a >= 1.0 or len(self._fade_from) != len(pixels):
+                self._fade_from = None
+            else:
+                pixels = [tuple(int(round(p0 + (p1 - p0) * a)) for p0, p1 in zip(old, new))
+                          for old, new in zip(self._fade_from, pixels)]
+        if self.brightness != self.brightness_target:
+            a = k(self._brightness_start)
+            self.brightness = self.brightness_target if a >= 1.0 else \
+                self._brightness_from + (self.brightness_target - self._brightness_from) * a
+        key = (round(self.brightness, 4), self.gamma)
+        if key != self._lut_key:
+            self._lut_key = key
+            self._lut = gamma_table(self.brightness, self.gamma)
+        lut = self._lut
+        return [(lut[r], lut[g], lut[b]) for r, g, b in pixels]
 
     def cb_set_color(self, msg):
         """The colour the effects use (r, g, b 0..1; outside that range is clamped). The effect
@@ -321,14 +391,17 @@ class WS2812DriverNode(Node):
         return True
 
     def update_loop(self):
+        now = time.monotonic()
         if self.matrix is not None and self._frame_active():
             pixels = self.frame
         else:
-            pixels = self.effects_lib.update(self.current_effect, self.current_color, self.effect_speed)
+            pixels = self.effects_lib.update(self.current_effect, self.current_color, self.effect_speed, now)
             if self.matrix is not None:      # effects run in reading order, not along the snake
                 rows = [pixels[y * self.matrix.width:(y + 1) * self.matrix.width]
                         for y in range(self.matrix.height)]
                 pixels = self.matrix.to_strip(rows)
+            self._effect_frame = pixels
+        pixels = self._output_stage(pixels, now)
         wanted = led_strips.estimate_current_ma(pixels, self.led_current, self.idle_current,
                                                  self.led_brightness)
         pixels, current = led_strips.limit_current(
@@ -350,6 +423,19 @@ class WS2812DriverNode(Node):
         except Exception as e:  # noqa: BLE001 - the strip is gone already; we are shutting down
             self.get_logger().debug(f'LED strip close: {e}')
         super().destroy_node()
+
+def gamma_table(brightness, gamma):
+    """256 output levels: value * brightness, then gamma (so brightness 0.5 looks half as bright
+    and a fade looks even down to black). A non-zero input never maps to 0 at full brightness."""
+    table = []
+    for v in range(256):
+        x = (v / 255.0) * brightness
+        out = int(round(255.0 * x ** gamma)) if x > 0 else 0
+        if v > 0 and brightness >= 1.0 and out == 0:
+            out = 1
+        table.append(out)
+    return table
+
 
 def main(args=None):
     return run_node(WS2812DriverNode, args)

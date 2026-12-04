@@ -1,14 +1,17 @@
-import time
 import math
 import random
 from .base import wheel
 
+BASE_BPM = 120.0
+
+
 class RhythmicEffectsMixin:
-    def _get_bpm_data(self, bpm):
-        if bpm <= 0:
-            bpm = 120
+    def _get_bpm_data(self, _speed=None):
+        # 120 BPM at speed 1.0: the speed multiplier scales the animation clock (self.t), so
+        # speed 0.75 = 90 BPM, 1.5 = 180 BPM
+        bpm = BASE_BPM
         beat_duration = 60.0 / bpm
-        current_time = time.time()
+        current_time = self.t
         # Progress within current beat (0.0 to 1.0)
         progress = (current_time % beat_duration) / beat_duration
         # Beat counter (for 4/4 time)
@@ -95,7 +98,7 @@ class RhythmicEffectsMixin:
         prog, beat_num = self._get_bpm_data(speed)
         if prog < 0.1:
             # New color every beat
-            self.fill(wheel((beat_num * 60 + int(time.time()*10)) & 255))
+            self.fill(wheel((beat_num * 60 + int(self.t * 10)) & 255))
         else:
             self.clear()
 

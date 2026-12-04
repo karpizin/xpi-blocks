@@ -6,6 +6,11 @@ This catalog details the visual behavior and parameter usage for each effect in 
 Send the **Effect ID** to the `~/set_effect` topic (String message).
 Adjust parameters via `~/set_speed` (Float32) and `~/set_color` (ColorRGBA).
 
+**Speed is a multiplier of the effect's clock**: `1.0` is the pace described in the tables below,
+`2.0` twice that, `0.5` half, `0` frozen, a negative value runs it backwards. The pace does not
+depend on the driver's `update_rate`. Where a row says "Frequency (Hz)" or "pixels per update",
+read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect time).
+
 ---
 
 ## 🟢 Group 1: Basic & Static
@@ -16,8 +21,8 @@ Adjust parameters via `~/set_speed` (Float32) and `~/set_color` (ColorRGBA).
 | `breathe` | Smoothly fades brightness up and down (Sinusoidal). | Frequency (Hz) of full cycle. | Sets the base color. | ✅ |
 | `strobe` | Fast, sharp flashes (10% duty cycle). | Frequency (Hz). Example: `10.0` | Sets the flash color. | ✅ |
 | `hyper_strobe` | Extremely fast, aggressive strobe (Epilepsy Warning!). | Frequency (Hz). | Sets the flash color. | ✅ |
-| `fade_in` | Smoothly transitions from Black to Color once. | Duration (s). | Target color. | ✅ |
-| `fade_out` | Smoothly transitions from Color to Black once. | Duration (s). | Starting color. | ✅ |
+| `fade_in` | Smoothly transitions from Black to Color once. | 1 s at speed 1.0 (duration = 1 s / speed). | Target color. | ✅ |
+| `fade_out` | Smoothly transitions from Color to Black once. | 1 s at speed 1.0 (duration = 1 s / speed). | Starting color. | ✅ |
 | `alternating` | Odd pixels are Color 1, Even are Black. Swaps positions. | Swap frequency (Hz). | Color 1. | ✅ |
 | `multi_blink` | Blinks Red, then Green, then Blue (or random sequence). | Frequency (Hz). | Ignored. | ❌ |
 | `flash` | Single flash then fade to black. Triggered once. | Fade speed. | Flash color. | ✅ |
@@ -89,7 +94,7 @@ Adjust parameters via `~/set_speed` (Float32) and `~/set_color` (ColorRGBA).
 | Effect ID | Visual Description | Speed Param | Color Param | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | `progress_bar` | Lights up a percentage of the strip (0 to 100%). | **Acts as Percentage!** (0.0 to 100.0). | Bar color. | ✅ |
-| `battery_charge` | `progress_bar` but changes color (Red < 20%, Yellow < 50%, Green > 50%). | **Acts as Percentage!** | Ignored. | ✅ |
+| `battery_charge` | `progress_bar` but changes color (Red < 20%, Yellow < 50%, Green > 50%). | Ignored: the level comes from `~/set_level` (0..1). | Ignored. | ✅ |
 | `loading_spinner` | A segment spins around (useful for Rings). | Spin speed. | Spinner color. | ✅ |
 | `pulse_indicator` | A specific pixel (e.g., #0) pulses to show "alive" status. | Pulse speed. | Indicator color. | ❌ |
 | `traffic_light` | Sets pixels to Red, Yellow, Green blocks. | Change speed (if animating). | Ignored. | ✅ |
@@ -166,30 +171,30 @@ Adjust parameters via `~/set_speed` (Float32) and `~/set_color` (ColorRGBA).
 | `deep_space` | Black void with occasional glowing nebulas. | Nebula evolution. | Ignored. | ✅ |
 
 ## 🥁 Group 11: Rhythmic & Music (BPM Sync)
-*Note: In this group, the **Speed** parameter acts as **BPM**.*
+*Note: 120 BPM at speed 1.0; BPM = 120 × speed (90 BPM: speed 0.75).*
 
-| Effect ID | Visual Description | Speed Param (BPM) | Color Param | Status |
+| Effect ID | Visual Description | Tempo | Color Param | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `beat_pulse` | Smooth breathing in sync with beat. | BPM. | Base color. | ✅ |
-| `beat_blink` | Hard on/off toggle on every beat. | BPM. | Base color. | ✅ |
-| `beat_strobe` | Very sharp flash on the beat. | BPM. | Flash color. | ✅ |
-| `rhythmic_chase` | Pattern shifts by 1 pixel every beat. | BPM. | Pattern color. | ✅ |
-| `bass_kick` | Red flash on beat 1, blue on others. | BPM. | Ignored. | ✅ |
-| `metronome` | Single pixel bounces left-to-right over 4 beats. | BPM. | Pixel color. | ✅ |
-| `center_out_beat` | Light expands from center on every beat. | BPM. | Color. | ✅ |
-| `rhythmic_rainbow` | Rainbow shifts in steps every beat. | BPM. | Ignored. | ✅ |
-| `side_to_side` | Block travels end-to-end every beat. | BPM. | Color. | ✅ |
-| `rhythmic_alternating` | Swaps odd/even pixels every beat. | BPM. | Color. | ✅ |
-| `disco_strobe` | Random color flash on every beat. | BPM. | Ignored. | ✅ |
-| `heartbeat_bpm` | Realistic ECG double-pulse. | BPM. | Line color. | ✅ |
-| `bpm_scanner` | Scanner hits the edge exactly on the beat. | BPM. | Scanner color. | ✅ |
-| `rhythmic_fade` | Lights up on beat and fades out until next. | BPM. | Color. | ✅ |
-| `energy_bar` | Fills up over a 4-beat measure. | BPM. | Color. | ✅ |
-| `rhythmic_glitter` | Burst of sparkles on every beat. | BPM. | Ignored. | ✅ |
-| `color_switch` | Changes whole strip to random color on beat. | BPM. | Ignored. | ✅ |
-| `bpm_snake` | Snake travels its length every beat. | BPM. | Color. | ✅ |
-| `vu_meter_beat` | Simulated VU level jump on every beat. | BPM. | Color. | ✅ |
-| `rhythmic_bounce` | Parabolic bounce hitting "floor" on beat. | BPM. | Color. | ✅ |
+| `beat_pulse` | Smooth breathing in sync with beat. | 120 BPM × speed. | Base color. | ✅ |
+| `beat_blink` | Hard on/off toggle on every beat. | 120 BPM × speed. | Base color. | ✅ |
+| `beat_strobe` | Very sharp flash on the beat. | 120 BPM × speed. | Flash color. | ✅ |
+| `rhythmic_chase` | Pattern shifts by 1 pixel every beat. | 120 BPM × speed. | Pattern color. | ✅ |
+| `bass_kick` | Red flash on beat 1, blue on others. | 120 BPM × speed. | Ignored. | ✅ |
+| `metronome` | Single pixel bounces left-to-right over 4 beats. | 120 BPM × speed. | Pixel color. | ✅ |
+| `center_out_beat` | Light expands from center on every beat. | 120 BPM × speed. | Color. | ✅ |
+| `rhythmic_rainbow` | Rainbow shifts in steps every beat. | 120 BPM × speed. | Ignored. | ✅ |
+| `side_to_side` | Block travels end-to-end every beat. | 120 BPM × speed. | Color. | ✅ |
+| `rhythmic_alternating` | Swaps odd/even pixels every beat. | 120 BPM × speed. | Color. | ✅ |
+| `disco_strobe` | Random color flash on every beat. | 120 BPM × speed. | Ignored. | ✅ |
+| `heartbeat_bpm` | Realistic ECG double-pulse. | 120 BPM × speed. | Line color. | ✅ |
+| `bpm_scanner` | Scanner hits the edge exactly on the beat. | 120 BPM × speed. | Scanner color. | ✅ |
+| `rhythmic_fade` | Lights up on beat and fades out until next. | 120 BPM × speed. | Color. | ✅ |
+| `energy_bar` | Fills up over a 4-beat measure. | 120 BPM × speed. | Color. | ✅ |
+| `rhythmic_glitter` | Burst of sparkles on every beat. | 120 BPM × speed. | Ignored. | ✅ |
+| `color_switch` | Changes whole strip to random color on beat. | 120 BPM × speed. | Ignored. | ✅ |
+| `bpm_snake` | Snake travels its length every beat. | 120 BPM × speed. | Color. | ✅ |
+| `vu_meter_beat` | Simulated VU level jump on every beat. | 120 BPM × speed. | Color. | ✅ |
+| `rhythmic_bounce` | Parabolic bounce hitting "floor" on beat. | 120 BPM × speed. | Color. | ✅ |
 
 ## 🎤 Group 12: Reactive (Audio Triggered)
 *Note: These effects require an active **Beat Detector Node** publishing to `/audio/beat`.*

@@ -1,12 +1,11 @@
 import random
-import time
 import math
 
 class SparkleEffectsMixin:
     def effect_sparkle(self, color=(255, 255, 255), speed=1.0):
         # speed: density of sparkles (0.1 to 10.0)
         self.fade_to_black(50)
-        if random.random() < (speed * 0.05):
+        if random.random() < (abs(speed) * 0.05):
             idx = random.randint(0, self.num_pixels - 1)
             self.set_pixel(idx, color)
 
@@ -14,14 +13,14 @@ class SparkleEffectsMixin:
         # color: background color
         # speed: frequency of white flashes
         self.fill(color)
-        if random.random() < (speed * 0.1):
+        if random.random() < (abs(speed) * 0.1):
             idx = random.randint(0, self.num_pixels - 1)
             self.set_pixel(idx, (255, 255, 255))
 
     def effect_fireflies(self, color=(200, 255, 0), speed=1.0):
         # color: fly color
         # speed: fade speed
-        self.fade_to_black(int(10 * speed))
+        self.fade_to_black(int(10 * abs(speed)))
         if random.random() < 0.05:
             idx = random.randint(0, self.num_pixels - 1)
             self.set_pixel(idx, color)
@@ -29,18 +28,18 @@ class SparkleEffectsMixin:
     def effect_lightning(self, color=(255, 255, 255), speed=1.0):
         # speed: intensity/frequency
         self.fade_to_black(100)
-        if random.random() < (0.02 * speed):
+        if random.random() < (0.02 * abs(speed)):
             # Flash the whole strip or large segments
             flash_color = tuple(int(c * random.random()) for c in color)
             self.fill(flash_color)
             # Occasional double strike
             if random.random() < 0.3:
-                self.last_update = time.time() # Hack to trigger logic if needed
+                pass   # (double strike: not implemented)
 
     def effect_twinkle(self, color=(255, 255, 255), speed=1.0):
         # Randomly change brightness of pixels
         for i in range(self.num_pixels):
-            if random.random() < (0.05 * speed):
+            if random.random() < (0.05 * abs(speed)):
                 r, g, b = color
                 factor = random.random()
                 self.set_pixel(i, (int(r*factor), int(g*factor), int(b*factor)))
@@ -50,7 +49,7 @@ class SparkleEffectsMixin:
         # Randomly change brightness of pixels with random colors
         from .base import wheel
         for i in range(self.num_pixels):
-            if random.random() < (0.05 * speed):
+            if random.random() < (0.05 * abs(speed)):
                 self.set_pixel(i, wheel(random.randint(0, 255)))
         self.fade_to_black(10)
 
@@ -65,7 +64,7 @@ class SparkleEffectsMixin:
                 self.pixels[i-1] = (0,0,0)
         
         # Randomly spawn a "drop" at the start
-        if random.random() < (0.1 * speed):
+        if random.random() < (0.1 * abs(speed)):
             self.set_pixel(0, color)
 
     def effect_meteor_rain(self, color=(255, 255, 255), speed=1.0):
@@ -83,19 +82,19 @@ class SparkleEffectsMixin:
                         self.pixels[i] = self.pixels[i-1]
                         self.pixels[i-1] = (0,0,0)
         
-        if random.random() < (0.05 * speed):
+        if random.random() < (0.05 * abs(speed)):
             self.set_pixel(0, color)
 
     def effect_storm(self, color=(20, 20, 50), speed=1.0):
         # color: background color (stormy blue/dark)
         # speed: overall storm activity
-        t = time.time() * speed
+        t = self.t
         # Pulsating background
         factor = (math.sin(t) * 0.2 + 0.3)
         self.fill(tuple(int(c * factor) for c in color))
         
         # Occasional lightning
-        if random.random() < (0.01 * speed):
+        if random.random() < (0.01 * abs(speed)):
             self.fill((255, 255, 255))
 
     def effect_snowfall(self, color=(255, 255, 255), speed=1.0):
@@ -114,5 +113,5 @@ class SparkleEffectsMixin:
             self.pixels[end_idx] = (max(0, r-5), max(0, g-5), max(0, b-5))
 
         # Spawn new snowflake at the top
-        if random.random() < (0.05 * speed):
+        if random.random() < (0.05 * abs(speed)):
             self.set_pixel(0, color)

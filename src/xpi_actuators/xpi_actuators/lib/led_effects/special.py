@@ -1,6 +1,5 @@
 import random
 import math
-import time
 
 class SpecialEffectsMixin:
     def effect_matrix(self, speed=1.0):
@@ -8,7 +7,7 @@ class SpecialEffectsMixin:
         self.fade_to_black(70) # Fast decay for "tail"
         for i in range(self.num_pixels):
             # Chance to spawn a "drop head"
-            if random.random() < (0.02 * speed):
+            if random.random() < (0.02 * abs(speed)):
                 self.set_pixel(i, (0, 255, 0)) # Bright green head
             
         # Optional: shift logic? Rain usually falls. 
@@ -21,7 +20,7 @@ class SpecialEffectsMixin:
 
     def effect_dna(self, speed=2.0):
         # Two intertwining sine waves
-        t = time.time() * speed
+        t = self.t
         self.clear()
         for i in range(self.num_pixels):
             # Wave 1 (Blue)
@@ -71,7 +70,7 @@ class SpecialEffectsMixin:
         # Flashes "XPI" in Morse: -..-  .--.  ..
         # Total duration based on speed
         pattern = [3,1,1,3, 0, 1,3,3,1, 0, 1,1] # 3=dash, 1=dot, 0=space
-        t = int(time.time() * 5 * speed) % (len(pattern) * 2)
+        t = int(self.t * 5) % (len(pattern) * 2)
         idx = t // 2
         if t % 2 == 0 and idx < len(pattern):
             if pattern[idx] > 0:
