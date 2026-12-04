@@ -50,7 +50,9 @@ This node controls addressable RGB LED strips (WS2812B, SK6812, etc.) and includ
 | :--- | :--- | :--- | :--- |
 | `~/set_effect` | `std_msgs/String` | Input | Set effect name (e.g., `blink`, `fire`, `rainbow_cycle`). An unknown name is refused with a warning; the current effect keeps running. |
 | `~/available_effects` | `std_msgs/String` (latched) | Output | JSON list of every effect name. |
-| `~/set_speed` | `std_msgs/Float32` | Input | Adjust effect speed (Hz or multiplier). Limited to ±1000; NaN / inf is ignored (logged). |
+| `~/set_speed` | `std_msgs/Float32` | Input | Speed multiplier: `1.0` = normal, `2.0` twice as fast, `0` frozen, negative = backwards. Limited to ±100; NaN / inf is ignored (logged). Independent of `update_rate`. |
+| `~/set_brightness` | `std_msgs/Float32` | Input | Perceived brightness 0..1, ramped over `transition_time`. |
+| `~/set_level` | `std_msgs/Float32` | Input | 0..1 for `battery_charge`. |
 | `~/set_color` | `std_msgs/ColorRGBA` | Input | Set base color for effects (Solid, Breathe, Wipe); r, g, b 0..1, clamped. A NaN / inf channel ignores the message (logged). |
 
 ### Parameters
@@ -58,7 +60,9 @@ This node controls addressable RGB LED strips (WS2812B, SK6812, etc.) and includ
 *   `led_pin` (int, default: `18`): GPIO pin.
 *   `led_brightness` (int, default: `255`): Global brightness (0-255).
 *   `initial_effect` (string, default: `solid`): Startup effect.
-*   `update_rate` (float, default: `30.0`): Refresh rate in Hz.
+*   `update_rate` (float, default: `30.0`): Refresh rate in Hz (smoothness; the pace follows the clock).
+*   `brightness` (float, default: `1.0`), `gamma` (float, default: `2.2`, `1.0` = off),
+    `transition_time` (float, default: `0.3` s): output stage, see [LED strips](../README.md).
 *   `beat_topic` (string, default: `/audio/beat`): Beat input for the music effects (`beat_detector_node`); `''` = none.
 
 Both launch files (`ws2812.launch.py`, `ws2812_driver.launch.py`) name the node `ws2812_strip_driver`.

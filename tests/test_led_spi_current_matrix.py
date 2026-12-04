@@ -119,7 +119,7 @@ def test_matrix_layout_known_positions():
 
 def make(ros, **params):
     from xpi_actuators.ws2812_driver_node import WS2812DriverNode
-    ros.OVERRIDES.update({'led_count': 4, 'beat_topic': '', **params})
+    ros.OVERRIDES.update({'led_count': 4, 'beat_topic': '', 'gamma': 1.0, **params})   # exact values: no gamma
     return WS2812DriverNode()
 
 

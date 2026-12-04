@@ -1,9 +1,8 @@
-import time
 
 class IndicationEffectsMixin:
     def effect_double_blink(self, color=(255, 100, 0), speed=1.0):
         # speed: cycle frequency
-        t = (time.time() * speed) % 2.0
+        t = (self.t) % 2.0
         if 0.0 < t < 0.2 or 0.4 < t < 0.6:
             self.fill(color)
         else:
@@ -14,7 +13,7 @@ class IndicationEffectsMixin:
         # O: - - - (3 long)
         # S: . . . (3 short)
         # Simple implementation using time phases
-        t = (time.time() * speed) % 6.0
+        t = (self.t) % 6.0
         self.clear()
         # S1
         if (0.0 < t < 0.3) or (0.6 < t < 0.9) or (1.2 < t < 1.5):
@@ -27,14 +26,14 @@ class IndicationEffectsMixin:
             self.fill(color)
 
     def effect_fast_blink(self, color=(255, 255, 255), speed=5.0):
-        if (time.time() * speed) % 1 < 0.5:
+        if (self.t) % 1 < 0.5:
             self.fill(color)
         else:
             self.clear()
             
     def effect_status_pulse(self, color=(0, 255, 0), speed=1.0):
         # Short blip every second
-        if (time.time() * speed) % 1.0 < 0.1:
+        if (self.t) % 1.0 < 0.1:
             self.fill(color)
         else:
             self.clear()

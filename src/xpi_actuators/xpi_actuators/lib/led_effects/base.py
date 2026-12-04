@@ -1,4 +1,3 @@
-import time
 
 def wheel(pos):
     """Generate rainbow colors across 0-255 positions."""
@@ -38,8 +37,10 @@ class EffectBase:
         self.num_pixels = num_pixels
         self.pixels = [(0, 0, 0)] * num_pixels
         self.step = 0
-        self.last_update = time.time()
-        
+        self.t = 0.0             # animation time (s), advanced by update() at `speed` x real time
+        self.last_update = 0.0   # self.t when the effect started
+        self.level = 1.0         # 0..1 for level effects (battery_charge)
+
         # State variables for effects
         self.pos = 0
         self.direction = 1
@@ -81,7 +82,8 @@ class EffectBase:
     def reset_state(self):
         """Call this when changing effects to clear internal counters."""
         self.step = 0
-        self.last_update = time.time()
+        self.t = 0.0
+        self.last_update = 0.0
         self.clear()
 
     def trigger_beat(self, intensity=1.0):

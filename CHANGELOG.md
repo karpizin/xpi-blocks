@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **LED effects run on a clock, speed is a multiplier** (WS2812 driver, `lib/led_effects`).
+  The pace no longer depends on `update_rate`: time-based effects read an animation clock, the
+  others (positions, fades, sparks, fire) advance in ticks of 1/30 s of effect time, so at
+  speed 1.0 they look as they did at the old default 30 fps; a higher `update_rate` is now
+  smoother instead of faster. `speed` is the same everywhere: a multiplier of that clock (0 =
+  frozen, negative = backwards), limited to +-100.
+  **Changed meaning:** the rhythmic effects are 120 BPM x speed (speed was the BPM);
+  `fade_in` / `fade_out` last 1 s / speed (speed was the duration); `battery_charge` takes its
+  level from the new `~/set_level` (0..1; speed was the percentage). `color_wipe`,
+  `reverse_wipe` and `wipe_random` no longer leave gaps at high speed.
+- WS2812 driver output stage: `gamma` (default 2.2; `1.0` = the previous look), perceived
+  `brightness` 0..1 and `~/set_brightness` (ramped), `transition_time` (default 0.3 s) cross-fade
+  between effects. `effect_names()` no longer lists the helper `names`.
 - `run_node`: a second Ctrl-C while a node shuts down is ignored. `ros2 launch` forwards the
   SIGINT the terminal already sent to every process, so each node got two, and the second raised
   KeyboardInterrupt inside `destroy_node` (a traceback per node, and a cleanup that could be
