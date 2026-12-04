@@ -7,6 +7,7 @@ C++ nodes for blocks where Python's timing is not good enough:
 | `rotary_encoder_node` | [Rotary encoder](../../blocks/inputs/rotary_encoder/README.md) | edge events with kernel timestamps, decoded in order; no lost counts |
 | `a4988_driver_node` | [A4988 / DRV8825](../../blocks/actuators/steppers/README.md) | real-time step thread, acceleration ramp |
 | `unipolar_stepper_node` | [ULN2003 / 28BYJ-48](../../blocks/actuators/steppers/README.md) | same |
+| `l298_stepper_node` | [L298 / L293 stepper](../../blocks/actuators/steppers/README.md) | same (was a Python thread with `time.sleep`) |
 | `ld19_node` | [LD19 lidar](../../blocks/sensors/lidar/ldrobot_ld19/README.md) | CRC, fixed-size scans, blocking serial reader |
 | `hx711_node` | [HX711 load cell](../../blocks/sensors/weight/hx711/README.md) | bit-banged clock with a 60 us limit: timed, disturbed readings rejected |
 

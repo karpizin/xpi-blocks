@@ -48,7 +48,6 @@ ODD_STRINGS = ('nan', 'inf', '-1', '1e309', ':', '0:', ':1', '0:1:2', '99:1', ' 
 CONFIGS = {
     'xpi_actuators.ht16k33_node': [dict(device=d) for d in (
         'bigseg7x4', 'seg14x4', 'matrix8x8', 'matrix16x8', 'matrix8x8x2', 'bargraph24')],
-    'xpi_actuators.l298_driver_node': [dict(driver_mode='dc_dual')],
     'xpi_actuators.tm1637_node': [dict(display_type='decimal')],
     'xpi_actuators.ws2812_driver_node': [dict(led_count=64, matrix_width=8, matrix_height=8),
                                          dict(strip_type='sk6812_rgbw'),

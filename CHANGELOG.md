@@ -13,6 +13,17 @@
   (latched JSON).
 - `xpi_commons.web_access`: the token / Origin / bind-address checks of web pages, shared by
   web_joystick and led_web_preview.
+
+- **L298 / L293 stepper in C++**: `l298_stepper_node` (xpi_realtime) replaces the stepper mode of
+  the Python `l298_driver_node`, which stepped from a Python thread with `time.sleep` (jitter,
+  no ramp). Same topics and parameter names; new: real-time step thread, acceleration ramp,
+  `wave` / `full` / `half` sequences, enable lines on only while moving, `~/position`.
+  `l298.launch.py driver_mode:=stepper` starts it under the old name. The Python node keeps the
+  DC mode; `driver_mode:=stepper` there now says where the stepper went. Fixed on the way:
+  `l298.launch.py driver_mode:=dc_dual` passed the PWM pins as the string `'None'`, which
+  failed on real hardware (mock mode only logged an error).
+- Stepper nodes (`a4988`, `unipolar`, `l298`): `cmd_timeout` stops continuous rotation when
+  `~/cmd_speed` goes silent; default 0.5 s for L298 (as the Python mode had), 0 (off) for the others.
 - **Bad-input test for every actuator** (`tests/test_actuator_inputs.py`): each subscription of
   each xpi_actuators / xpi_hci node, in each of its modes, gets NaN / inf, long strings and
   arrays and odd strings; no programming error may escape a callback, no NaN may be published,
