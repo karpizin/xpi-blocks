@@ -18,6 +18,42 @@ or mode selection.
 * Convert auxiliary channels into booleans or discrete states
 * Keep downstream control nodes independent from receiver protocol details
 
+## 🚀 Quick Start
+
+The receiver node publishes the sticks as `sensor_msgs/Joy` on its `~/joy`; point
+`input_joy_topic` at it (the launch files name the receivers `sbus_receiver`, `crsf_receiver`,
+`ppm_receiver`):
+
+```bash
+ros2 launch xpi_inputs sbus.launch.py
+ros2 run xpi_inputs rc_interpreter_node --ros-args \
+    -p input_joy_topic:=/sbus_receiver/joy -p ch_throttle:=2 -p ch_steering:=0 \
+    -p max_linear_speed:=0.5 -p switch_bindings:="['4:/rc/arm:Bool:0.5']"
+ros2 topic echo /cmd_vel/rc
+```
+The default `input_joy_topic` is `/sbus_receiver_node/joy` (the receiver started with `ros2 run`
+under its own node name).
+
+## 📡 Interface
+### Subscribers
+*   `input_joy_topic` (`sensor_msgs/Joy`): channels as `axes`, -1..1.
+
+### Publishers
+*   `cmd_vel/rc` (`geometry_msgs/Twist`): an input of [cmd_vel_mux](../../actuators/cmd_vel_mux/README.md)
+    (its priorities and the emergency stop apply).
+*   One topic per `switch_bindings` entry (`std_msgs/Bool` or `std_msgs/Int32`), published when
+    the switch changes.
+
+### Parameters
+*   `input_joy_topic` (string, default: `/sbus_receiver_node/joy`).
+*   `ch_throttle` (int, default: `2`), `ch_steering` (int, default: `0`): indices in `axes`
+    (CH3 and CH1 on most transmitters).
+*   `max_linear_speed` (float, default: `1.0`, m/s), `max_angular_speed` (float, default: `2.0`, rad/s).
+*   `expo_throttle` (float, default: `0.0`), `expo_steering` (float, default: `0.2`): 0 = linear,
+    1 = very soft around the centre.
+*   `switch_bindings` (string list, default: `[]`): `"channel:topic:Bool|Int32[:threshold]"`, e.g.
+    `"4:/rc/arm:Bool:0.5"`; the switch is on above the threshold (default 0.5).
+
 ## Implementation
 
 The current implementation lives in:

@@ -1,47 +1,53 @@
 # XPI-Blocks: Next Key Tasks
 
-This document outlines important tasks that require further attention or clarification before implementation.
+What is open, in order of importance. Done work is in the [CHANGELOG](../CHANGELOG.md).
 
-## 1. VLM Integration for Scene Understanding (COMPLETED)
+## 1. Hardware Verification
 
-**Task:** Develop examples demonstrating how to use Vision-Language Models (VLM) for scene understanding and intelligent actuator control.
+None of the nodes is checked on hardware by the test suite: the tests run in mock mode, on a
+fake GPIO chip and with stubbed libraries. A bench checklist and a script that starts a block and
+reports topic rates and diagnostics are the next step, first for:
 
-**Details:**
-*   **Scene Analysis:**
-    *   Implemented `VLMObserverNode` with trigger support.
-    *   Integrated VLM context into `MCPAgentNode`.
-*   **Actuator Control:**
-    *   Implemented "tool calling" mechanism where LLM can invoke ROS2 services/actions to control actuators.
-    *   Added `get_visual_update` tool to `MCPAgentNode`.
+*   **Timing-critical C++ nodes** (`xpi_realtime`): encoders, steppers, HX711, LD19.
+*   **The micro-ROS firmware** (`firmware/xpi_mcu`): every board builds in CI, none has run with an
+    agent in this project. One run on an ESP32 and one on a Pico: connection, motors and the
+    watchdog, the stop button, an LED effect.
+*   **Drivers written from datasheets alone:** VL53L5CX/L8CX, STCC4, BMV080 (Gravity),
+    BMI323 + BMM350, the MI48 thermal camera (CRC byte order), APA102/SK6812 strips, HT16K33.
+*   Pi 5 GPIO (lgpio), PCA9685 and the rover with its stop button.
 
-## 2. RC Mapper / Interpreter Node (COMPLETED)
+## 2. Executor Blocking
 
-**Task:** Create a ROS2 node that maps raw `sensor_msgs/Joy` input from RC receivers (SBUS, CRSF, PPM) into more semantic or device-specific commands.
+`hc12` (AT command, ~0.7 s) and `lte_modem` (AT exchange in a timer) sleep inside callbacks and
+stop their node's executor meanwhile. Move the AT exchange to a worker thread with a queue.
+`buzzer` should switch its PWM off when stopped in the middle of a melody.
 
-**Details:**
-*   Implemented `RCInterpreterNode` in `xpi_inputs`.
-*   Supports channel mapping, expo, deadzone, and switch bindings.
+## 3. Swarm Message Authentication
 
-## 3. Motion Control & Kinematics Library (PARTLY DONE)
+`swarm_controller` reacts to neighbour JSON from the mesh without checking who sent it; a forged
+message can make a robot back away. A shared-key HMAC (or a `trusted_ids` list) on the swarm
+messages closes it.
 
-**Task:** Provide a ROS2-integrated library for high-level robot motion control.
+## 4. Motion Control
 
-**Done:** `diff_drive_node` (Twist to wheel speeds, acceleration limit, timeout), `cmd_vel_mux_node`
-(priorities, emergency stop), hexapod IK and gaits, encoder and stepper nodes in C++.
+**Done:** `diff_drive_node`, `cmd_vel_mux_node` (priorities, emergency stop), wheel odometry,
+hexapod IK and gaits, encoder and stepper nodes in C++, motors on a microcontroller.
 
-**Open:**
-*   Omni-drive bases (diff-drive wheel odometry: `diff_drive_odometry_node`).
-*   Inverse kinematics for simple manipulators outside the hexapod.
+**Open:** omni-drive (mecanum) bases; inverse kinematics for simple arms outside the hexapod.
 
-## 4. Hardware Verification
+## 5. CI Time
 
-**Task:** None of the nodes has been checked on hardware by the test suite (mock mode only).
-A bench checklist and a script that starts a block and reports topic rates are the next step,
-first for Pi 5 GPIO (lgpio), the C++ real-time nodes, LD19, HX711, PCA9685 and the rover with its stop button.
-The drivers written from datasheets alone need it most: VL53L5CX/L8CX, STCC4, BMV080 (Gravity),
-BMI323 + BMM350, the MI48 thermal camera (CRC byte order), APA102/SK6812 strips and HT16K33.
+A full CI run takes about 40 minutes, most of it the firmware build for every board in one job.
+A build matrix per board, a path filter (firmware jobs only when `firmware/**` changes) and a
+checked micro-ROS library cache would cut it to a few minutes for most changes.
 
-## 5. New Hardware from the 2026 Survey
+## 6. LED Blocks
 
-**Task:** mmWave radars, Feetech bus servos, a 64x8 dToF LiDAR, HUSKYLENS 2 and LG290P RTK.
-The list and the reasons are in the [Device Roadmap](../ROADMAP.md#-high-priority-next-up).
+Ideas not built yet: MAX7219 images and faces, `led_bar` and `status_indicator` (TTL)
+refinements, effect segments, presets and playlists, a `~/set_state` service. Planned effects are
+the ❌ rows of the [Effects Catalog](../blocks/actuators/leds/ws2812_effects/EFFECTS_CATALOG.md).
+
+## 7. New Hardware
+
+Feetech bus servos, HUSKYLENS 2, LG290P RTK and Victron VE.Direct; the HLK-LD2461 radar needs
+Hi-Link's protocol document. The list and the reasons are in the [Device Roadmap](../ROADMAP.md#-high-priority-next-up).

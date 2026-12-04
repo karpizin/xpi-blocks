@@ -48,6 +48,15 @@
   `diff_drive_odometry`; the counts are on `~/left_ticks` / `~/right_ticks` instead of
   `/left_encoder/ticks`). `diff_drive_odometry_node` (Python) stays for counts from topics
   (xpi_mcu).
+
+- **Documentation refresh**: `NEXT_KEY_TASKS.md` rewritten as the open work (hardware checks incl.
+  the micro-ROS firmware, executor blocking, swarm message authentication, CI time, LED ideas);
+  `CAPABILITIES.md` and `BLOCKS_INDEX.md` describe the LED library (123 effects, 2D, smooth output)
+  and the microcontroller modules; the LED effects catalog lists exactly the implemented effects
+  (5 were missing, 2 marked done did not exist, 2 rows were merged into one line) with a test that
+  keeps it so; the WS2812 README's outdated checklist became a group table; MAX471 / KY-013:
+  working commands and the real topic names (`/analog_sensor_interpreter/...`); RC interpreter:
+  quick start, topics, parameters.
 - **Bad-input test for every actuator** (`tests/test_actuator_inputs.py`): each subscription of
   each xpi_actuators / xpi_hci node, in each of its modes, gets NaN / inf, long strings and
   arrays and odd strings; no programming error may escape a callback, no NaN may be published,

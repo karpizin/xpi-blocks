@@ -58,6 +58,7 @@ read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect ti
 | `pac_man` | A yellow dot chased by a ghost dot. | Speed. | Ignored. | ✅ |
 | `conveyor_belt` | Pattern shifts continuously. | Speed. | Pattern. | ✅ |
 | `marquee` | Theater style border lights effect. | Speed. | Color. | ✅ |
+| `juggle` | Eight coloured dots weaving back and forth, blending where they cross. | Weave speed. | Ignored. | ✅ |
 
 ## ✨ Group 4: Sparkles & Weather
 | Effect ID | Visual Description | Speed Param | Color Param | Status |
@@ -71,8 +72,9 @@ read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect ti
 | `twinkle_random` | `twinkle` with random colors. | Flicker speed. | Ignored. | ✅ |
 | `lightning` | Entire strip or large sections flash randomly like lightning storms. | Storm intensity. | Flash color (White/Purple). | ✅ |
 | `storm` | Dark pulsating background with occasional lightning flashes. | Pulse speed. | Background color. | ✅ |
-| `snowfall` | Pixels fall and "stack up" at the bottom of the strip. | Fall speed. | Snow color (White). | ✅ || `drizzle` | Fast, short, dim droplets falling. | Speed. | Color. | ❌ |
-| `confetti` | Random colored pixels appear and fade. | Density. | Ignored. | ❌ |
+| `snowfall` | Pixels fall and "stack up" at the bottom of the strip. | Fall speed. | Snow color (White). | ✅ |
+| `drizzle` | Fast, short, dim droplets falling. | Speed. | Color. | ❌ |
+| `confetti` | Random colored pixels appear and fade. | Density. | Ignored. | ✅ |
 | `popcorn` | Pixels "jump" up from bottom and fall back. | Gravity/Speed. | Color. | ❌ |
 | `explosion` | Bright flash in center expanding outwards and fading. | Expansion speed. | Explosion color. | ❌ |
 | `flicker` | Simulates a candle flame (randomized brightness of Red/Orange). | Wind/Flicker amount. | Flame color. | ❌ |
@@ -82,10 +84,13 @@ read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect ti
 | :--- | :--- | :--- | :--- | :--- |
 | `fire` | Realistic fire simulation (Heat map algorithm). Hot at bottom, cooling up. | Cooling rate / Sparking chance. | Ignored (Always Red/Orange/Yellow). | ✅ |
 | `blue_fire` | `fire` algorithm mapped to Blue/Cyan/White palette. | Cooling rate. | Ignored. | ✅ |
-| `ice_fire` | `fire` algorithm mapped to White/Blue palette. | Cooling rate. | Ignored. | ✅ |
+| `fire_blue` | Fire2012 with a blue gas-flame palette (blue / cyan). | Flame speed multiplier. | Ignored. | ✅ |
+| `fire_plasma` | Fire2012 in green / purple. | Flame speed multiplier. | Ignored. | ✅ |
+| `ice_fire` | `fire` algorithm mapped to White/Blue palette. | Cooling rate. | Ignored. | ❌ |
 | `fire_2012` | The classic Fire2012 flames (heat rises and cools along the strip). | Flame speed multiplier. Flame shape: driver parameters `fire_cooling` (55) / `fire_sparking` (120), 0..255, also at run time. | Ignored. | ✅ |
 | `lava` | Slowly morphing red/black blobs. | Flow speed. | Ignored. | ✅ |
-| `water` | Flowing waves of blue/aqua. | Flow speed. | Ignored. | ✅ || `ripple` | A wave (pulse) originates from center/random and spreads out. | Wave speed. | Water color. | ❌ |
+| `water` | Flowing waves of blue/aqua. | Flow speed. | Ignored. | ✅ |
+| `ripple` | A wave (pulse) originates from center/random and spreads out. | Wave speed. | Water color. | ❌ |
 | `plasma` | Psychedelic interference pattern of sine waves. | Animation speed. | Ignored. | ✅ |
 | `bubble` | Individual pixels "bubble" up from bottom to top. | Rise speed. | Bubble color. | ✅ |
 | `bouncing_balls` | Multiple dots falling and bouncing with gravity. | Gravity/Simulation speed. | Ball color. | ❌ |
@@ -94,8 +99,8 @@ read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect ti
 ## 📊 Group 6: Utility
 | Effect ID | Visual Description | Speed Param | Color Param | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `progress_bar` | Lights up a percentage of the strip (0 to 100%). | **Acts as Percentage!** (0.0 to 100.0). | Bar color. | ✅ |
-| `battery_charge` | `progress_bar` but changes color (Red < 20%, Yellow < 50%, Green > 50%). | Ignored: the level comes from `~/set_level` (0..1). | Ignored. | ✅ |
+| `progress_bar` | Lights up a percentage of the strip (0 to 100%); for now use `battery_charge` with `~/set_level`. | — | Bar color. | ❌ |
+| `battery_charge` | A level bar that changes color (Red < 20%, Yellow < 50%, Green > 50%). | Ignored: the level comes from `~/set_level` (0..1). | Ignored. | ✅ |
 | `loading_spinner` | A segment spins around (useful for Rings). | Spin speed. | Spinner color. | ✅ |
 | `pulse_indicator` | A specific pixel (e.g., #0) pulses to show "alive" status. | Pulse speed. | Indicator color. | ❌ |
 | `traffic_light` | Sets pixels to Red, Yellow, Green blocks. | Change speed (if animating). | Ignored. | ✅ |
@@ -119,6 +124,7 @@ read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect ti
 | `sunset` | Purple -> Red -> Orange -> Yellow. | Shift speed. | Ignored. | ✅ |
 | `zebra` | Black and White stripes. | Shift speed. | Ignored. | ❌ |
 | `party` | Random assortment of vibrant colors. | Shift speed. | Ignored. | ✅ |
+| `candy_cane` | Moving red and white stripes. | Shift speed. | Ignored. | ✅ |
 
 ## 📐 Group 8: Math & Audio
 | Effect ID | Visual Description | Speed Param | Color Param | Status |
@@ -141,7 +147,7 @@ read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect ti
 | `dna` | Two sine waves of different colors intertwining. | Rotation speed. | Colors. | ✅ |
 | `tetris` | Blocks fall and stack up. | Fall speed. | Block colors. | ❌ |
 | `radar` | (For Rings) A fading beam rotates like a radar sweep. | Sweep speed. | Beam color. | ✅ |
-| `clock` | (For Rings) Displays hours/minutes/seconds. | Ignored. | Hand colors. | ❌ |
+| `ring_clock` | (For Rings) Hours / minutes / seconds as hands. (`clock` is the digital matrix clock, group 14.) | Ignored. | Hand colors. | ❌ |
 | `morse_code` | Flashes "XPI" in Morse (standard timing: dash = 3 dots). | 0.2 s per dot at speed 1.0. | Flash color. | ✅ |
 | `tv_static` | Random black/white/gray noise. | Noise speed. | Ignored. | ✅ |
 | `fairy_dust` | Sparkles that leave a faint trail. | Speed. | Dust color. | ❌ |
@@ -166,6 +172,7 @@ read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect ti
 | `calm_ocean` | Slow morphing of blue and seafoam colors. | Morph speed. | Ignored. | ✅ |
 | `sunny_forest` | Green foliage with golden sunbeam glints. | Beam movement. | Ignored. | ✅ |
 | `aurora_borealis` | Dancing emerald, purple and blue waves. | Dancing speed. | Ignored. | ✅ |
+| `aurora_fast` | A faster, more turbulent aurora (solar storm). | Dancing speed. | Ignored. | ✅ |
 | `zen_pulse` | Ultra-slow breathing of warm white/amber. | Pulse speed. | Base color. | ✅ |
 | `morning_mist` | Drifting grey-blue and white misty clouds. | Drift speed. | Ignored. | ✅ |
 | `autumn_leaves` | Dark red carpet with occasional falling gold leaves. | Leaf frequency. | Ignored. | ✅ |
