@@ -107,7 +107,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[DS18B20 Temperature](../blocks/sensors/temperature/README.md)** - Waterproof 1-Wire temperature sensor.
 *   **[HR202 Humidity Sensor](../blocks/sensors/hr202/README.md)** - Low-cost analog resistive humidity sensor.
 *   **[KY-013 Thermistor](../blocks/sensors/ky013/README.md)** - Analog NTC thermistor module.
-*   **[HC-SR04 Sonar](../blocks/sensors/range/README.md)** - Ultrasonic distance measurement (GPIO).
+*   **[HC-SR04 Sonar](../blocks/sensors/range/README.md)** - Ultrasonic distance measurement (GPIO; C++, echo timed by the kernel).
 *   **[LDROBOT LD19 / D300](../blocks/sensors/lidar/ldrobot_ld19/README.md)** - 360° 2D LiDAR scanner for SLAM.
 *   **[DFRobot SEN0682 64×8 dToF](../blocks/sensors/lidar/dfrobot_sen0682/README.md)** - Solid-state LiDAR, 120°×20°, 0.1–5 m: point cloud, depth image, scan and nearest obstacle (UART).
 *   **[VL53L1X ToF Sensor](../blocks/sensors/range/vl53l1x/README.md)** - Precision laser distance measurement (I2C).

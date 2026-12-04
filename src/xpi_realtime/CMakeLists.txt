@@ -14,6 +14,7 @@ find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
+find_package(diagnostic_msgs REQUIRED)
 find_package(Threads REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GPIOD REQUIRED libgpiod)
@@ -26,6 +27,7 @@ add_library(xpi_realtime_core
   src/hx711.cpp
   src/realtime.cpp
   src/stepper.cpp
+  src/sonar.cpp
   src/gpio_fake.cpp
   src/gpio_gpiod.cpp
 )
@@ -49,11 +51,12 @@ add_library(xpi_realtime_nodes
   src/unipolar_stepper_node.cpp
   src/ld19_node.cpp
   src/hx711_node.cpp
+  src/sonar_node.cpp
 )
 target_link_libraries(xpi_realtime_nodes xpi_realtime_core)
-ament_target_dependencies(xpi_realtime_nodes rclcpp std_msgs sensor_msgs std_srvs)
+ament_target_dependencies(xpi_realtime_nodes rclcpp std_msgs sensor_msgs std_srvs diagnostic_msgs)
 
-set(NODES rotary_encoder_node a4988_driver_node unipolar_stepper_node ld19_node hx711_node)
+set(NODES rotary_encoder_node a4988_driver_node unipolar_stepper_node ld19_node hx711_node sonar_node)
 foreach(node ${NODES})
   add_executable(${node} src/${node}_main.cpp)
   target_link_libraries(${node} xpi_realtime_nodes)
@@ -74,6 +77,7 @@ if(BUILD_TESTING)
     test/test_ld19.cpp
     test/test_stepper.cpp
     test/test_hx711.cpp
+    test/test_sonar.cpp
     TIMEOUT 120)
   target_link_libraries(test_core xpi_realtime_core)
 
