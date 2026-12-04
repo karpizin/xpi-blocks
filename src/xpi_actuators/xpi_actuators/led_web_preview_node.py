@@ -28,6 +28,7 @@ from std_msgs.msg import ColorRGBA, Float32, Float32MultiArray, String, UInt8Mul
 
 from xpi_actuators.lib.led_effects import MAX_SPEED
 from xpi_actuators.lib.synthetic_audio import MAX_BPM, MIN_BPM, SyntheticAudio
+from xpi_commons.hardware import HardwareUnavailableError
 from xpi_commons.numeric import clamp_finite, finite_or_none
 from xpi_commons.run import run_node
 from xpi_commons.web_access import WebAccess
@@ -46,6 +47,12 @@ logging.getLogger('uvicorn').setLevel(logging.WARNING)
 class LedWebPreviewNode(Node):
     def __init__(self):
         super().__init__('led_web_preview_node')
+        try:
+            import fastapi, uvicorn  # noqa: F401, E401 - the web server
+        except ImportError as e:
+            msg = f'LED preview needs fastapi and uvicorn ({e}): pip install fastapi uvicorn'
+            self.get_logger().fatal(msg)
+            raise HardwareUnavailableError(msg) from e   # run_node: exit 1, already logged
         self.declare_parameter('host', '127.0.0.1')     # 0.0.0.0: open from a phone
         self.declare_parameter('port', 8081)
         self.declare_parameter('token', '')            # XPI_LED_PREVIEW_TOKEN wins; '' = random

@@ -340,3 +340,18 @@ def test_driver_state_reaches_the_page(ros, preview, driver):
     assert st['effect'] == 'rainbow_cycle' and st['brightness'] == 0.25
     sub(node, '/state').callback(String(data='[]'))       # junk from the topic: ignored
     assert node.info()['state']['effect'] == 'rainbow_cycle'
+
+
+def test_missing_web_server_is_a_clear_error(ros, monkeypatch):
+    import builtins
+    import xpi_actuators.led_web_preview_node as mod
+    from xpi_commons.hardware import HardwareUnavailableError
+    real = builtins.__import__
+
+    def no_fastapi(name, *a, **kw):
+        if name in ('fastapi', 'uvicorn'):
+            raise ImportError(f'No module named {name!r}')
+        return real(name, *a, **kw)
+    monkeypatch.setattr(builtins, '__import__', no_fastapi)
+    with pytest.raises(HardwareUnavailableError, match='pip install fastapi uvicorn'):
+        mod.LedWebPreviewNode()
