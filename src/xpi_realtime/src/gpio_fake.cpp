@@ -45,10 +45,11 @@ private:
 class FakeEdgeInput : public EdgeInput
 {
 public:
-  FakeEdgeInput(std::shared_ptr<FakeGpioChip> chip, std::vector<unsigned> offsets)
+  FakeEdgeInput(std::shared_ptr<FakeGpioChip> chip, std::vector<unsigned> offsets, Edge edge)
   : chip_(std::move(chip))
   {
     watcher_.offsets = std::move(offsets);
+    watcher_.edge = edge;
     std::lock_guard<std::mutex> lk(chip_->mu_);
     chip_->watchers_.push_back(&watcher_);
   }
@@ -112,7 +113,8 @@ void FakeGpioChip::on_output(std::function<void(unsigned, bool)> cb)
   on_output_ = std::move(cb);
 }
 
-std::unique_ptr<EdgeInput> FakeGpioChip::edges(const std::vector<unsigned> & offsets, Bias bias)
+std::unique_ptr<EdgeInput> FakeGpioChip::edges(
+  const std::vector<unsigned> & offsets, Bias bias, Edge edge)
 {
   {
     std::lock_guard<std::mutex> lk(mu_);
@@ -125,7 +127,7 @@ std::unique_ptr<EdgeInput> FakeGpioChip::edges(const std::vector<unsigned> & off
       }
     }
   }
-  return std::make_unique<FakeEdgeInput>(shared_from_this(), offsets);
+  return std::make_unique<FakeEdgeInput>(shared_from_this(), offsets, edge);
 }
 
 void FakeGpioChip::drive(unsigned offset, bool level)
@@ -143,7 +145,8 @@ void FakeGpioChip::drive_at(unsigned offset, bool level, int64_t timestamp_ns)
     levels_[offset] = level;
     const EdgeEvent ev{offset, level, timestamp_ns};
     for (Watcher * w : watchers_) {
-      if (std::find(w->offsets.begin(), w->offsets.end(), offset) != w->offsets.end()) {
+      const bool wanted = w->edge == Edge::kBoth || (w->edge == Edge::kRising) == level;
+      if (wanted && std::find(w->offsets.begin(), w->offsets.end(), offset) != w->offsets.end()) {
         w->queue.push_back(ev);
       }
     }

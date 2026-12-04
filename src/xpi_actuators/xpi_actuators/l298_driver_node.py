@@ -1,38 +1,39 @@
 from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor
-from std_msgs.msg import Int32, Float32
+from std_msgs.msg import Float32
 from gpiozero import DigitalOutputDevice, PWMOutputDevice, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 import os
-import threading
 
 from xpi_actuators.motor_safety import DEFAULT_CMD_TIMEOUT_S, CommandWatchdog, sanitize_speed
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
 
+STEPPER_MOVED = ("the L298 stepper mode is the C++ node l298_stepper_node (package xpi_realtime, "
+                 "real-time step thread): ros2 launch xpi_actuators l298.launch.py driver_mode:=stepper")
+
+
+def _optional_pin(value):
+    """An optional pin parameter: None, '', 'None' (what launch files pass) or -1 mean not wired."""
+    if value is None or (isinstance(value, str) and value.strip().lower() in ('', 'none')):
+        return None
+    pin = int(value)
+    return None if pin < 0 else pin
+
+
 class L298DriverNode(Node):
     """
-    ROS2 Node for controlling a bipolar stepper motor or two DC motors via L298/L293 driver.
-    Supports step control for stepper and speed/direction for DC motors.
+    Two DC motors on an L298 / L293 dual H-bridge: speed (PWM on ENA / ENB) and direction.
+
+    A bipolar stepper on the same chip is driven by the C++ node l298_stepper_node
+    (xpi_realtime); l298.launch.py starts the right one for driver_mode.
     """
 
     def __init__(self):
         super().__init__('l298_driver_node')
 
         # 1. Declare Parameters
-        self.declare_parameter('driver_mode', 'stepper') # 'stepper' or 'dc_dual'
-        
-        # Stepper mode pins (A4988 uses 2, L298 uses 4)
-        self.declare_parameter('stepper_in1_pin', 17) # GPIO BCM
-        self.declare_parameter('stepper_in2_pin', 27) # GPIO BCM
-        self.declare_parameter('stepper_in3_pin', 22) # GPIO BCM
-        self.declare_parameter('stepper_in4_pin', 23) # GPIO BCM
-        # Optional pins default to None; dynamic typing lets get_parameter() return None
-        # (a statically typed None parameter raises ParameterUninitializedException).
-        self.declare_parameter('stepper_enable_pin', None, ParameterDescriptor(dynamic_typing=True)) # Optional, for L298EN (active high)
-        self.declare_parameter('stepper_steps_per_revolution', 200) # For typical 1.8 degree stepper
-        self.declare_parameter('stepper_step_delay_s', 0.005) # Minimum delay in seconds between steps
-        self.declare_parameter('stepper_motor_max_rpm', 60) # For continuous speed calculation
+        self.declare_parameter('driver_mode', 'dc_dual')   # 'stepper' is l298_stepper_node (C++)
 
         # DC Dual Motor mode pins
         self.declare_parameter('motor_a_in1_pin', 17)
@@ -58,9 +59,6 @@ class L298DriverNode(Node):
             Device.pin_factory = MockFactory(pin_class=MockPWMPin)  # PWM-capable mock pins
 
         self.pins = [] # Store all GPIO devices
-        self.control_lock = threading.Lock()
-        self.stop_event = threading.Event()
-        self.motor_thread = None
 
         # Dead-man switch: publishers must stream commands; a silent channel is stopped.
         self.max_speed = sanitize_speed(self.get_parameter('max_speed').value)
@@ -68,7 +66,6 @@ class L298DriverNode(Node):
         self._stop_channel = {
             'motor_a': lambda: self._set_dc_motor_speed(self.motor_a_in1, self.motor_a_in2, self.motor_a_pwm, 0.0),
             'motor_b': lambda: self._set_dc_motor_speed(self.motor_b_in1, self.motor_b_in2, self.motor_b_pwm, 0.0),
-            'stepper_speed': lambda: self._stop_stepper_speed(),
         }
         if self.watchdog.enabled:
             self.create_timer(self.watchdog.check_period(), self._watchdog_tick)
@@ -76,68 +73,22 @@ class L298DriverNode(Node):
             self.get_logger().warn('L298: cmd_timeout <= 0, command watchdog DISABLED.')
 
         if self.driver_mode == 'stepper':
-            self._init_stepper_mode()
-        elif self.driver_mode == 'dc_dual':
-            self._init_dc_dual_mode()
-        else:
-            # used to call rclpy.shutdown() from inside the constructor
-            raise ValueError(f"driver_mode must be 'stepper' or 'dc_dual', not '{self.driver_mode}'")
+            raise ValueError(STEPPER_MOVED)
+        if self.driver_mode != 'dc_dual':
+            raise ValueError(f"driver_mode must be 'dc_dual' (or 'stepper' with l298_stepper_node), "
+                             f"not '{self.driver_mode}'")
+        self._init_dc_dual_mode()
         
         self.get_logger().info(f'L298: Subscribing to motor commands in {self.driver_mode} mode.')
-
-    def _init_stepper_mode(self):
-        self.stepper_in_pins = [
-            self.get_parameter('stepper_in1_pin').value,
-            self.get_parameter('stepper_in2_pin').value,
-            self.get_parameter('stepper_in3_pin').value,
-            self.get_parameter('stepper_in4_pin').value
-        ]
-        self.stepper_enable_pin = self.get_parameter('stepper_enable_pin').value
-        self.stepper_steps_per_revolution = self.get_parameter('stepper_steps_per_revolution').value
-        self.stepper_step_delay_s = self.get_parameter('stepper_step_delay_s').value
-        self.stepper_motor_max_rpm = self.get_parameter('stepper_motor_max_rpm').value
-
-        # Full step sequence for 4-phase bipolar/unipolar motor with L298
-        self.step_sequence = [
-            [1, 0, 1, 0], # A=on, B=on (simplified for 2 coils)
-            [0, 1, 1, 0],
-            [0, 1, 0, 1],
-            [1, 0, 0, 1]
-        ]
-        self.step_index = 0
-
-        try:
-            for pin in self.stepper_in_pins:
-                self.pins.append(DigitalOutputDevice(pin, initial_value=False))
-            self.stepper_enable_device = None
-            if self.stepper_enable_pin is not None:
-                self.stepper_enable_device = DigitalOutputDevice(self.stepper_enable_pin, initial_value=False) # Active high
-                self.pins.append(self.stepper_enable_device)    # on only while stepping
-            self.get_logger().info(f'L298 Stepper: Initialized on GPIOs {self.stepper_in_pins}.')
-        except Exception as e:
-            if not self.mock_mode:
-                hardware_unavailable(self, 'L298 GPIO', e)
-            self.get_logger().error(f'L298 Stepper: Failed to initialize GPIO: {e}.')
-            for pin in self.stepper_in_pins:
-                self.pins.append(MockDigitalOutputDevice(pin))
-            if self.stepper_enable_pin is not None:
-                self.stepper_enable_device = MockDigitalOutputDevice(self.stepper_enable_pin)
-                self.pins.append(self.stepper_enable_device)
-
-        self.target_steps = 0
-        self.current_speed_factor = 0.0 # -1.0 to 1.0 (relative to max RPM)
-
-        self.steps_sub = self.create_subscription(Int32, '~/cmd_steps', self.cmd_stepper_steps_callback, 10)
-        self.speed_sub = self.create_subscription(Float32, '~/cmd_speed', self.cmd_stepper_speed_callback, 10)
 
     def _init_dc_dual_mode(self):
         self.motor_a_in1_pin = self.get_parameter('motor_a_in1_pin').value
         self.motor_a_in2_pin = self.get_parameter('motor_a_in2_pin').value
-        self.motor_a_pwm_pin = self.get_parameter('motor_a_pwm_pin').value
+        self.motor_a_pwm_pin = _optional_pin(self.get_parameter('motor_a_pwm_pin').value)
         
         self.motor_b_in1_pin = self.get_parameter('motor_b_in1_pin').value
         self.motor_b_in2_pin = self.get_parameter('motor_b_in2_pin').value
-        self.motor_b_pwm_pin = self.get_parameter('motor_b_pwm_pin').value
+        self.motor_b_pwm_pin = _optional_pin(self.get_parameter('motor_b_pwm_pin').value)
 
         self.dc_pwm_frequency = self.get_parameter('dc_pwm_frequency').value
 
@@ -180,113 +131,6 @@ class L298DriverNode(Node):
         self.motor_a_sub = self.create_subscription(Float32, '~/motor_a/cmd_speed', self.cmd_motor_a_speed_callback, 10)
         self.motor_b_sub = self.create_subscription(Float32, '~/motor_b/cmd_speed', self.cmd_motor_b_speed_callback, 10)
 
-
-    def _set_stepper_pins(self, step):
-        """Sets the state of the motor driver pins according to the step sequence.
-        In mock mode the pins are gpiozero mock pins, so the state is visible to tests."""
-        for i in range(4):
-            if self.step_sequence[step][i] == 1:
-                self.pins[i].on()
-            else:
-                self.pins[i].off()
-
-    def _stop_stepper(self):
-        """Turns off all motor driver pins."""
-        if self.pins:
-            for i in range(4): # First four pins are for IN1-IN4
-                self.pins[i].off()
-            self.get_logger().debug("L298 Stepper: Motor stopped, all pins off.")
-
-    def _step_stepper(self, direction):
-        """Performs a single step in the given direction (the caller waits between steps)."""
-        if direction > 0: # Clockwise
-            self.step_index = (self.step_index + 1) % len(self.step_sequence)
-        else: # Counter-clockwise
-            self.step_index = (self.step_index - 1 + len(self.step_sequence)) % len(self.step_sequence)
-        self._set_stepper_pins(self.step_index)
-
-    def _calculate_stepper_delay(self, speed_factor: float) -> float:
-        """
-        Calculates the required delay between steps to achieve a target speed.
-        Speed factor is -1.0 to 1.0.
-        """
-        if speed_factor == 0.0:
-            return 0.0
-        
-        # Max steps per second at max RPM
-        max_steps_per_sec = (self.stepper_motor_max_rpm / 60.0) * self.stepper_steps_per_revolution
-        
-        # Target steps per second
-        target_steps_per_sec = abs(speed_factor) * max_steps_per_sec
-        
-        if target_steps_per_sec == 0:
-            return 0.0
-            
-        calculated_delay = 1.0 / target_steps_per_sec
-        return max(calculated_delay, self.stepper_step_delay_s)
-
-
-    def _stepper_control_thread(self):
-        """Thread for executing steps based on target_steps or current_speed_factor.
-
-        The wait between steps is the one for the commanded speed, and it happens outside the
-        lock. (It used to sleep the fixed minimum delay inside the lock, so every speed ran at
-        full speed and commands waited for the step.)
-        """
-        self.get_logger().info("L298 Stepper: Control thread started.")
-        enabled = False
-        while not self.stop_event.is_set():
-            delay = 0.0
-            with self.control_lock:
-                if self.target_steps != 0:
-                    direction = 1 if self.target_steps > 0 else -1
-                    delay = self._calculate_stepper_delay(1.0)          # discrete moves: full speed
-                    self.target_steps -= direction
-                elif self.current_speed_factor != 0.0:
-                    direction = 1 if self.current_speed_factor > 0 else -1
-                    delay = self._calculate_stepper_delay(self.current_speed_factor)
-                if delay > 0:
-                    if not enabled and self.stepper_enable_device:
-                        self.stepper_enable_device.on()
-                    enabled = True
-                    self._step_stepper(direction)
-                elif enabled:
-                    self._stop_stepper()                                   # idle: coils off
-                    if self.stepper_enable_device:
-                        self.stepper_enable_device.off()
-                    enabled = False
-            self.stop_event.wait(delay if delay > 0 else 0.01)
-
-        self.get_logger().info("L298 Stepper: Control thread stopped.")
-        self._stop_stepper()
-        if self.stepper_enable_device:
-            self.stepper_enable_device.off()
-
-
-    def cmd_stepper_steps_callback(self, msg: Int32):
-        with self.control_lock:
-            self.target_steps += msg.data
-            self.current_speed_factor = 0.0
-        self.get_logger().info(f'L298 Stepper: Received steps command: {msg.data}. Target steps: {self.target_steps}')
-        if not self.motor_thread or not self.motor_thread.is_alive():
-            self.motor_thread = threading.Thread(target=self._stepper_control_thread)
-            self.motor_thread.start()
-
-    def _stop_stepper_speed(self):
-        # Watchdog: drop continuous rotation; discrete ~/cmd_steps moves are not affected.
-        with self.control_lock:
-            self.current_speed_factor = 0.0
-
-    def cmd_stepper_speed_callback(self, msg: Float32):
-        speed = sanitize_speed(msg.data, self.max_speed)
-        self.watchdog.feed('stepper_speed', speed)
-        with self.control_lock:
-            self.current_speed_factor = speed
-            self.target_steps = 0
-        self.get_logger().info(f'L298 Stepper: Received speed command: {self.current_speed_factor}')
-        if not self.motor_thread or not self.motor_thread.is_alive():
-            self.motor_thread = threading.Thread(target=self._stepper_control_thread)
-            self.motor_thread.start()
 
     def _set_dc_motor_speed(self, in1_device, in2_device, pwm_device, speed: float):
         speed = sanitize_speed(speed, self.max_speed)  # clamp; NaN/inf -> stop
@@ -334,17 +178,8 @@ class L298DriverNode(Node):
 
 
     def destroy_node(self):
-        self.stop_event.set()
-        if self.motor_thread and self.motor_thread.is_alive():
-            self.motor_thread.join(timeout=1.0)
-        
-        if self.driver_mode == 'stepper':
-            self._stop_stepper()
-            if self.stepper_enable_device:
-                self.stepper_enable_device.off()
-        elif self.driver_mode == 'dc_dual':
-            self._set_dc_motor_speed(self.motor_a_in1, self.motor_a_in2, self.motor_a_pwm, 0)
-            self._set_dc_motor_speed(self.motor_b_in1, self.motor_b_in2, self.motor_b_pwm, 0)
+        self._set_dc_motor_speed(self.motor_a_in1, self.motor_a_in2, self.motor_a_pwm, 0)
+        self._set_dc_motor_speed(self.motor_b_in1, self.motor_b_in2, self.motor_b_pwm, 0)
         
         for pin_device in self.pins:
             pin_device.close()

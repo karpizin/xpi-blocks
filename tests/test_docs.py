@@ -260,7 +260,7 @@ def _code_topics(source):
     try:
         tree = ast.parse(source)
     except SyntaxError:                                 # C++
-        lits = re.findall(r'"(~/[\w/]+|/?\w+(?:/\w+)+)"', source)
+        lits = re.findall(r'"(~/[\w/]+|/\w+(?:/\w+)*|\w+(?:/\w+)+)"', source)   # "/diagnostics" too
         return [re.compile(re.escape(lit.lstrip('~').lstrip('/'))) for lit in lits]
     pats = []
     for n in ast.walk(tree):

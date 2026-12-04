@@ -1,11 +1,10 @@
-"""L298 / L293 driver: DC speed and direction, limits, watchdog, stop on exit; stepper steps,
-speed timing and the enable pin. Uses gpiozero mock pins, so the pin states are the real ones."""
+"""L298 / L293 driver: DC speed and direction, limits, watchdog, stop on exit. Uses gpiozero mock
+pins, so the pin states are the real ones. The stepper mode is the C++ l298_stepper_node
+(xpi_realtime, gtest in src/xpi_realtime/test)."""
 import math
-import threading
-import time
 
 import pytest
-from std_msgs.msg import Float32, Int32
+from std_msgs.msg import Float32
 
 from xpi_actuators import l298_driver_node as mod
 
@@ -111,93 +110,19 @@ def test_invalid_mode(make):
 
 
 # ---------------------------------------------------------------- stepper
-def coils(node):
-    return [int(p.value) for p in node.pins[:4]]
+def test_stepper_mode_points_to_the_cpp_node(make):
+    """The stepper mode moved to xpi_realtime l298_stepper_node (real-time step thread)."""
+    with pytest.raises(ValueError, match='l298_stepper_node'):
+        make(driver_mode='stepper')
 
 
-def pause(seconds):
-    threading.Event().wait(seconds)       # real time (the ros fixture may stub time.sleep)
-
-
-def wait_until(cond, timeout=2.0):
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        if cond():
-            return True
-        pause(0.002)
-    return False
-
-
-def test_stepper_delay_from_speed(make):
-    node = make(stepper_steps_per_revolution=200, stepper_motor_max_rpm=60, stepper_step_delay_s=0.002)
-    assert node._calculate_stepper_delay(1.0) == pytest.approx(1 / 200)       # 200 steps/s
-    assert node._calculate_stepper_delay(-0.25) == pytest.approx(1 / 50)
-    assert node._calculate_stepper_delay(0.0) == 0.0
-    node.stepper_motor_max_rpm = 6000
-    assert node._calculate_stepper_delay(1.0) == pytest.approx(0.002)        # minimum delay
-
-
-def test_stepper_full_step_sequence(make):
+def test_default_mode_is_dc(make):
     node = make()
-    seen = []
-    for direction in (1, 1, 1, 1, -1):
-        node._step_stepper(direction)
-        seen.append(coils(node))
-    # two-phase full step for IN1..IN4 = A+ A- B+ B-, and one step back
-    assert seen == [[0, 1, 1, 0], [0, 1, 0, 1], [1, 0, 0, 1], [1, 0, 1, 0], [1, 0, 0, 1]]
+    assert node.driver_mode == 'dc_dual'
 
 
-def test_stepper_moves_the_commanded_steps(make):
-    node = make(stepper_motor_max_rpm=600, stepper_step_delay_s=0.001, stepper_enable_pin=5)
-    steps = []
-    orig = node._step_stepper
-    node._step_stepper = lambda d: (steps.append(d), orig(d))
-    sub(node, '~/cmd_steps')(Int32(data=10))
-    assert wait_until(lambda: len(steps) == 10)
-    sub(node, '~/cmd_steps')(Int32(data=-3))
-    assert wait_until(lambda: len(steps) == 13)
-    pause(0.05)
-    assert steps == [1] * 10 + [-1] * 3
-    assert wait_until(lambda: coils(node) == [0, 0, 0, 0])                  # idle: coils off
-    assert wait_until(lambda: not node.stepper_enable_device.value)        # and driver disabled
-
-
-def test_stepper_speed_sets_the_step_rate(make):
-    """Half speed must step at half the rate (it used to run every speed at full speed)."""
-    node = make(stepper_steps_per_revolution=200, stepper_motor_max_rpm=60, stepper_step_delay_s=0.001)
-
-    def rate(speed):
-        times = []
-        orig = node._step_stepper
-        node._step_stepper = lambda d: (times.append(time.monotonic()), orig(d))
-        sub(node, '~/cmd_speed')(Float32(data=speed))
-        pause(0.4)
-        node._step_stepper = orig
-        sub(node, '~/cmd_speed')(Float32(data=0.0))
-        pause(0.05)
-        return (len(times) - 1) / (times[-1] - times[0])
-    full, half = rate(1.0), rate(0.5)
-    assert full == pytest.approx(200, rel=0.25)
-    assert half == pytest.approx(100, rel=0.25)
-
-
-def test_stepper_speed_watchdog(make):
-    node = make()
-    clock = [0.0]
-    node.watchdog._clock = lambda: clock[0]
-    sub(node, '~/cmd_speed')(Float32(data=0.5))
-    assert node.current_speed_factor == 0.5
-    clock[0] += 1.0
-    node._watchdog_tick()
-    assert node.current_speed_factor == 0.0
-
-
-def test_stepper_thread_stops_on_exit(ros):
-    ros.OVERRIDES.update(mock_hardware=True)
-    node = mod.L298DriverNode()
-    sub(node, '~/cmd_speed')(Float32(data=0.2))
-    thread = node.motor_thread
-    assert thread.is_alive()
-    node.destroy_node()
-    assert not thread.is_alive()
-    assert not any(t is thread for t in threading.enumerate())
+@pytest.mark.parametrize('value', [None, 'None', '', -1])
+def test_optional_pwm_pin_from_launch(make, value):
+    """l298.launch.py passes 'None' (a string) when no PWM pin is wired."""
+    node = make(driver_mode='dc_dual', motor_a_pwm_pin=value, motor_b_pwm_pin='12')
+    assert node.motor_a_pwm is None and node.motor_b_pwm is not None

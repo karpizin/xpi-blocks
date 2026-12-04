@@ -189,7 +189,14 @@ A4988 typically uses MS1, MS2, MS3 for 1, 1/2, 1/4, 1/8, 1/16 microstepping. DRV
 
 # L298 / L293 Stepper and Dual DC Motor Driver
 
-This block provides a ROS2 driver for controlling bipolar stepper motors or two DC motors using the versatile L298 or L293 motor driver boards. These drivers are capable of handling higher currents and voltages compared to some smaller alternatives, making them suitable for more powerful motors.
+This block drives a bipolar stepper motor or two DC motors with an L298 or L293 dual H-bridge board.
+These drivers are capable of handling higher currents and voltages compared to some smaller alternatives, making them suitable for more powerful motors.
+
+`l298.launch.py` starts the node for the mode, both under the name `l298_motor_driver`:
+*   **stepper**: `l298_stepper_node` (C++, package `xpi_realtime`): steps come from a real-time
+    thread with an acceleration ramp, like the A4988 and ULN2003 nodes above, instead of a Python
+    thread with `time.sleep`;
+*   **dc_dual**: `l298_driver_node` (Python).
 
 ## 📦 Bill of Materials
 *   Raspberry Pi
@@ -262,16 +269,31 @@ The interface varies based on `driver_mode` parameter.
 *   `~/motor_b/cmd_speed` (`std_msgs/Float32`): Speed command for Motor B.
     *   Value: `-1.0` (full reverse) to `1.0` (full forward), `0.0` (stop).
 
+### Stepper Mode Publishers
+*   `~/position` (`std_msgs/Int32`): steps counted since start.
+
 ### Parameters
-*   `driver_mode` (string, default: `stepper`): Choose 'stepper' or 'dc_dual'.
+*   `driver_mode` (string, launch argument, default: `stepper`): `stepper` or `dc_dual`. The Python
+    node itself only runs `dc_dual`.
 *   `mock_hardware` (bool, default: `false`): Run in mock mode.
 
-*   **Stepper Mode Specific Parameters:**
+*   **Stepper Mode Specific Parameters** (`l298_stepper_node`):
     *   `stepper_in1_pin`, `stepper_in2_pin`, `stepper_in3_pin`, `stepper_in4_pin` (int, defaults: `17, 27, 22, 23`): BCM GPIO pins for IN1-IN4.
-    *   `stepper_enable_pin` (int, default: `None`): Optional BCM GPIO pin for ENABLE (active high).
+    *   `stepper_enable_pin` (int, default: `-1`): ENA (active high), on only while the motor
+        moves; `-1` = jumpered on. `stepper_enable_b_pin` (int, default: `-1`): ENB if wired separately.
     *   `stepper_steps_per_revolution` (int, default: `200`): Full steps for a revolution.
     *   `stepper_step_delay_s` (float, default: `0.005`): Min delay between steps.
-    *   `stepper_motor_max_rpm` (int, default: `60`): Max RPM for speed calculation.
+    *   `stepper_motor_max_rpm` (float, default: `60.0`): speed of `cmd_speed` 1.0 and of `cmd_steps`.
+    *   `sequence` (string, default: `full`): `full` (both coils, most torque), `wave` (one coil,
+        less current and heat) or `half` (half steps: twice the steps per revolution, smoother).
+    *   `acceleration_rpm_per_s` (float, default: `120.0`): speed ramp, so the motor does not
+        stall or skip; `0` = change speed instantly (as the old Python mode did).
+    *   `release_when_idle` (bool, default: `true`): coils off when stopped. An L298 holding a
+        stepper gets hot; turn it off only when the load must be held.
+    *   `cmd_timeout` (float, default: `0.5`): continuous rotation stops when `~/cmd_speed` is
+        silent this long (`0` = off). Moves by `~/cmd_steps` are not affected.
+    *   `rt_priority` (int, default: `80`), `busy_wait_us` (float, default: `0.0`),
+        `publish_rate` (float, default: `10.0`), `gpio_chip` (string, default: `''`): as for the A4988 node.
 
 *   **Dual DC Motor Mode Specific Parameters:**
     *   `motor_a_in1_pin`, `motor_a_in2_pin` (int, defaults: `17, 27`): BCM GPIO pins for Motor A direction.

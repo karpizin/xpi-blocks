@@ -119,6 +119,58 @@ void UnipolarDriver::energize(bool on)
   apply();
 }
 
+// ---------------------------------------------------------------- dual H-bridge (L298, L293)
+
+HBridgeDriver::HBridgeDriver(
+  std::vector<std::unique_ptr<OutputLine>> inputs,
+  std::vector<std::unique_ptr<OutputLine>> enables, const std::string & sequence)
+: in_(std::move(inputs)), en_(std::move(enables))
+{
+  if (in_.size() != 4) {
+    throw std::invalid_argument("an H-bridge stepper needs 4 inputs (IN1..IN4)");
+  }
+  // A+ = IN1 high / IN2 low, A- = IN1 low / IN2 high; B likewise on IN3 / IN4.
+  if (sequence == "wave") {          // A+, B+, A-, B-
+    seq_ = {{1, 0, 0, 0}, {0, 0, 1, 0}, {0, 1, 0, 0}, {0, 0, 0, 1}};
+  } else if (sequence == "full") {   // A+B+, A-B+, A-B-, A+B-
+    seq_ = {{1, 0, 1, 0}, {0, 1, 1, 0}, {0, 1, 0, 1}, {1, 0, 0, 1}};
+  } else if (sequence == "half") {
+    seq_ = {{1, 0, 1, 0}, {0, 0, 1, 0}, {0, 1, 1, 0}, {0, 1, 0, 0},
+      {0, 1, 0, 1}, {0, 0, 0, 1}, {1, 0, 0, 1}, {1, 0, 0, 0}};
+  } else {
+    throw std::invalid_argument("sequence must be 'wave', 'full' or 'half', not '" + sequence + "'");
+  }
+  energize(false);
+}
+
+void HBridgeDriver::apply()
+{
+  for (size_t i = 0; i < 4; ++i) {
+    in_[i]->set(on_ && seq_[phase_][i]);
+  }
+}
+
+void HBridgeDriver::step(int direction)
+{
+  const int n = static_cast<int>(seq_.size());
+  phase_ = ((phase_ + (direction > 0 ? 1 : -1)) % n + n) % n;
+  apply();
+}
+
+void HBridgeDriver::energize(bool on)
+{
+  on_ = on;
+  if (!on) {
+    apply();                        // inputs low first: both bridge sides off
+  }
+  for (auto & e : en_) {
+    e->set(on);
+  }
+  if (on) {
+    apply();
+  }
+}
+
 // ---------------------------------------------------------------- engine
 
 StepperEngine::StepperEngine(std::shared_ptr<StepperDriver> driver, const StepperConfig & cfg)
