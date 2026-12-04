@@ -144,6 +144,8 @@ Connect the data input of your strip to a suitable GPIO pin on the Raspberry Pi 
     ```bash
     ros2 launch xpi_actuators ws2812.launch.py led_count:=30 led_pin:=18
     ```
+4.  **No strip yet?** Try every effect in the browser:
+    `ros2 launch xpi_actuators led_simulator.launch.py` ([LED simulator](led_web_preview/README.md)).
 
 ## 📡 Interface
 ### Subscribers
@@ -166,6 +168,13 @@ Connect the data input of your strip to a suitable GPIO pin on the Raspberry Pi 
 ### Publishers
 *   `~/available_effects` (`std_msgs/String`, latched): JSON list of the effect names.
 *   `~/current_ma` (`std_msgs/Float32`): estimated supply current, about once per second.
+*   `~/layout` (`std_msgs/String`, latched): JSON `{count, strip_type, rgbw, matrix, update_rate}`,
+    `matrix` = `{width, height, start, serpentine, vertical}` or `null`.
+*   `~/state` (`std_msgs/String`, latched, on every change): JSON `{effect, speed, color, brightness,
+    level, text}`.
+*   `~/pixels` (`std_msgs/UInt8MultiArray`, parameter `preview_topic`): what the LEDs show, `r, g, b`
+    bytes per LED in strip order (after brightness, gamma and the current limit), at `preview_rate`
+    and only while someone subscribes. Used by the [LED simulator](led_web_preview/README.md).
 
 Single pixels are not addressable over ROS: the node renders effects, or images on a matrix.
 
@@ -184,6 +193,8 @@ Single pixels are not addressable over ROS: the node renders effects, or images 
     `matrix_vertical` (bool, default: `false`): how the strip is folded.
 *   `frame_topic` (string, default: `~/set_frame`), `frame_timeout` (float, default: `2.0`): image input of a matrix.
 *   `text` (string, default: `''`): start text of `text_scroll`.
+*   `preview_topic` (string, default: `~/pixels`), `preview_rate` (float, default: `15.0`): frames
+    for the LED simulator; `''` = off.
 *   `spectrum_topic` (string, default: `/audio/spectrum`): spectrum for `equalizer`; `''` = none.
 *   `led_count` (int, default: `30`): Number of LEDs in your strip.
 *   `led_pin` (int, default: `18`): BCM GPIO pin. Recommended: `18` (PWM0) or `10` (PCM).
