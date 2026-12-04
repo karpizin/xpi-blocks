@@ -7,6 +7,16 @@ import time
 import re
 from xpi_commons.run import run_node
 
+# AT+CNSMOD? -> +CNSMOD: <n>,<stat> (SIM7500/SIM7600 AT manual): the radio technology in use
+NETWORK_MODES = {
+    1: '2G/GSM', 2: '2G/GPRS', 3: '2G/EDGE', 4: '3G/WCDMA', 5: '3G/HSDPA', 6: '3G/HSUPA',
+    7: '3G/HSPA', 8: '4G/LTE', 9: '3G/TD-SCDMA', 10: '3G/TD-HSDPA', 11: '3G/TD-HSUPA',
+    12: '3G/TD-HSPA', 13: 'CDMA', 14: 'EVDO', 15: 'CDMA/EVDO', 16: 'CDMA/LTE', 23: 'eHRPD',
+    24: 'CDMA/eHRPD',
+}
+PHONE_NUMBER = re.compile(r'^\+?[0-9]{3,20}$')
+MAX_SMS_TEXT = 160     # one text-mode SMS (GSM 7-bit)
+
 class LTEModemNode(Node):
     """
     ROS2 Node for SIM7600 series LTE Modems.
@@ -74,17 +84,27 @@ class LTEModemNode(Node):
         """Expects format: 'PHONE_NUMBER:MESSAGE'"""
         if not self.serial:
             return
+        parts = msg.data.split(':', 1)
+        if len(parts) < 2:
+            self.get_logger().warning("~/send_sms: expected 'PHONE_NUMBER:MESSAGE'")
+            return
+        number, content = parts[0].strip(), parts[1]
+        # The number goes inside an AT command: anything but digits could end the command and
+        # start another one ('"\rATD...'), so only + and digits pass.
+        if not PHONE_NUMBER.match(number):
+            self.get_logger().warning(f'~/send_sms: not a phone number: {number[:30]!r}')
+            return
+        # Ctrl+Z ends the text and ESC cancels it: control characters would cut the message
+        # short or send part of it as commands.
+        content = ''.join(c for c in content if c >= ' ' or c == '\n')[:MAX_SMS_TEXT]
         try:
-            parts = msg.data.split(':', 1)
-            if len(parts) < 2:
-                return
-            number, content = parts
             self.get_logger().info(f"Sending SMS to {number}...")
-            self.serial.write(f'AT+CMGS virtual "{number}"\r'.encode())
-            time.sleep(0.2)
-            self.serial.write(f'{content}\x1A'.encode()) # \x1A is CTRL+Z
+            # it was 'AT+CMGS virtual "<number>"', which the modem rejects: no SMS was ever sent
+            self.serial.write(f'AT+CMGS="{number}"\r'.encode())
+            time.sleep(0.2)                       # the modem answers with the '> ' prompt
+            self.serial.write(content.encode('ascii', errors='replace') + b'\x1a')
             self.get_logger().info("SMS sent command issued.")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - serial errors
             self.get_logger().error(f"Error sending SMS: {e}")
 
     def timer_callback(self):
@@ -100,15 +120,14 @@ class LTEModemNode(Node):
             # rssi 0 = -113dBm, 31 = -51dBm, 99 = unknown
             self.signal_pub.publish(Int32(data=rssi_val))
 
-        # 2. Network Type (AT+CNSMOD?)
-        # Returns +CNSMOD: <mode>,<stat>
+        # 2. Network Type (AT+CNSMOD?): +CNSMOD: <n>,<stat>, <stat> a number. The node looked
+        # for the text '4G' / '3G' / '2G' in it, so nothing was ever published.
         res = self._send_at("AT+CNSMOD?")
-        if "4G" in res:
-            self.network_pub.publish(String(data="4G/LTE"))
-        elif "3G" in res:
-            self.network_pub.publish(String(data="3G"))
-        elif "2G" in res:
-            self.network_pub.publish(String(data="2G/EDGE"))
+        match = re.search(r"\+CNSMOD:\s*\d+\s*,\s*(\d+)", res)
+        if match:
+            stat = int(match.group(1))
+            self.network_pub.publish(String(data=NETWORK_MODES.get(stat, 'no service' if stat == 0
+                                                                   else f'unknown ({stat})')))
 
         # 3. GPS Position (AT+CGPSINFO)
         if self.gps_enabled:

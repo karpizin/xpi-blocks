@@ -58,7 +58,10 @@ class AudioPatternAnalyzer(Node):
         if msg.data > self.threshold and not self.is_recording:
             if current_time - self.last_analysis_time > self.cooldown:
                 self.get_logger().info(f"Noise threshold exceeded ({msg.data:.1f} dB). Starting recording...")
-                threading.Thread(target=self.record_and_analyze).start()
+                # set here, not in the thread: the next dB message (10+ per second) came before
+                # the thread ran and started a second recording of the same sound
+                self.is_recording = True
+                threading.Thread(target=self.record_and_analyze, daemon=True).start()
 
     def record_and_analyze(self):
         """Records a snippet of audio and sends it to LLM."""

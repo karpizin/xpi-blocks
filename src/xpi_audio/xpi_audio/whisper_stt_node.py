@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 import numpy as np
@@ -49,40 +48,53 @@ class WhisperSttNode(Node):
         # 4. State
         self.audio_buffer = []
         self.is_recording = False
-        self.last_speech_time = time.time()
+        self.last_speech_time = time.monotonic()
         self.text_pub = self.create_publisher(String, '~/text', 10)
 
         # 5. Start Processing Thread
+        self._stop = threading.Event()
         self.thread = threading.Thread(target=self.audio_loop, daemon=True)
         self.thread.start()
         
         self.get_logger().info("Whisper STT Node ready. Listening...")
 
     def audio_loop(self):
-        while rclpy.ok():
+        while not self._stop.is_set():
             try:
                 data = self.stream.read(self.chunk, exception_on_overflow=False)
-                samples = np.frombuffer(data, dtype=np.float32)
-                energy = np.sqrt(np.mean(samples**2))
+            except Exception as e:  # noqa: BLE001 - device gone, stream closed
+                if self._stop.is_set():
+                    break
+                # used to loop at full speed, logging the same error thousands of times a second
+                self.get_logger().error(f"Audio capture error: {e}", throttle_duration_sec=5.0)
+                self._stop.wait(0.5)
+                continue
+            try:
+                self.handle_chunk(np.frombuffer(data, dtype=np.float32))
+            except Exception as e:  # noqa: BLE001 - a failed transcription must not stop listening
+                self.get_logger().error(f"Transcription error: {e}", throttle_duration_sec=5.0)
+                self.is_recording = False
+                self.audio_buffer = []
 
-                if energy > self.energy_threshold:
-                    if not self.is_recording:
-                        self.get_logger().info("Speech detected...")
-                        self.is_recording = True
-                    self.audio_buffer.append(samples)
-                    self.last_speech_time = time.time()
-                elif self.is_recording:
-                    # Silence detected while recording
-                    self.audio_buffer.append(samples)
-                    if (time.time() - self.last_speech_time) > self.silence_limit:
-                        # End of segment reached
-                        self.get_logger().info("End of speech. Transcribing...")
-                        self.process_segment()
-                        self.is_recording = False
-                        self.audio_buffer = []
-                
-            except Exception as e:
-                self.get_logger().error(f"Audio capture error: {e}")
+    def handle_chunk(self, samples, now=None):
+        """One chunk of audio: collect speech, transcribe after silence_duration of quiet."""
+        now = time.monotonic() if now is None else now
+        energy = float(np.sqrt(np.mean(samples ** 2))) if len(samples) else 0.0
+        if energy > self.energy_threshold:
+            if not self.is_recording:
+                self.get_logger().info("Speech detected...")
+                self.is_recording = True
+            self.audio_buffer.append(samples)
+            self.last_speech_time = now
+        elif self.is_recording:
+            # Silence detected while recording
+            self.audio_buffer.append(samples)
+            if (now - self.last_speech_time) > self.silence_limit:
+                # End of segment reached
+                self.get_logger().info("End of speech. Transcribing...")
+                self.process_segment()
+                self.is_recording = False
+                self.audio_buffer = []
 
     def process_segment(self):
         if not self.audio_buffer:
@@ -106,10 +118,14 @@ class WhisperSttNode(Node):
             self.text_pub.publish(msg)
 
     def destroy_node(self):
-        self.stream.stop_stream()
-        self.stream.close()
-        self.p.terminate()
-        super().destroy_node()
+        self._stop.set()
+        try:
+            self.stream.stop_stream()   # also ends a blocking read
+            self.stream.close()
+        finally:
+            self.thread.join(timeout=2.0)
+            self.p.terminate()
+            super().destroy_node()
 
 def main(args=None):
     return run_node(WhisperSttNode, args)

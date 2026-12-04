@@ -53,6 +53,7 @@ class YamnetNode(SensorNode):
         self.raw_pub = self.create_publisher(String, '~/raw_detections', 10)
 
         # Audio Stream
+        self.stream = None
         self.fs = 16000 # YAMNet expects 16kHz
         self.block_size = 15600 # Approx 0.975s required by YAMNet
         
@@ -94,6 +95,8 @@ class YamnetNode(SensorNode):
         results = []
         
         for idx in top_indices:
+            if idx >= len(self.classes):     # a class map shorter than the model's output
+                continue
             if scores[idx] > self.threshold:
                 results.append({
                     "class": self.classes[idx],
@@ -114,7 +117,8 @@ class YamnetNode(SensorNode):
             self.get_logger().debug(f"Detected: {results[0]['class']} ({results[0]['score']:.2f})")
 
 def main(args=None):
-    return run_node(YamnetNode, args, cleanup=lambda node: node.stream.stop())
+    # the stream is None when the audio device could not be opened
+    return run_node(YamnetNode, args, cleanup=lambda node: node.stream and node.stream.stop())
 
 if __name__ == '__main__':
     main()
