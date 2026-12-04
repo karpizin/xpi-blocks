@@ -64,7 +64,6 @@ setup(
             'sgp30_node = xpi_sensors.sgp30_node:main',
             'shift_register_165_node = xpi_sensors.shift_register_165_node:main',
             'sht3x_node = xpi_sensors.sht3x_node:main',
-            'sonar_node = xpi_sensors.sonar_node:main',
             'sw6106_node = xpi_sensors.sw6106_node:main',
             'tcs34725_node = xpi_sensors.tcs34725_node:main',
             'tf_lidar_node = xpi_sensors.tf_serial_node:main',

@@ -27,6 +27,7 @@ add_library(xpi_realtime_core
   src/hx711.cpp
   src/realtime.cpp
   src/stepper.cpp
+  src/sonar.cpp
   src/frequency.cpp
   src/gpio_fake.cpp
   src/gpio_gpiod.cpp
@@ -49,14 +50,16 @@ add_library(xpi_realtime_nodes
   src/stepper_node_base.cpp
   src/a4988_driver_node.cpp
   src/unipolar_stepper_node.cpp
+  src/l298_stepper_node.cpp
   src/ld19_node.cpp
   src/hx711_node.cpp
+  src/sonar_node.cpp
   src/tcs3200_node.cpp
 )
 target_link_libraries(xpi_realtime_nodes xpi_realtime_core)
 ament_target_dependencies(xpi_realtime_nodes rclcpp std_msgs sensor_msgs std_srvs diagnostic_msgs)
 
-set(NODES rotary_encoder_node a4988_driver_node unipolar_stepper_node ld19_node hx711_node tcs3200_node)
+set(NODES rotary_encoder_node a4988_driver_node unipolar_stepper_node l298_stepper_node ld19_node hx711_node sonar_node tcs3200_node)
 foreach(node ${NODES})
   add_executable(${node} src/${node}_main.cpp)
   target_link_libraries(${node} xpi_realtime_nodes)
@@ -77,6 +80,7 @@ if(BUILD_TESTING)
     test/test_ld19.cpp
     test/test_stepper.cpp
     test/test_hx711.cpp
+    test/test_sonar.cpp
     test/test_frequency.cpp
     TIMEOUT 120)
   target_link_libraries(test_core xpi_realtime_core)

@@ -51,7 +51,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **Hi-Link mmWave Radars LD2450 / LD6004 (people positions, stop signal)** -> `xpi_sensors/mmwave_radar_node`
 
 ### Sensors (Motion, Distance & Lidar)
-*   **Ultrasonic HC-SR04 / JSN-SR04T (GPIO)** -> `xpi_sensors/sonar_node`
+*   **Ultrasonic HC-SR04 / JSN-SR04T (GPIO)** -> `xpi_realtime/sonar_node` (C++)
 *   **MPU6050 / MPU9250 (6/9-DOF IMU)** -> `xpi_sensors/mpu6050`
 *   **Bosch BNO055 Absolute Orientation** -> `xpi_sensors/bno055_node`
 *   **Bosch BMI323 IMU + BMM350 Magnetometer** -> `xpi_sensors/bmi323_node`

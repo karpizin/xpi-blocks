@@ -3,7 +3,7 @@
 This block demonstrates how to use a Large Language Model (LLM) to analyze a stream of sonar data and identify simple patterns (e.g., fixed object, object appeared/disappeared, repeating movements). It supports various LLM providers, including Google Gemini, OpenRouter, and local Ollama models.
 
 ## 📦 Bill of Materials
-*   Raspberry Pi with a running `xpi_sensors/sonar_node`.
+*   Raspberry Pi with a running `sonar_node` (`ros2 launch xpi_sensors sonar.launch.py`).
 *   Internet connection (for cloud LLMs like Gemini/OpenRouter) OR a local Ollama server running a compatible model (e.g., `ollama run llama2`).
 *   An API key for cloud LLM providers.
 
