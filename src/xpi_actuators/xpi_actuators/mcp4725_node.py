@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from rclpy.node import Node
 from std_msgs.msg import Float32
+from xpi_commons.numeric import clamp_finite
 from xpi_commons.run import run_node
 
 from xpi_commons.hardware import hardware_unavailable
@@ -53,16 +54,27 @@ class MCP4725Node(Node):
 
     def cmd_callback(self, msg):
         """Sets DAC output based on 0.0 to 1.0 scale"""
-        val = max(0.0, min(1.0, msg.data))
+        val = clamp_finite(msg.data, 0.0, 1.0)
+        if val is None:
+            self._reject(msg.data, 'cmd_normalized')
+            return
         # 12-bit resolution = 0 to 4095
         raw_value = int(val * 4095)
         self._set_dac(raw_value)
 
     def voltage_callback(self, msg):
         """Sets DAC output based on target voltage"""
-        val = max(0.0, min(self.vcc, msg.data))
+        val = clamp_finite(msg.data, 0.0, self.vcc)
+        if val is None:
+            self._reject(msg.data, 'cmd_voltage')
+            return
         raw_value = int((val / self.vcc) * 4095)
         self._set_dac(raw_value)
+
+    def _reject(self, value, topic):
+        """A non-finite command is dropped: the output keeps its last good value."""
+        self.get_logger().warning(f'MCP4725: ignoring non-finite ~/{topic} value {value}',
+                                  throttle_duration_sec=5.0)
 
     def _set_dac(self, raw_value):
         try:
