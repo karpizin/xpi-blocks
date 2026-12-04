@@ -1,7 +1,9 @@
 """Audio nodes with heavy ML models and a microphone, on fakes: yamnet_node (TFLite),
 whisper_stt_node (faster-whisper, PyAudio), audio_analyzer_node (sounddevice + an LLM)."""
+import hashlib
 import json
 import sys
+import zipfile
 import threading
 import time
 import types
@@ -63,6 +65,21 @@ class FakeInputStream:
         self.stopped = True
 
 
+LABELS = ['Speech', 'Dog', 'Bark', 'Music']
+
+
+def model_bytes(labels=LABELS):
+    """A stand-in .tflite: some bytes with the label list packed as TFLite metadata does
+    (a zip at the end of the file)."""
+    import io
+    buf = io.BytesIO()
+    buf.write(b'\x1c\x00\x00\x00TFL3' + b'\x00' * 64)
+    with zipfile.ZipFile(buf, 'a') as z:
+        if labels is not None:
+            z.writestr('yamnet_label_list.txt', '\n'.join(labels) + '\n')
+    return buf.getvalue()
+
+
 @pytest.fixture
 def yamnet(ros, monkeypatch, tmp_path):
     tflite = types.ModuleType('tflite_runtime')
@@ -77,14 +94,13 @@ def yamnet(ros, monkeypatch, tmp_path):
     downloads = []
     monkeypatch.setattr(mod.urllib.request, 'urlretrieve', lambda url, path: downloads.append(url))
     model = tmp_path / 'yamnet.tflite'
-    model.write_bytes(b'model')
-    (tmp_path / 'yamnet_class_map.csv').write_text(
-        'index,mid,display_name\n0,/m/09x0r,Speech\n1,/m/05tny_,Dog\n2,/m/0bt9lr,Bark\n3,/m/04rlf,Music\n')
+    model.write_bytes(model_bytes())
     FakeInputStream.fail = False
     FakeInterpreter.created.clear()
 
     def make(**params):
-        ros.OVERRIDES.update(dict(model_path=str(model)), **params)
+        ros.OVERRIDES.update(dict(model_path=str(model), model_sha256=hashlib.sha256(
+            model.read_bytes()).hexdigest() if model.exists() else ''), **params)
         return mod, mod.YamnetNode(), downloads
     return make
 
@@ -115,20 +131,62 @@ def test_yamnet_class_map_shorter_than_the_model(yamnet):
     assert pub(node, '/detections').messages[-1].data == 'Speech'
 
 
-def test_yamnet_downloads_only_what_is_missing(yamnet, tmp_path, monkeypatch):
-    labels = (tmp_path / 'yamnet_class_map.csv').read_text()
-    (tmp_path / 'yamnet_class_map.csv').unlink()
+def test_yamnet_official_model_by_default():
+    import xpi_sensors.yamnet_node as mod
+    assert mod.MODEL_URL.startswith('https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/')
+    assert '/1/' in mod.MODEL_URL                      # a pinned version, not 'latest'
+    assert len(mod.MODEL_SHA256) == 64 and int(mod.MODEL_SHA256, 16) >= 0
+
+
+def test_yamnet_labels_come_from_the_model(yamnet):
+    _, node, downloads = yamnet()
+    assert node.classes == LABELS and downloads == []
+
+
+def test_yamnet_own_model_with_a_class_map(yamnet, tmp_path):
+    (tmp_path / 'yamnet.tflite').write_bytes(model_bytes(labels=None))
+    (tmp_path / 'yamnet_class_map.csv').write_text('index,mid,display_name\n0,/m/a,Siren\n1,/m/b,Cat\n')
+    _, node, _ = yamnet(model_sha256='')
+    assert node.classes == ['Siren', 'Cat']
+
+
+def test_yamnet_own_model_without_labels(yamnet, tmp_path):
+    (tmp_path / 'yamnet.tflite').write_bytes(model_bytes(labels=None))
+    with pytest.raises(ValueError, match='no packed labels'):
+        yamnet(model_sha256='')
+
+
+def test_yamnet_downloads_and_checks_the_model(yamnet, tmp_path, monkeypatch):
+    good = model_bytes()
+    (tmp_path / 'yamnet.tflite').unlink()
     import xpi_sensors.yamnet_node as mod
     got = []
 
     def fetch(url, path):
         got.append(url)
-        with open(path, 'w') as f:
-            f.write(labels)
+        with open(path, 'wb') as f:
+            f.write(good)
     monkeypatch.setattr(mod.urllib.request, 'urlretrieve', fetch)
-    _, node, _ = yamnet()
-    assert len(got) == 1 and got[0].endswith('yamnet_class_map.csv')   # the model was there
-    assert node.classes[:2] == ['Speech', 'Dog']
+    _, node, _ = yamnet(model_url='https://example.test/yamnet.tflite',
+                        model_sha256=hashlib.sha256(good).hexdigest())
+    assert got == ['https://example.test/yamnet.tflite']
+    assert node.classes == LABELS
+    assert not (tmp_path / 'yamnet.tflite.part').exists()
+
+
+def test_yamnet_refuses_a_download_with_the_wrong_hash(yamnet, tmp_path, monkeypatch):
+    (tmp_path / 'yamnet.tflite').unlink()
+    import xpi_sensors.yamnet_node as mod
+    monkeypatch.setattr(mod.urllib.request, 'urlretrieve',
+                        lambda url, path: open(path, 'wb').write(b'tampered'))
+    with pytest.raises(ValueError, match='expected SHA-256'):
+        yamnet(model_sha256='0' * 64)
+    assert list(tmp_path.iterdir()) == []                 # nothing left behind to be used later
+
+
+def test_yamnet_refuses_an_old_unofficial_download(yamnet, tmp_path):
+    with pytest.raises(ValueError, match='Delete it'):
+        yamnet(model_sha256='0' * 64)                     # the cached file is another model
 
 
 def test_yamnet_without_audio_device_shuts_down(yamnet, monkeypatch):
