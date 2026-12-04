@@ -66,6 +66,29 @@ private:
   bool on_ = false;
 };
 
+// Bipolar motors on a dual H-bridge without a step sequencer: L298N, L293D. IN1/IN2 drive
+// coil A, IN3/IN4 coil B; the optional enable lines (ENA, ENB; active high) switch the bridges.
+class HBridgeDriver : public StepperDriver
+{
+public:
+  // sequence: "wave" (one coil, 4 steps), "full" (both coils, 4 steps, more torque),
+  // "half" (8 half steps, twice the steps per revolution).
+  HBridgeDriver(
+    std::vector<std::unique_ptr<OutputLine>> inputs,
+    std::vector<std::unique_ptr<OutputLine>> enables, const std::string & sequence);
+  void step(int direction) override;
+  void energize(bool on) override;
+  int phase() const {return phase_;}
+  size_t steps_per_cycle() const {return seq_.size();}
+
+private:
+  void apply();
+  std::vector<std::unique_ptr<OutputLine>> in_, en_;
+  std::vector<std::vector<bool>> seq_;   // IN1..IN4 per phase
+  int phase_ = 0;
+  bool on_ = false;
+};
+
 struct StepperConfig
 {
   double max_speed = 1000.0;     // steps/s

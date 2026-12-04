@@ -324,3 +324,33 @@ def test_joy_signal_loss_stops_once(jm):
 def test_joy_bad_drive_type(jm):
     with pytest.raises(ValueError, match='drive_type'):
         jm(drive_type='hover')
+
+
+def _launch_node_name(launch_file):
+    """The name= of the receiver Node in one of xpi_inputs' launch files."""
+    import re
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[1] / 'src' / 'xpi_inputs' / 'launch' / launch_file).read_text()
+    return re.search(r"name='(\w+)'", text).group(1)
+
+
+def test_rc_default_topic_is_what_sbus_launch_publishes(rc):
+    """The default input is the SBUS receiver as sbus.launch.py names it (it was the ros2 run name,
+    so the two launch files did not connect)."""
+    node, _ = rc()
+    assert node.subscriptions_[0].topic == f"/{_launch_node_name('sbus.launch.py')}/joy"
+
+
+def test_rc_launch_picks_the_receiver_topic():
+    """rc_interpreter.launch.py: /<receiver>_receiver/joy must be the name each receiver's own
+    launch file gives it (checked from the source: launch_ros is not needed)."""
+    import ast
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / 'src' / 'xpi_inputs' / 'launch' /
+           'rc_interpreter.launch.py').read_text()
+    tree = ast.parse(src)
+    receivers = next(ast.literal_eval(n.value) for n in tree.body
+                     if isinstance(n, ast.Assign) and n.targets[0].id == 'RECEIVERS')
+    assert "f'/{receiver}_receiver/joy'" in src
+    for receiver in receivers:
+        assert _launch_node_name(f'{receiver}.launch.py') == f'{receiver}_receiver'

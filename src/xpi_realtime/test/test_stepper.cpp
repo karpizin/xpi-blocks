@@ -96,6 +96,81 @@ TEST(Unipolar, Sequences)
   EXPECT_THROW(UnipolarDriver(make(10), "quarter"), std::invalid_argument);
 }
 
+TEST(HBridge, FullStepSequenceAndEnables)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  std::vector<std::unique_ptr<OutputLine>> in, en;
+  for (unsigned i = 0; i < 4; ++i) {
+    in.push_back(chip->output(i, false));
+  }
+  en.push_back(chip->output(10, false));
+  en.push_back(chip->output(11, false));
+  HBridgeDriver d(std::move(in), std::move(en), "full");
+  auto levels = [&] {
+      return std::vector<bool>{chip->level(0), chip->level(1), chip->level(2), chip->level(3)};
+    };
+  EXPECT_EQ(levels(), (std::vector<bool>{false, false, false, false}));
+  EXPECT_FALSE(chip->level(10));
+  d.energize(true);
+  EXPECT_TRUE(chip->level(10));
+  EXPECT_TRUE(chip->level(11));
+  EXPECT_EQ(levels(), (std::vector<bool>{true, false, true, false}));   // A+ B+
+  d.step(+1);
+  EXPECT_EQ(levels(), (std::vector<bool>{false, true, true, false}));   // A- B+
+  d.step(+1);
+  EXPECT_EQ(levels(), (std::vector<bool>{false, true, false, true}));   // A- B-
+  d.step(-1);
+  d.step(-1);
+  d.step(-1);
+  EXPECT_EQ(d.phase(), 3);
+  EXPECT_EQ(levels(), (std::vector<bool>{true, false, false, true}));   // A+ B-
+  d.energize(false);
+  EXPECT_EQ(levels(), (std::vector<bool>{false, false, false, false}));
+  EXPECT_FALSE(chip->level(10));
+  EXPECT_FALSE(chip->level(11));
+}
+
+TEST(HBridge, NeverShortsABridge)
+{
+  // IN1 and IN2 (or IN3 and IN4) high together would brake the coil and waste current.
+  for (const char * seq : {"wave", "full", "half"}) {
+    auto chip = std::make_shared<FakeGpioChip>();
+    std::vector<std::unique_ptr<OutputLine>> in;
+    for (unsigned i = 0; i < 4; ++i) {
+      in.push_back(chip->output(i, false));
+    }
+    HBridgeDriver d(std::move(in), {}, seq);
+    d.energize(true);
+    for (size_t k = 0; k < 2 * d.steps_per_cycle(); ++k) {
+      EXPECT_FALSE(chip->level(0) && chip->level(1)) << seq;
+      EXPECT_FALSE(chip->level(2) && chip->level(3)) << seq;
+      EXPECT_TRUE(chip->level(0) || chip->level(1) || chip->level(2) || chip->level(3)) << seq;
+      d.step(+1);
+    }
+  }
+}
+
+TEST(HBridge, HalfStepAndErrors)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto make = [&](unsigned base, unsigned n) {
+      std::vector<std::unique_ptr<OutputLine>> c;
+      for (unsigned i = 0; i < n; ++i) {
+        c.push_back(chip->output(base + i, false));
+      }
+      return c;
+    };
+  HBridgeDriver half(make(0, 4), {}, "half");
+  EXPECT_EQ(half.steps_per_cycle(), 8u);
+  half.energize(true);
+  half.step(+1);   // B+ only
+  EXPECT_FALSE(chip->level(0));
+  EXPECT_FALSE(chip->level(1));
+  EXPECT_TRUE(chip->level(2));
+  EXPECT_THROW(HBridgeDriver(make(10, 4), {}, "micro"), std::invalid_argument);
+  EXPECT_THROW(HBridgeDriver(make(20, 3), {}, "full"), std::invalid_argument);
+}
+
 TEST(Engine, MovesAndReleases)
 {
   auto drv = std::make_shared<RecordingDriver>();

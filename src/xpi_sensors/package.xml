@@ -7,7 +7,7 @@
   <maintainer email="viacheslav.karpizin@gmail.com">Viacheslav Karpizin</maintainer>
   <license>Apache-2.0</license>
 
-  <exec_depend>xpi_realtime</exec_depend>  <!-- hx711.launch.py starts its C++ node -->
+  <exec_depend>xpi_realtime</exec_depend>  <!-- hx711, sonar, tcs3200 launch files start its C++ nodes -->
 
   <depend>rclpy</depend>
 
