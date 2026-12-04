@@ -36,9 +36,9 @@ This is the **recommended** way to run XPI-Blocks on your Raspberry Pi. Using Do
 ## 📦 Pulling Directly from GHCR
 
 You can pull the pre-built and pre-compiled image directly. Use a released version
-(`0.4.0`, or `0.4` for the latest 0.4.x); `latest` follows `main` and changes without notice:
+(`0.5.0`, or `0.5` for the latest 0.5.x); `latest` follows `main` and changes without notice:
 ```bash
-docker pull ghcr.io/karpizin/xpi-blocks:0.4.0
+docker pull ghcr.io/karpizin/xpi-blocks:0.5.0
 ```
 Releases are listed on the [releases page](https://github.com/karpizin/xpi-blocks/releases);
 each `vX.Y.Z` tag publishes the image as `X.Y.Z` and `X.Y`.
@@ -46,7 +46,7 @@ each `vX.Y.Z` tag publishes the image as `X.Y.Z` and `X.Y`.
 ### Run a specific launch file without entering the shell:
 ```bash
 docker run -it --network host --device /dev/i2c-1 --device /dev/gpiochip0 \
-    ghcr.io/karpizin/xpi-blocks:0.4.0 ros2 launch xpi_sensors bme280.launch.py
+    ghcr.io/karpizin/xpi-blocks:0.5.0 ros2 launch xpi_sensors bme280.launch.py
 ```
 
 ---

@@ -2,7 +2,7 @@ services:
   xpi-blocks:
     # A released version, not :latest: an update is a deliberate change of this line.
     # Versions: https://github.com/karpizin/xpi-blocks/releases
-    image: ghcr.io/karpizin/xpi-blocks:0.4.0
+    image: ghcr.io/karpizin/xpi-blocks:0.5.0
     container_name: xpi-blocks-container
     # Host networking: ROS 2 (DDS) discovery with nodes and tools (rviz, rqt) on the LAN.
     network_mode: host
