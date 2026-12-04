@@ -18,6 +18,45 @@ or mode selection.
 * Convert auxiliary channels into booleans or discrete states
 * Keep downstream control nodes independent from receiver protocol details
 
+## 🚀 Quick Start
+
+The receiver node publishes the sticks as `sensor_msgs/Joy` on its `~/joy`;
+`rc_interpreter.launch.py` listens on the receiver you name:
+
+```bash
+ros2 launch xpi_inputs sbus.launch.py                      # or crsf.launch.py, ppm.launch.py
+ros2 launch xpi_inputs rc_interpreter.launch.py receiver:=sbus max_linear_speed:=0.5
+ros2 topic echo /cmd_vel/rc
+```
+`receiver` is `sbus`, `crsf` or `ppm`: the input is `/<receiver>_receiver/joy`, the name the
+receiver's launch file gives it. Started on its own, the node listens on `/sbus_receiver/joy`;
+for other topics or switch bindings set the parameters:
+
+```bash
+ros2 run xpi_inputs rc_interpreter_node --ros-args \
+    -p input_joy_topic:=/crsf_receiver/joy -p switch_bindings:="['4:/rc/arm:Bool:0.5']"
+```
+
+## 📡 Interface
+### Subscribers
+*   `input_joy_topic` (`sensor_msgs/Joy`): channels as `axes`, -1..1.
+
+### Publishers
+*   `cmd_vel/rc` (`geometry_msgs/Twist`): an input of [cmd_vel_mux](../../actuators/cmd_vel_mux/README.md)
+    (its priorities and the emergency stop apply).
+*   One topic per `switch_bindings` entry (`std_msgs/Bool` or `std_msgs/Int32`), published when
+    the switch changes.
+
+### Parameters
+*   `input_joy_topic` (string, default: `/sbus_receiver/joy`).
+*   `ch_throttle` (int, default: `2`), `ch_steering` (int, default: `0`): indices in `axes`
+    (CH3 and CH1 on most transmitters).
+*   `max_linear_speed` (float, default: `1.0`, m/s), `max_angular_speed` (float, default: `2.0`, rad/s).
+*   `expo_throttle` (float, default: `0.0`), `expo_steering` (float, default: `0.2`): 0 = linear,
+    1 = very soft around the centre.
+*   `switch_bindings` (string list, default: `[]`): `"channel:topic:Bool|Int32[:threshold]"`, e.g.
+    `"4:/rc/arm:Bool:0.5"`; the switch is on above the threshold (default 0.5).
+
 ## Implementation
 
 The current implementation lives in:

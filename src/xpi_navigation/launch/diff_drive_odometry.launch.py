@@ -1,7 +1,15 @@
-"""Wheel odometry: two encoders (xpi_realtime) + diff_drive_odometry_node -> /odom and TF.
+"""Wheel odometry from two encoders on the Pi's GPIO -> /odom and TF.
+
+One C++ node (xpi_realtime wheel_odometry_node) reads both encoders from kernel edge events and
+publishes the odometry; the wheel speeds come from the edge timestamps. (Two rotary_encoder_nodes
+and the Python diff_drive_odometry_node did the same through ~/ticks topics, whose timing was
+not in step with the odometry timer: the speed in /odom jumped.)
 
     ros2 launch xpi_navigation diff_drive_odometry.launch.py ticks_per_revolution:=1440 \\
         wheel_radius:=0.033 wheel_separation:=0.15
+
+Counts from a microcontroller (xpi_mcu ~/ticks topics): use diff_drive_odometry_node directly,
+as rover_mcu.launch.py does.
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
@@ -11,7 +19,8 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     arg = LaunchConfiguration
-    encoder = dict(package='xpi_realtime', executable='rotary_encoder_node', output='screen')
+    names = ('left_pin_a', 'left_pin_b', 'right_pin_a', 'right_pin_b', 'ticks_per_revolution',
+             'wheel_radius', 'wheel_separation', 'invert_left', 'invert_right', 'mock_hardware')
     return LaunchDescription([
         DeclareLaunchArgument('left_pin_a', default_value='17'),
         DeclareLaunchArgument('left_pin_b', default_value='27'),
@@ -21,14 +30,9 @@ def generate_launch_description():
                               description='encoder counts per wheel turn (X4, gearbox included)'),
         DeclareLaunchArgument('wheel_radius', default_value='0.033', description='m'),
         DeclareLaunchArgument('wheel_separation', default_value='0.15', description='m'),
+        DeclareLaunchArgument('invert_left', default_value='false'),
+        DeclareLaunchArgument('invert_right', default_value='false'),
         DeclareLaunchArgument('mock_hardware', default_value='false'),
-        Node(name='left_encoder', parameters=[{'pin_a': arg('left_pin_a'), 'pin_b': arg('left_pin_b'),
-                                               'mock_hardware': arg('mock_hardware')}], **encoder),
-        Node(name='right_encoder', parameters=[{'pin_a': arg('right_pin_a'), 'pin_b': arg('right_pin_b'),
-                                                'mock_hardware': arg('mock_hardware')}], **encoder),
-        Node(package='xpi_navigation', executable='diff_drive_odometry_node', name='diff_drive_odometry',
-             output='screen',
-             parameters=[{'ticks_per_revolution': arg('ticks_per_revolution'),
-                          'wheel_radius': arg('wheel_radius'),
-                          'wheel_separation': arg('wheel_separation')}]),
+        Node(package='xpi_realtime', executable='wheel_odometry_node', name='diff_drive_odometry',
+             output='screen', parameters=[{n: arg(n) for n in names}]),
     ])

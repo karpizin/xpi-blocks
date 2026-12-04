@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>LED preview · xpi-blocks</title>
+<style>
+  :root {
+    --bg: #0a0c0f; --panel: #12151a; --panel-2: #181c22; --line: #242a32;
+    --text: #e6e9ee; --muted: #8a93a0; --accent: #5ad1ff; --ok: #4ade80; --bad: #f87171;
+    --radius: 10px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+  body { display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
+  header {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: .02em; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); display: inline-block; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .stat { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .stat b { color: var(--text); font-weight: 500; }
+  .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: 1fr 320px; min-height: 0; }
+  #stage { position: relative; min-height: 320px; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #empty {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    color: var(--muted); font-size: 14px; padding: 24px; line-height: 1.6;
+  }
+  #empty code { color: var(--text); background: var(--panel-2); padding: 1px 6px; border-radius: 4px; }
+  aside {
+    border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto;
+    padding: 6px 14px 24px;
+  }
+  section { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  section:last-child { border-bottom: none; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted);
+       margin: 0 0 10px; font-weight: 600; }
+  label.row { display: grid; grid-template-columns: 78px 1fr 46px; align-items: center; gap: 8px;
+              font-size: 13px; margin: 8px 0; }
+  label.row output { text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=search], input[type=text] {
+    width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 7px; padding: 7px 9px; font: inherit; font-size: 13px;
+  }
+  select#effect {
+    width: 100%; margin-top: 8px; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 7px; font: inherit; font-size: 13px; padding: 4px;
+  }
+  select#effect option { padding: 3px 6px; border-radius: 4px; }
+  select#effect option:checked { background: var(--accent); color: #001018; }
+  .btns { display: flex; gap: 6px; margin-top: 8px; }
+  button, .seg label {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 7px;
+    padding: 6px 10px; font: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  button:hover, .seg label:hover { border-color: #3a4450; }
+  .seg { display: flex; gap: 0; }
+  .seg input { display: none; }
+  .seg label { border-radius: 0; flex: 1; text-align: center; margin-left: -1px; }
+  .seg label:first-of-type { border-radius: 7px 0 0 7px; margin-left: 0; }
+  .seg label:last-of-type { border-radius: 0 7px 7px 0; }
+  .seg input:checked + label { background: var(--accent); color: #001018; border-color: var(--accent); }
+  .swatches { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .swatches button { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+  .swatches button:hover { border-color: var(--text); }
+  input[type=color] { width: 36px; height: 28px; border: 1px solid var(--line); border-radius: 7px;
+                      background: var(--panel-2); padding: 2px; cursor: pointer; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 8px 0 0; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 13px; margin-top: 8px; }
+  #meter { width: 100%; height: 40px; display: none; margin-top: 10px; background: var(--panel-2);
+           border-radius: 6px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #3b1d1d;
+    color: #ffd6d6; border: 1px solid #6b2a2a; padding: 8px 14px; border-radius: 8px; font-size: 13px;
+    opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90vw;
+  }
+  #toast.show { opacity: 1; }
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 52vh) auto; }
+    aside { border-left: none; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="conn" title="connection"></span>
+  <h1>LED preview</h1>
+  <span class="stat" id="what">waiting for the driver…</span>
+  <span class="spacer"></span>
+  <span class="stat">effect <b id="curEffect">–</b></span>
+  <span class="stat"><b id="fps">0</b> fps</span>
+  <span class="stat"><b id="current">–</b> mA</span>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="leds"></canvas>
+    <div id="empty">No frames yet.<br>Start the driver, e.g.<br>
+      <code>ros2 launch xpi_actuators led_simulator.launch.py</code></div>
+  </div>
+  <aside>
+    <section>
+      <h2>Effect</h2>
+      <input type="search" id="filter" placeholder="Filter effects…" autocomplete="off">
+      <select id="effect" size="9"></select>
+      <div class="btns">
+        <button id="prev" title="previous effect (←)">◀ Prev</button>
+        <button id="next" title="next effect (→)">Next ▶</button>
+      </div>
+      <label class="row">Speed <input type="range" id="speed" min="-10" max="10" step="0.1" value="1">
+        <output id="speedOut">1.0</output></label>
+      <p class="hint">Double-click a slider to reset it.</p>
+    </section>
+    <section>
+      <h2>Colour &amp; brightness</h2>
+      <div class="swatches" id="swatches">
+        <input type="color" id="color" value="#ff4000" title="custom colour">
+      </div>
+      <label class="row">Brightness <input type="range" id="brightness" min="0" max="1" step="0.01" value="1">
+        <output id="brightnessOut">100%</output></label>
+    </section>
+    <section>
+      <h2>Text &amp; level</h2>
+      <div class="btns">
+        <input type="text" id="text" maxlength="500" placeholder="text for text_scroll">
+        <button id="sendText">Set</button>
+      </div>
+      <label class="row">Level <input type="range" id="level" min="0" max="1" step="0.01" value="0.5">
+        <output id="levelOut">50%</output></label>
+    </section>
+    <section>
+      <h2>Shape</h2>
+      <div class="seg" id="shape">
+        <input type="radio" name="shape" id="sh-auto" value="auto"><label for="sh-auto">Auto</label>
+        <input type="radio" name="shape" id="sh-line" value="line"><label for="sh-line">Strip</label>
+        <input type="radio" name="shape" id="sh-ring" value="ring"><label for="sh-ring">Ring</label>
+        <input type="radio" name="shape" id="sh-matrix" value="matrix"><label for="sh-matrix">Matrix</label>
+      </div>
+      <label class="check"><input type="checkbox" id="perceptual" checked> Show as the eye sees LEDs</label>
+      <label class="check"><input type="checkbox" id="indices"> Show LED numbers</label>
+    </section>
+    <section>
+      <h2>Audio</h2>
+      <div class="seg" id="audio">
+        <input type="radio" name="audio" id="au-off" value="off"><label for="au-off">Off</label>
+        <input type="radio" name="audio" id="au-generator" value="generator"><label for="au-generator">Test song</label>
+        <input type="radio" name="audio" id="au-client" value="client"><label for="au-client">Microphone</label>
+      </div>
+      <label class="row">Tempo <input type="range" id="bpm" min="30" max="300" step="1" value="120">
+        <output id="bpmOut">120</output></label>
+      <canvas id="meter"></canvas>
+      <p class="hint" id="audioHint">For the reactive effects: equalizer, reactive_*, rhythmic_*,
+        beat_*, bass_kick… Off: use a real microphone with beat_detector_node.</p>
+    </section>
+  </aside>
+</main>
+<div id="toast"></div>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const token = new URLSearchParams(location.hash.slice(1)).get('token') || '';
+const SWATCHES = ['#ff0000', '#ff7a00', '#ffd400', '#00ff40', '#00e0ff', '#0040ff', '#a000ff', '#ff2a8a', '#ffffff'];
+
+let ws = null, retry = 1000, everOpen = false;
+let layout = null, effects = [], state = {};
+let frame = null, framesThisSecond = 0, dirty = true;
+let positions = [], ledRadius = 4, geomKey = '';
+const canvas = $('leds'), ctx = canvas.getContext('2d');
+
+// --- connection ------------------------------------------------------------------------------
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws?token=${encodeURIComponent(token)}`);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { $('conn').classList.add('on'); retry = 1000; everOpen = true; };
+  ws.onclose = () => {
+    $('conn').classList.remove('on');
+    // a refused token closes the handshake before it opens; the browser does not say why
+    toast(everOpen ? 'Connection lost, reconnecting…'
+                   : 'Cannot connect: wrong token (use the #token=… URL from the node log) or the node is not running');
+    setTimeout(connect, retry); retry = Math.min(retry * 2, 8000);
+  };
+  ws.onmessage = (e) => {
+    if (typeof e.data === 'string') { onJson(JSON.parse(e.data)); return; }
+    frame = new Uint8Array(e.data); framesThisSecond++; dirty = true;
+    $('empty').style.display = 'none';
+  };
+}
+function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+function throttled(fn, ms) {
+  let last = 0, timer = null, args = null;
+  return (...a) => {
+    args = a; const now = performance.now();
+    if (now - last >= ms) { last = now; fn(...args); }
+    else if (!timer) timer = setTimeout(() => { timer = null; last = performance.now(); fn(...args); }, ms - (now - last));
+  };
+}
+let toastTimer = null;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+function onJson(m) {
+  if (m.type === 'error') { toast(m.error); return; }
+  if (m.type !== 'info') return;
+  if (JSON.stringify(m.effects) !== JSON.stringify(effects)) { effects = m.effects || []; fillEffects(); }
+  layout = m.layout; state = m.state || {};
+  $('current').textContent = m.current_ma == null ? '–' : Math.round(m.current_ma);
+  if (layout) {
+    const mx = layout.matrix;
+    $('what').textContent = `${(layout.strip_type || '').toUpperCase()} · ${layout.count} LEDs` +
+      (mx ? ` · ${mx.width}×${mx.height}${mx.serpentine ? ' zigzag' : ''} from ${mx.start.replace('_', ' ')}` : '');
+  }
+  applyState();
+  dirty = true;
+}
+
+// --- controls --------------------------------------------------------------------------------
+function fillEffects() {
+  const q = $('filter').value.trim().toLowerCase(), sel = $('effect');
+  sel.innerHTML = '';
+  for (const name of effects) {
+    if (q && !name.toLowerCase().includes(q)) continue;
+    const o = document.createElement('option'); o.value = o.textContent = name; sel.appendChild(o);
+  }
+  if (state.effect) sel.value = state.effect;
+}
+function setEffect(name) { if (name) { state.effect = name; send({effect: name}); applyState(); } }
+function stepEffect(d) {
+  const list = [...$('effect').options].map(o => o.value);
+  if (!list.length) return;
+  const i = list.indexOf(state.effect);
+  setEffect(list[(i < 0 ? 0 : i + d + list.length) % list.length]);
+}
+let editing = null;     // the slider being dragged: incoming state does not move it
+function applyState() {
+  $('curEffect').textContent = state.effect || '–';
+  if (state.effect && $('effect').value !== state.effect) $('effect').value = state.effect;
+  const set = (id, v, fmt) => { if (v != null && editing !== id) { $(id).value = v; $(id + 'Out').textContent = fmt(v); } };
+  set('speed', state.speed, (v) => (+v).toFixed(1));
+  set('brightness', state.brightness, (v) => Math.round(v * 100) + '%');
+  set('level', state.level, (v) => Math.round(v * 100) + '%');
+  if (state.audio) {
+    set('bpm', state.audio.bpm, (v) => Math.round(v));
+    const r = $('au-' + state.audio.mode); if (r) r.checked = true;
+    if (state.audio.mode !== 'client' && mic) stopMic();
+  }
+  if (state.color) $('color').value = '#' + state.color.map(c => c.toString(16).padStart(2, '0')).join('');
+  if (state.text != null && document.activeElement !== $('text')) $('text').value = state.text;
+  const sh = $('sh-' + (state.shape || 'auto')); if (sh) sh.checked = true;
+}
+function slider(id, key, fmt, reset) {
+  const el = $(id), out = $(id + 'Out');
+  const push = throttled((v) => send({[key]: v}), 60);
+  el.addEventListener('input', () => { editing = id; out.textContent = fmt(+el.value); push(+el.value); });
+  el.addEventListener('change', () => { editing = null; });
+  el.addEventListener('dblclick', () => { el.value = reset; out.textContent = fmt(reset); send({[key]: reset}); });
+}
+slider('speed', 'speed', (v) => v.toFixed(1), 1);
+slider('brightness', 'brightness', (v) => Math.round(v * 100) + '%', 1);
+slider('level', 'level', (v) => Math.round(v * 100) + '%', 0.5);
+const pushBpm = throttled((v) => send({audio: {bpm: v}}), 100);
+$('bpm').addEventListener('input', () => { $('bpmOut').textContent = $('bpm').value; pushBpm(+$('bpm').value); });
+$('bpm').addEventListener('dblclick', () => { $('bpm').value = 120; $('bpmOut').textContent = 120; send({audio: {bpm: 120}}); });
+
+$('filter').addEventListener('input', fillEffects);
+$('filter').addEventListener('keydown', (e) => { if (e.key === 'Enter') setEffect($('effect').options[0]?.value); });
+$('effect').addEventListener('change', () => setEffect($('effect').value));
+$('prev').onclick = () => stepEffect(-1);
+$('next').onclick = () => stepEffect(1);
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+  if (e.key === 'ArrowRight') { stepEffect(1); e.preventDefault(); }
+  if (e.key === 'ArrowLeft') { stepEffect(-1); e.preventDefault(); }
+});
+const hexToRgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const pushColor = throttled((rgb) => send({color: rgb}), 60);
+$('color').addEventListener('input', () => pushColor(hexToRgb($('color').value)));
+for (const c of SWATCHES) {
+  const b = document.createElement('button'); b.style.background = c; b.title = c;
+  b.onclick = () => { $('color').value = c; send({color: hexToRgb(c)}); };
+  $('swatches').insertBefore(b, $('color'));
+}
+$('sendText').onclick = () => send({text: $('text').value});
+$('text').addEventListener('keydown', (e) => { if (e.key === 'Enter') send({text: $('text').value}); });
+for (const r of document.querySelectorAll('input[name=shape]'))
+  r.addEventListener('change', () => { state.shape = r.value; send({shape: r.value}); dirty = true; });
+$('perceptual').addEventListener('change', () => { dirty = true; });
+$('indices').addEventListener('change', () => { dirty = true; });
+for (const r of document.querySelectorAll('input[name=audio]'))
+  r.addEventListener('change', async () => {
+    if (r.value === 'client') {
+      if (!(await startMic())) { $('au-off').checked = true; send({audio: {mode: 'off'}}); return; }
+    } else if (mic) stopMic();
+    send({audio: {mode: r.value}});
+  });
+
+// --- microphone ------------------------------------------------------------------------------
+let mic = null;
+async function startMic() {
+  if (!window.isSecureContext || !navigator.mediaDevices) {
+    toast('The browser allows the microphone only on http://localhost or https');
+    return false;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(
+      {audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+    const ac = new AudioContext();
+    const an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.55;
+    ac.createMediaStreamSource(stream).connect(an);
+    mic = {stream, ac, an, db: new Float32Array(an.frequencyBinCount), peaks: [], hist: [], lastBeat: 0};
+    mic.timer = setInterval(micTick, 50);
+    $('meter').style.display = 'block';
+    $('audioHint').textContent = 'Listening. Bands and beats go to the driver.';
+    return true;
+  } catch (e) { toast('Microphone: ' + e.message); return false; }
+}
+function stopMic() {
+  clearInterval(mic.timer); mic.stream.getTracks().forEach(t => t.stop()); mic.ac.close(); mic = null;
+  $('meter').style.display = 'none';
+  $('audioHint').textContent = 'Microphone off.';
+}
+function micTick() {
+  const {an, ac, db} = mic, n = (state.audio && state.audio.bands) || 16;
+  an.getFloatFrequencyData(db);
+  const hzPerBin = ac.sampleRate / an.fftSize, bands = [];
+  for (let i = 0; i < n; i++) {           // log-spaced 40 Hz .. 12 kHz
+    const f0 = 40 * Math.pow(300, i / n), f1 = 40 * Math.pow(300, (i + 1) / n);
+    const b0 = Math.max(1, Math.floor(f0 / hzPerBin)), b1 = Math.max(b0 + 1, Math.ceil(f1 / hzPerBin));
+    let s = 0; for (let b = b0; b < b1; b++) s += Math.max(-100, db[b]);
+    const v = s / (b1 - b0) + 100;                       // 0 .. ~100
+    mic.peaks[i] = Math.max(v, (mic.peaks[i] || 30) * 0.997, 30);   // automatic gain
+    bands.push(Math.max(0, Math.min(1, (v - 25) / (mic.peaks[i] - 25 || 1))));
+  }
+  // beat: bass energy well above its average of the last ~2 s
+  let e = 0; const top = Math.ceil(150 / hzPerBin);
+  for (let b = 1; b <= top; b++) e += Math.pow(10, db[b] / 10);
+  const avg = mic.hist.length ? mic.hist.reduce((a, x) => a + x, 0) / mic.hist.length : e;
+  mic.hist.push(e); if (mic.hist.length > 40) mic.hist.shift();
+  const msg = {bands}, now = performance.now();
+  if (e > avg * 1.6 && e > 1e-7 && now - mic.lastBeat > 250) {
+    msg.beat = Math.min(1, (e / avg - 1) / 2); mic.lastBeat = now;
+  }
+  send(msg); drawMeter(bands);
+}
+function drawMeter(bands) {
+  const c = $('meter'), g = c.getContext('2d'), w = c.width = c.clientWidth * devicePixelRatio,
+        h = c.height = c.clientHeight * devicePixelRatio, bw = w / bands.length;
+  g.clearRect(0, 0, w, h);
+  bands.forEach((v, i) => { g.fillStyle = `hsl(${190 - i * 140 / bands.length} 90% 60%)`;
+                            g.fillRect(i * bw + 1, h - v * h, bw - 2, v * h); });
+}
+
+// --- geometry --------------------------------------------------------------------------------
+function matrixIndex(m, x, y) {          // the same as lib/led_strips.py MatrixLayout
+  if (m.start.includes('right')) x = m.width - 1 - x;
+  if (m.start.includes('bottom')) y = m.height - 1 - y;
+  let col, pos, len;
+  if (m.vertical) { col = x; pos = y; len = m.height; } else { col = y; pos = x; len = m.width; }
+  if (m.serpentine && col % 2) pos = len - 1 - pos;
+  return col * len + pos;
+}
+function shapeOf() {
+  const s = state.shape || 'auto';
+  if (s !== 'auto') return s;
+  return layout && layout.matrix ? 'matrix' : 'line';
+}
+function geometry(W, H) {
+  const n = layout ? layout.count : (frame ? frame.length / 3 : 0), shape = shapeOf(), pad = 28;
+  const key = [n, shape, W, H, JSON.stringify(layout && layout.matrix)].join('|');
+  if (key === geomKey) return;
+  geomKey = key; positions = new Array(n);
+  const w = W - 2 * pad, h = H - 2 * pad;
+  if (!n) return;
+  if (shape === 'ring') {
+    const R = Math.min(w, h) / 2, cx = W / 2, cy = H / 2;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + 2 * Math.PI * i / n;
+      positions[i] = [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+    }
+    ledRadius = Math.max(1.5, Math.min(Math.PI * R / n * 0.8, R * 0.12));
+  } else if (shape === 'matrix') {
+    const m = (layout && layout.matrix) ||
+      {width: Math.ceil(Math.sqrt(n)), height: Math.ceil(n / Math.ceil(Math.sqrt(n))),
+       start: 'top_left', serpentine: true, vertical: false};
+    const pitch = Math.min(w / m.width, h / m.height, 64);
+    const x0 = (W - pitch * m.width) / 2, y0 = (H - pitch * m.height) / 2;
+    for (let y = 0; y < m.height; y++)
+      for (let x = 0; x < m.width; x++) {
+        const i = matrixIndex(m, x, y);
+        if (i < n) positions[i] = [x0 + (x + 0.5) * pitch, y0 + (y + 0.5) * pitch];
+      }
+    ledRadius = pitch * 0.36;
+  } else {                                // strip: one row, or rows back and forth if long
+    let best = null, fallback = {pitch: 0, rows: 1, per: n};
+    for (let rows = 1; rows <= n; rows++) {   // fewest rows with LEDs big enough to see
+      const per = Math.ceil(n / rows), pitch = Math.min(w / per, h / (rows * 1.6), 48);
+      if (pitch >= 22) { best = {pitch, rows, per}; break; }
+      if (pitch > fallback.pitch) fallback = {pitch, rows, per};
+      if (per === 1) break;
+    }
+    best = best || fallback;
+    const {pitch, rows, per} = best;
+    const x0 = (W - pitch * per) / 2, y0 = (H - pitch * 1.6 * rows) / 2;
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / per), k = i % per, col = r % 2 ? per - 1 - k : k;
+      positions[i] = [x0 + (col + 0.5) * pitch, y0 + (r + 0.5) * pitch * 1.6];
+    }
+    ledRadius = pitch * 0.34;
+  }
+}
+
+// --- drawing ---------------------------------------------------------------------------------
+const EYE = new Uint8Array(256);           // LED light is linear, the screen is not (sRGB)
+for (let v = 0; v < 256; v++) EYE[v] = Math.round(255 * Math.pow(v / 255, 1 / 2.2));
+function resize() {
+  const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1;
+  canvas.width = Math.round(r.width * d); canvas.height = Math.round(r.height * d);
+  dirty = true;
+}
+function draw() {
+  requestAnimationFrame(draw);
+  if (!dirty) return;
+  dirty = false;
+  const d = devicePixelRatio || 1, W = canvas.width / d, H = canvas.height / d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.fillStyle = '#0a0c0f'; ctx.fillRect(0, 0, W, H);
+  geometry(W, H);
+  const n = positions.length, eye = $('perceptual').checked, r = ledRadius;
+  if (shapeOf() === 'line' || shapeOf() === 'ring') {       // the strip itself
+    ctx.strokeStyle = '#1b2026'; ctx.lineWidth = Math.max(2, r * 1.5); ctx.lineJoin = 'round';
+    ctx.beginPath();
+    positions.forEach((p, i) => p && (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    if (shapeOf() === 'ring' && n) ctx.closePath();
+    ctx.stroke();
+  }
+  for (let i = 0; i < n; i++) {                            // dark LED bodies
+    const p = positions[i]; if (!p) continue;
+    ctx.fillStyle = '#16191e'; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill();
+  }
+  if (frame) {
+    ctx.globalCompositeOperation = 'lighter';              // glow adds up like light
+    for (let i = 0; i < n && 3 * i + 2 < frame.length; i++) {
+      const p = positions[i]; if (!p) continue;
+      let R = frame[3 * i], G = frame[3 * i + 1], B = frame[3 * i + 2];
+      if (!(R | G | B)) continue;
+      if (eye) { R = EYE[R]; G = EYE[G]; B = EYE[B]; }
+      const glow = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r * 2.6);
+      glow.addColorStop(0, `rgba(${R},${G},${B},0.55)`); glow.addColorStop(1, `rgba(${R},${G},${B},0)`);
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p[0], p[1], r * 2.6, 0, 7); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < n && 3 * i + 2 < frame.length; i++) {   // the LED die, solid
+      const p = positions[i]; if (!p) continue;
+      let R = frame[3 * i], G = frame[3 * i + 1], B = frame[3 * i + 2];
+      if (!(R | G | B)) continue;
+      if (eye) { R = EYE[R]; G = EYE[G]; B = EYE[B]; }
+      ctx.fillStyle = `rgb(${R},${G},${B})`; ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.8, 0, 7); ctx.fill();
+    }
+  }
+  if ($('indices').checked && r >= 7) {
+    ctx.fillStyle = '#8a93a0'; ctx.font = `${Math.min(11, r)}px ui-monospace, monospace`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    positions.forEach((p, i) => p && ctx.fillText(i, p[0], p[1] + r + 2));
+  }
+}
+
+new ResizeObserver(resize).observe(canvas);
+setInterval(() => { $('fps').textContent = framesThisSecond; framesThisSecond = 0; }, 1000);
+if (!token) toast('No token: open the URL printed in the node log (…/#token=…)');
+resize(); connect(); requestAnimationFrame(draw);
+</script>
+</body>
+</html>

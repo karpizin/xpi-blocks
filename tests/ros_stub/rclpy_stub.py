@@ -356,7 +356,10 @@ class Publisher:
             _delivery.depth = depth
 
     def get_subscription_count(self):
-        return 0
+        """Subscriptions on this topic and type in live stub nodes (in-process delivery)."""
+        target = resolve_name(self.node, self.topic)
+        return sum(1 for n in NODES if not n.destroyed for sub in n.subscriptions_
+                   if sub.msg_type is self.msg_type and resolve_name(n, sub.topic) == target)
 
     def destroy(self):
         pass

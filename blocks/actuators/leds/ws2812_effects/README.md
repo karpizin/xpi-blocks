@@ -1,6 +1,6 @@
 # WS2812B (NeoPixel) Driver with Effects Library
 
-This node controls addressable RGB LED strips (WS2812B, SK6812, etc.) and includes a built-in library of **100+ lighting effects** (Blink, Rainbow, Scanner, Fire, Matrix, etc.).
+This node controls addressable RGB LED strips (WS2812B, SK6812, etc.) and includes a built-in library of **123 lighting effects** (Blink, Rainbow, Scanner, Fire, Matrix, 2D matrix effects, audio-reactive, etc.).
 
 ## 📦 Bill of Materials
 *   Raspberry Pi
@@ -67,152 +67,30 @@ This node controls addressable RGB LED strips (WS2812B, SK6812, etc.) and includ
 
 Both launch files (`ws2812.launch.py`, `ws2812_driver.launch.py`) name the node `ws2812_strip_driver`.
 
-## 🎨 Effects Library Status
-The node includes a built-in library `xpi_actuators.lib.led_effects`. 
-**[👉 Click here for the Full Effects Catalog & Parameters (EFFECTS_CATALOG.md)](EFFECTS_CATALOG.md)** to see details on how to use each effect.
+## 🎨 Effects
+The driver has **123 effects** (`xpi_actuators.lib.led_effects`); the exact list is on the latched
+topic `~/available_effects`. What each one does, what speed and colour mean for it, and the ideas not
+built yet: **[Effects Catalog](EFFECTS_CATALOG.md)**.
 
-### ✅ Group 1: Basic & Static
-*   [x] **Solid Color** - Static color.
-*   [x] **Blink** - On/Off blinking.
-*   [x] **Breathe** - Smooth fading in/out.
-*   [x] **Strobe** - Fast flashing.
-*   [x] **Hyper Strobe** - Aggressive strobe.
-*   [x] **Fade In**
-*   [x] **Fade Out**
-*   [x] **Alternating** - Even/Odd pixels.
-*   [ ] **Multi-Blink**
-*   [x] **Flash** - One-shot bright flash.
+| Group | Effects | Needs |
+| :--- | :--- | :--- |
+| Basic | `solid`, `blink`, `breathe`, `strobe`, `fade_in`, `flash`, … (9) | — |
+| Rainbows | `rainbow_cycle`, `static_rainbow`, `glitter_rainbow`, … (9) | — |
+| Chases & scanners | `color_wipe`, `larson_scanner`, `comet`, `pac_man`, `juggle`, … (16) | — |
+| Sparkles & weather | `sparkle`, `twinkle`, `meteor_rain`, `snowfall`, `confetti`, … (11) | — |
+| Fire & fluids | `fire`, `fire_2012`, `fire_blue`, `lava`, `water`, `plasma`, … (9) | flame shape: `fire_cooling`, `fire_sparking` |
+| Meditative | `starry_night`, `aurora_borealis`, `calm_ocean`, `zen_pulse`, … (11) | — |
+| Palettes | `cyberpunk`, `christmas`, `candy_cane`, `sunset`, … (8) | — |
+| Utility & indication | `battery_charge`, `traffic_light`, `police`, `sos`, `status_pulse`, … (12) | `battery_charge`: `~/set_level` |
+| Special | `matrix`, `dna`, `radar`, `morse_code`, `heartbeat`, `tv_static`, `off` (7) | — |
+| Rhythmic (BPM) | `beat_pulse`, `bass_kick`, `disco_strobe`, `bpm_snake`, … (20) | 120 BPM × speed |
+| Reactive (audio) | `reactive_flash`, `reactive_burst`, `reactive_vu`, … (5) | beats on `/audio/beat` |
+| Matrix (2D) | `fire_2d`, `plasma_2d`, `rain_2d`, `text_scroll`, `equalizer`, `clock` (6) | `matrix_width` / `matrix_height`; `text_scroll`: `~/set_text`; `equalizer`: `/audio/spectrum` |
 
-### 🌈 Group 2: Rainbows
-*   [x] **Static Rainbow**
-*   [x] **Rainbow Cycle** - Smooth flowing rainbow.
-*   [x] **Rainbow Breathe** - Whole strip changes color.
-*   [x] **Rainbow Strobe** - Fast rainbow flashes.
-*   [x] **Rainbow Chase** - Running rainbow segments.
-*   [x] **Glitter Rainbow** - Sparkling rainbow.
-*   [x] **Pastel Rainbow**
-*   [x] **Neon Rainbow**
-*   [ ] **Vertical Rainbow**
-*   [x] **Double Rainbow**
-
-### 🏃 Group 3: Chases & Scanners
-*   [x] **Color Wipe** - Sequential filling.
-*   [x] **Reverse Wipe** - Filling from end to start.
-*   [x] **Wipe Random** - Filling with random colors.
-*   [x] **Theater Chase** - Marching ants.
-*   [x] **Theater Chase Rainbow**
-*   [x] **Larson Scanner** - Cylon/KITT eye.
-*   [x] **KITT Scanner**
-*   [x] **Comet** - Single dot with fading trail.
-*   [x] **Bounce** - Bouncing dot.
-*   [x] **Dual Scan** - Two crossing scanners.
-*   [x] **Train** - Block of pixels moving.
-*   [x] **Snake**
-*   [x] **Pac-Man**
-*   [x] **Conveyor Belt**
-*   [x] **Marquee** - Theater border effect.
-*   [x] **Candy Cane** - Rotating red/white stripes.
-*   [x] **Juggle** - 8 balls weaving.
-
-### ✨ Group 4: Sparkles & Weather
-*   [x] **Sparkle** - Random white flashes.
-*   [x] **Snow Sparkle** - Random flashes on background.
-*   [x] **Rain**
-*   [x] **Meteor Rain**
-*   [x] **Fireflies** - Glowing and fading spots.
-*   [x] **Twinkle** - Random pixel flickering.
-*   [x] **Twinkle Random**
-*   [x] **Lightning** - Random storm flashes.
-*   [x] **Storm**
-*   [x] **Snowfall**
-*   [ ] **Drizzle**
-*   [x] **Confetti** - Random colored speckles.
-*   [ ] **Popcorn**
-*   [ ] **Explosion**
-*   [ ] **Flicker (Candle)**
-
-### 🔥 Group 5: Physics & Fluids
-*   [x] **Fire** - Burning fire simulation.
-*   [x] **Fire 2012** - Realistic 1D fire algorithm.
-*   [x] **Blue Fire** - Blue flame.
-*   [x] **Ice Fire** - White/Cyan flame.
-*   [x] **Lava**
-*   [x] **Water** - Flowing sine waves.
-*   [ ] **Ripple**
-*   [x] **Plasma** - Morphing color blobs.
-*   [x] **Fire Plasma** - Green/Purple fire.
-*   [x] **Bubble** - Rising bubbles.
-*   [ ] **Bouncing Balls**
-*   [ ] **Multi-Ball**
-
-### 🧘 Group 10: Meditative & Ambient (NEW)
-*   [x] **Starry Night** - Twinkling stars on deep blue.
-*   [x] **Firefly Field** - Moving yellow spots on green.
-*   [x] **Fireplace** - Glowing embers.
-*   [x] **Calm Ocean** - Slow morphing blues.
-*   [x] **Sunny Forest** - Foliage with sunbeams.
-*   [x] **Aurora Borealis** - Dancing polar lights.
-*   [x] **Aurora Fast** - Dynamic solar storm.
-*   [x] **Zen Pulse** - Ultra-slow breathing.
-*   [x] **Morning Mist** - Drifting fog.
-*   [x] **Autumn Leaves** - Golden drift on red.
-*   [x] **Deep Space** - Glowing nebulas.
-
-### 🥁 Group 11: Rhythmic & Music (BPM Sync)
-*   [x] **20 BPM-based effects** (Beat Pulse, Bass Kick, Disco, etc.)
-
-### 🎤 Group 12: Reactive (Audio Triggered)
-*   [x] **Real-time Audio Reactive** (Flash, Burst, VU Level, etc.)
-
-### 📊 Group 6: Utility
-*   [x] **Progress Bar** - Linear fill based on `speed` (0-100).
-*   [x] **Battery Charge**
-*   [x] **Loading Spinner**
-*   [ ] **Pulse Indicator**
-*   [x] **Traffic Light**
-*   [x] **Police Lights** - Red/Blue strobe.
-*   [x] **Ambulance**
-*   [x] **Construction**
-*   [x] **Error Alert**
-*   [x] **Success**
-
-### 🎨 Group 7: Palettes & Themes
-*   [x] **Cyberpunk**
-*   [x] **Halloween**
-*   [x] **Christmas**
-*   [ ] **USA/Flag**
-*   [ ] **Jungle**
-*   [x] **Ocean**
-*   [x] **Heatmap**
-*   [x] **Sunset**
-*   [ ] **Zebra**
-*   [x] **Party**
-
-### 📐 Group 8: Math & Audio
-*   [ ] **Sine Wave**
-*   [ ] **Cosine Interference**
-*   [ ] **Perlin Noise**
-*   [ ] **Simplex Noise**
-*   [ ] **Sawtooth**
-*   [ ] **Square Wave**
-*   [ ] **VU Meter**
-*   [ ] **Spectrum**
-*   [ ] **Beat Detect**
-*   [ ] **Dissolve**
-
-### 👾 Group 9: Special
-*   [x] **Matrix (Digital Rain)**
-*   [x] **DNA**
-*   [ ] **Tetris**
-*   [x] **Radar**
-*   [ ] **Clock**
-*   [x] **Morse Code Message**
-*   [x] **TV Static**
-*   [ ] **Fairy Dust**
-*   [x] **Heartbeat Sensor (ECG)**
-*   [x] **Off**
+Speed is a multiplier of the effect's own clock (`1.0` normal, `0` frozen, negative backwards), so
+the pace does not change with `update_rate`. Switching effects cross-fades over `transition_time`.
 
 ## ⚠️ Troubleshooting
 *   **"Can't open /dev/mem":** You are not running as root. Use `sudo`.
-*   **Colors are wrong (Green is Red):** WS2812 vs WS2811 vs GRB/RGB ordering. The library usually auto-detects, but might need tweaking in code (`strip_type` arg).
+*   **Colors are wrong (Green is Red):** the chip's channel order differs: set `color_order` (e.g. `RGB`, `GRB`, `BRG`) and the right `strip_type` (see [LED strips](../README.md)).
 *   **Flickering:** Level shifter is needed, or the first LED is too far from the Pi (data signal degradation).
