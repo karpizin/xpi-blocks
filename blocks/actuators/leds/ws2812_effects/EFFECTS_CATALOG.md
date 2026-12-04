@@ -83,6 +83,7 @@ read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect ti
 | `fire` | Realistic fire simulation (Heat map algorithm). Hot at bottom, cooling up. | Cooling rate / Sparking chance. | Ignored (Always Red/Orange/Yellow). | ✅ |
 | `blue_fire` | `fire` algorithm mapped to Blue/Cyan/White palette. | Cooling rate. | Ignored. | ✅ |
 | `ice_fire` | `fire` algorithm mapped to White/Blue palette. | Cooling rate. | Ignored. | ✅ |
+| `fire_2012` | The classic Fire2012 flames (heat rises and cools along the strip). | Flame speed multiplier. Flame shape: driver parameters `fire_cooling` (55) / `fire_sparking` (120), 0..255, also at run time. | Ignored. | ✅ |
 | `lava` | Slowly morphing red/black blobs. | Flow speed. | Ignored. | ✅ |
 | `water` | Flowing waves of blue/aqua. | Flow speed. | Ignored. | ✅ || `ripple` | A wave (pulse) originates from center/random and spreads out. | Wave speed. | Water color. | ❌ |
 | `plasma` | Psychedelic interference pattern of sine waves. | Animation speed. | Ignored. | ✅ |
@@ -136,22 +137,22 @@ read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect ti
 ## 👾 Group 9: Special
 | Effect ID | Visual Description | Speed Param | Color Param | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `matrix` | Green "code" falling down (Matrix digital rain). | Rain speed. | Ignored (Green). | ✅ |
+| `matrix` | Green "code" falling down (Matrix digital rain): drops run from LED 0 along the strip with a fading green tail. | Rain speed. | Ignored (Green). | ✅ |
 | `dna` | Two sine waves of different colors intertwining. | Rotation speed. | Colors. | ✅ |
 | `tetris` | Blocks fall and stack up. | Fall speed. | Block colors. | ❌ |
 | `radar` | (For Rings) A fading beam rotates like a radar sweep. | Sweep speed. | Beam color. | ✅ |
 | `clock` | (For Rings) Displays hours/minutes/seconds. | Ignored. | Hand colors. | ❌ |
-| `morse_code` | Flashes a text message (hardcoded or param) in Morse. | WPM speed. | Flash color. | ✅ |
+| `morse_code` | Flashes "XPI" in Morse (standard timing: dash = 3 dots). | 0.2 s per dot at speed 1.0. | Flash color. | ✅ |
 | `tv_static` | Random black/white/gray noise. | Noise speed. | Ignored. | ✅ |
 | `fairy_dust` | Sparkles that leave a faint trail. | Speed. | Dust color. | ❌ |
-| `heartbeat` | A blip that travels and pulses like an ECG. | Pulse rate (BPM). | Line color. | ✅ |
+| `heartbeat` | A blip that travels and pulses like an ECG (P, QRS, T in the chosen colour). | Travel speed multiplier. | Line color. | ✅ |
 | `off` | Turns all pixels OFF (Black). | Ignored. | Ignored. | ✅ |
 
 ## 🚨 Group 13: Indication (USIS Patterns)
 | Effect ID | Visual Description | Speed Param | Color Param | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | `double_blink` | Two flashes followed by a pause. | Frequency. | Warning color. | ✅ |
-| `sos` | Morse code S-O-S signal. | Speed multiplier. | Alert color. | ✅ |
+| `sos` | Morse code S-O-S signal (standard timing, 6.8 s per cycle at speed 1.0). | Speed multiplier. | Alert color. | ✅ |
 | `fast_blink` | High-frequency blinking (5Hz+). | Frequency. | Signal color. | ✅ |
 | `status_pulse` | Short periodic "blip" (heartbeat). | Interval. | Status color. | ✅ |
 

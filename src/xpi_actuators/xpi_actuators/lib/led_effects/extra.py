@@ -18,10 +18,13 @@ class ExtraEffectsMixin:
                 self.set_pixel(i, (0, 0, 255))
         # Phases 1 and 3 are black (pause)
 
-    def effect_fire_2012(self, cooling=55, sparking=120, speed=15.0):
+    def effect_fire_2012(self, cooling=None, sparking=None, speed=15.0):
         # Classic Fire 2012 algorithm tailored for 1D strip
-        # Requires persistent state for heat
-        if not hasattr(self, '_heat'):
+        # cooling / sparking: the variants pass their own; the effect itself uses fire_cooling /
+        # fire_sparking (the driver's parameters of the same names)
+        cooling = self.fire_cooling if cooling is None else cooling
+        sparking = self.fire_sparking if sparking is None else sparking
+        if len(getattr(self, '_heat', ())) != self.num_pixels:
             self._heat = [0] * self.num_pixels
 
         # 1. Cool down every cell a little
