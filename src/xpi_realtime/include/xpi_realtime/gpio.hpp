@@ -83,6 +83,8 @@ public:
 
   // Drive an input line (as the outside world would); edge inputs watching it get an event.
   void drive(unsigned offset, bool level);
+  // The same with a given edge timestamp (CLOCK_MONOTONIC ns), to model exact pulse lengths.
+  void drive_at(unsigned offset, bool level, int64_t timestamp_ns);
   bool level(unsigned offset) const;
   // Rising edges seen on an output line since it was requested.
   uint64_t rising_edges(unsigned offset) const;

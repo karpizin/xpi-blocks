@@ -7,12 +7,14 @@
 #include <sstream>
 #include <chrono>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <thread>
 
 #include "rclcpp/rclcpp.hpp"
 #include "hx711_sim.hpp"
 #include "xpi_realtime/nodes.hpp"
+#include "xpi_realtime/realtime.hpp"
 
 using namespace xpi_realtime;
 using namespace std::chrono_literals;
@@ -230,6 +232,107 @@ TEST_F(Ros, L298SpeedWatchdog)
   exec_->remove_node(node);
 }
 
+TEST_F(Ros, SonarPublishesRangeAlertAndDiagnostics)
+{
+  // A module that answers every trigger with a 0.3 m echo (1747 us at 343.5 m/s).
+  auto chip = std::make_shared<FakeGpioChip>();
+  chip->on_output([w = std::weak_ptr<FakeGpioChip>(chip)](unsigned off, bool level) {
+      auto c = w.lock();
+      if (c && off == 23 && !level) {
+        const int64_t t = xpi_realtime::monotonic_ns() + 400000;
+        c->drive_at(24, true, t);
+        c->drive_at(24, false, t + 1747000);
+      }
+    });
+  auto node = std::make_shared<SonarNode>(opts({{"update_rate", 16.0}, {"alert_source", "~/range"},
+      {"alert_below", 0.5}, {"diagnostics_period", 0.2}, {"temperature", 20.0}}), chip);
+  exec_->add_node(node);
+  std::vector<float> ranges;
+  bool alert = false;
+  uint8_t level = 255;
+  auto rs = helper_->create_subscription<sensor_msgs::msg::Range>("/sonar_node/range", 10,
+      [&](sensor_msgs::msg::Range::ConstSharedPtr m) {ranges.push_back(m->range);});
+  auto as = helper_->create_subscription<std_msgs::msg::Bool>("/sonar_node/alert", 10,
+      [&](std_msgs::msg::Bool::ConstSharedPtr m) {alert = m->data;});
+  auto ds = helper_->create_subscription<diagnostic_msgs::msg::DiagnosticArray>("/diagnostics", 10,
+      [&](diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr m) {level = m->status[0].level;});
+  ASSERT_TRUE(spin_until([&] {return ranges.size() >= 3 && level != 255;}, 3s));
+  EXPECT_NEAR(ranges.back(), 0.3, 0.002);
+  EXPECT_TRUE(alert);
+  EXPECT_EQ(level, diagnostic_msgs::msg::DiagnosticStatus::OK);
+  exec_->remove_node(node);
+}
+
+TEST_F(Ros, SonarRep117AndNoEcho)
+{
+  auto chip = std::make_shared<FakeGpioChip>();   // nobody answers: no echo at all
+  auto node = std::make_shared<SonarNode>(opts({{"median_window", 1}, {"stale_timeout", 0.3},
+      {"diagnostics_period", 0.1}, {"max_distance", 1.5}}), chip);
+  exec_->add_node(node);
+  std::vector<float> ranges;
+  uint8_t level = 255;
+  auto rs = helper_->create_subscription<sensor_msgs::msg::Range>("/sonar_node/range", 10,
+      [&](sensor_msgs::msg::Range::ConstSharedPtr m) {ranges.push_back(m->range);});
+  auto ds = helper_->create_subscription<diagnostic_msgs::msg::DiagnosticArray>("/diagnostics", 10,
+      [&](diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr m) {level = m->status[0].level;});
+  ASSERT_TRUE(spin_until([&] {return level == diagnostic_msgs::msg::DiagnosticStatus::ERROR;}, 3s));
+  EXPECT_TRUE(ranges.empty());                    // nothing invented
+  EXPECT_GT(node->no_echo_count(), 0u);
+
+  SonarReading far;
+  far.status = SonarReading::Status::kOutOfRange;
+  far.distance = 3.0;
+  node->handle(far);
+  SonarReading near;
+  near.status = SonarReading::Status::kTooClose;
+  node->handle(near);
+  ASSERT_TRUE(spin_until([&] {return ranges.size() >= 2;}, 1s));
+  EXPECT_TRUE(std::isinf(ranges[0]) && ranges[0] > 0);   // nothing within range
+  EXPECT_TRUE(std::isinf(ranges[1]) && ranges[1] < 0);   // closer than 2 cm
+  exec_->remove_node(node);
+
+  auto legacy = std::make_shared<SonarNode>(opts({{"out_of_range", "max"}, {"median_window", 1},
+      {"max_distance", 1.5}}), std::make_shared<FakeGpioChip>());
+  exec_->add_node(legacy);
+  float got = 0;
+  auto ls = helper_->create_subscription<sensor_msgs::msg::Range>("/sonar_node/range", 10,
+      [&](sensor_msgs::msg::Range::ConstSharedPtr m) {got = m->range;});
+  legacy->handle(far);
+  EXPECT_TRUE(spin_until([&] {return got == 1.5f;}, 1s));   // as the old gpiozero node
+  exec_->remove_node(legacy);
+}
+
+TEST_F(Ros, SonarTemperatureAndParameters)
+{
+  auto node = std::make_shared<SonarNode>(opts({{"mock_hardware", true},
+      {"temperature_topic", "/bme280/temperature"}, {"humidity_topic", "/bme280/humidity"}}));
+  exec_->add_node(node);
+  EXPECT_NEAR(node->speed(), 343.52, 0.01);
+  auto tp = helper_->create_publisher<sensor_msgs::msg::Temperature>("/bme280/temperature", 10);
+  auto hp = helper_->create_publisher<sensor_msgs::msg::RelativeHumidity>("/bme280/humidity", 10);
+  ASSERT_TRUE(spin_until([&] {return tp->get_subscription_count() > 0 && hp->get_subscription_count() > 0;}, 2s));
+  sensor_msgs::msg::Temperature t;
+  t.temperature = 30.0;
+  tp->publish(t);
+  ASSERT_TRUE(spin_until([&] {return std::abs(node->speed() - 349.58) < 0.01;}, 2s));
+  t.temperature = std::numeric_limits<double>::quiet_NaN();
+  tp->publish(t);
+  t.temperature = 500.0;
+  tp->publish(t);
+  sensor_msgs::msg::RelativeHumidity h;
+  h.relative_humidity = 0.5;
+  hp->publish(h);
+  ASSERT_TRUE(spin_until([&] {return std::abs(node->speed() - 350.2) < 0.01;}, 2s));
+  exec_->remove_node(node);
+  for (auto bad : std::vector<rclcpp::Parameter>{{"max_distance", 9.0}, {"update_rate", 0.0},
+      {"median_window", 0}, {"out_of_range", "zero"}, {"temperature", 200.0},
+      {"alert_source", "temperature"}}) {
+    EXPECT_THROW(SonarNode(opts({{"mock_hardware", true}, bad})), std::invalid_argument) << bad.get_name();
+  }
+  EXPECT_THROW(SonarNode(opts({{"mock_hardware", true}, {"alert_source", "~/range"}})),
+    std::invalid_argument);
+}
+
 TEST_F(Ros, MissingHardwareIsFatal)
 {
   // No mock, no injected chip, and no such GPIO chip: refuse instead of inventing data.
@@ -238,6 +341,7 @@ TEST_F(Ros, MissingHardwareIsFatal)
   EXPECT_THROW(L298StepperNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(Ld19Node(opts({{"port", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(Hx711Node(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(SonarNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
 }
 
 TEST_F(Ros, Ld19MockPublishesFixedScans)

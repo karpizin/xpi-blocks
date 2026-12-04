@@ -24,6 +24,14 @@
   failed on real hardware (mock mode only logged an error).
 - Stepper nodes (`a4988`, `unipolar`, `l298`): `cmd_timeout` stops continuous rotation when
   `~/cmd_speed` goes silent; default 0.5 s for L298 (as the Python mode had), 0 (off) for the others.
+
+- **HC-SR04 sonar in C++**: `sonar_node` (xpi_realtime) replaces the Python node, which timed the
+  echo with gpiozero in Python callbacks (0.1 ms of latency = 1.7 cm). Both echo edges now carry
+  kernel timestamps (libgpiod). Same launch file, node name, topics and parameters (temperature
+  and humidity compensation, `~/alert`, `/diagnostics`). Changed: REP 117 — `+inf` for nothing
+  within `max_distance` and `-inf` closer than 2 cm (`out_of_range:=max` gives the old
+  `max_distance`); a ranging without an echo pulse publishes nothing instead of a stale value;
+  `median_window` (3) filters single bad echoes; at most one ranging per 60 ms (datasheet).
 - **Bad-input test for every actuator** (`tests/test_actuator_inputs.py`): each subscription of
   each xpi_actuators / xpi_hci node, in each of its modes, gets NaN / inf, long strings and
   arrays and odd strings; no programming error may escape a callback, no NaN may be published,
