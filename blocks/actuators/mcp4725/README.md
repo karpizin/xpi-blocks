@@ -52,6 +52,7 @@ ros2 topic pub /mcp4725_node/cmd_voltage std_msgs/msg/Float32 "{data: 1.5}" --on
 ### Subscribers
 *   `~/cmd_normalized` (`std_msgs/Float32`): Value from 0.0 to 1.0.
 *   `~/cmd_voltage` (`std_msgs/Float32`): Absolute voltage value (up to VCC).
+*   Values outside the range are clamped; NaN / inf are ignored with a warning and the output keeps its last value.
 
 ### Parameters
 *   `i2c_address` (int, default: `0x62`): I2C address of the DAC.

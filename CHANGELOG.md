@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **NaN-safe outputs.** `xpi_commons.numeric.clamp_finite(value, lo, hi, default)`: the
+  `max(lo, min(hi, x))` pattern let NaN through or turned it into full scale. `mcp4725` put out
+  VCC on NaN; now non-finite commands are dropped with a warning (the
+  output keeps its last value). `esc_driver` passed NaN to gpiozero; now NaN / inf stop the motor
+  at once and do not feed the watchdog. `ht16k33` `~/set_level` no longer raises on NaN.
+- `esc_driver`: the command timeout runs on `time.monotonic()` (a wall-clock jump no longer
+  delays the stop); `stop_value` outside [-1, 1] and `timeout <= 0` are configuration errors.
 - **Matrix effects** for LED panels (WS2812 driver in matrix mode): `fire_2d` (Fire2012 per
   column, `fire_cooling` / `fire_sparking`), `plasma_2d`, `rain_2d` (digital rain down the
   columns), `text_scroll` (own 5x7 font with Latin and Cyrillic; `~/set_text`, parameter
