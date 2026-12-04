@@ -88,7 +88,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[VEML6070 UV Sensor](../blocks/sensors/environment/uv_veml6070/README.md)** - Ultraviolet light intensity (I2C).
 *   **[LTR-390 UV Sensor](../blocks/sensors/environment/uv_ltr390/README.md)** - UV index and ambient light (I2C).
 *   **[TCS34725 Color Sensor](../blocks/sensors/tcs34725/README.md)** - RGB color and light sensor with IR filter.
-*   **[TCS3200 Color Sensor](../blocks/sensors/color/tcs3200/README.md)** - Fast color-to-frequency converter (GPIO).
+*   **[TCS3200 Color Sensor](../blocks/sensors/color/tcs3200/README.md)** - Color-to-frequency converter (GPIO; C++, frequency from kernel edge timestamps).
 *   **[AS7341 Spectral Sensor](../blocks/sensors/as7341/README.md)** - 11-Channel spectral color analyzer.
 *   **[RFID/NFC (PN532)](../blocks/sensors/nfc/README.md)** - Contactless tag identification via I2C.
 *   **[Anemometer Wind Speed](../blocks/sensors/anemometer/README.md)** - Mechanical cup anemometer (GPIO).
@@ -107,7 +107,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[DS18B20 Temperature](../blocks/sensors/temperature/README.md)** - Waterproof 1-Wire temperature sensor.
 *   **[HR202 Humidity Sensor](../blocks/sensors/hr202/README.md)** - Low-cost analog resistive humidity sensor.
 *   **[KY-013 Thermistor](../blocks/sensors/ky013/README.md)** - Analog NTC thermistor module.
-*   **[HC-SR04 Sonar](../blocks/sensors/range/README.md)** - Ultrasonic distance measurement (GPIO).
+*   **[HC-SR04 Sonar](../blocks/sensors/range/README.md)** - Ultrasonic distance measurement (GPIO; C++, echo timed by the kernel).
 *   **[LDROBOT LD19 / D300](../blocks/sensors/lidar/ldrobot_ld19/README.md)** - 360° 2D LiDAR scanner for SLAM.
 *   **[DFRobot SEN0682 64×8 dToF](../blocks/sensors/lidar/dfrobot_sen0682/README.md)** - Solid-state LiDAR, 120°×20°, 0.1–5 m: point cloud, depth image, scan and nearest obstacle (UART).
 *   **[VL53L1X ToF Sensor](../blocks/sensors/range/vl53l1x/README.md)** - Precision laser distance measurement (I2C).
@@ -170,6 +170,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[7-Segment (TM1637)](../blocks/actuators/led_displays/README.md)** - 4/6-digit display: numbers with a decimal point, clock with a colon, scrolling text.
 *   **[HT16K33 LED Backpacks](../blocks/actuators/led_displays/README.md#ht16k33-led-backpacks-714-segment-matrices-bargraph)** - I2C 7/14-segment displays (chainable), 8x8/16x8/bicolor matrices, 24-bar bargraph.
 *   **[Addressable LED Strips](../blocks/actuators/leds/ws2812_effects/README.md)** - WS2812B/NeoPixel, SK6812 RGBW and APA102/SK9822 (SPI) strips and matrices, any color order, 123 effects (2D matrix effects, audio spectrum, scrolling text), gamma, brightness and cross-fades.
+*   **[LED Simulator (web preview)](../blocks/actuators/leds/led_web_preview/README.md)** - Every LED effect in the browser as a strip, ring or matrix, with a remote, a test song and the browser microphone; no strip needed.
 *   **[Status Indicator (USIS)](../blocks/actuators/leds/status_indicator/README.md)** - Standardized visual system status manager.
 *   **[LED Bar (MY9221)](../blocks/actuators/leds/README.md)** - 10-segment LED bar graph.
 

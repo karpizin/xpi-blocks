@@ -172,7 +172,8 @@ public:
     return std::make_unique<V1Input>(line);
   }
 
-  std::unique_ptr<EdgeInput> edges(const std::vector<unsigned> & offsets, Bias bias) override
+  std::unique_ptr<EdgeInput> edges(
+    const std::vector<unsigned> & offsets, Bias bias, Edge edge) override
   {
     gpiod_line_bulk bulk;
     gpiod_line_bulk_init(&bulk);
@@ -185,7 +186,9 @@ public:
     }
     gpiod_line_request_config cfg{};
     cfg.consumer = consumer_.c_str();
-    cfg.request_type = GPIOD_LINE_REQUEST_EVENT_BOTH_EDGES;
+    cfg.request_type = edge == Edge::kRising ? GPIOD_LINE_REQUEST_EVENT_RISING_EDGE :
+      edge == Edge::kFalling ? GPIOD_LINE_REQUEST_EVENT_FALLING_EDGE :
+      GPIOD_LINE_REQUEST_EVENT_BOTH_EDGES;
     cfg.flags = bias_flags(bias);
     if (gpiod_line_request_bulk(&bulk, &cfg, nullptr) < 0) {
       throw std::runtime_error("GPIO edge events: " + errno_text());
@@ -357,11 +360,13 @@ public:
     return std::make_unique<V2Input>(request(chip_, consumer_, {offset}, s), offset);
   }
 
-  std::unique_ptr<EdgeInput> edges(const std::vector<unsigned> & offsets, Bias bias) override
+  std::unique_ptr<EdgeInput> edges(
+    const std::vector<unsigned> & offsets, Bias bias, Edge edge) override
   {
     gpiod_line_settings * s = gpiod_line_settings_new();
     gpiod_line_settings_set_direction(s, GPIOD_LINE_DIRECTION_INPUT);
-    gpiod_line_settings_set_edge_detection(s, GPIOD_LINE_EDGE_BOTH);
+    gpiod_line_settings_set_edge_detection(s, edge == Edge::kRising ? GPIOD_LINE_EDGE_RISING :
+      edge == Edge::kFalling ? GPIOD_LINE_EDGE_FALLING : GPIOD_LINE_EDGE_BOTH);
     gpiod_line_settings_set_bias(s, v2_bias(bias));
     gpiod_line_settings_set_event_clock(s, GPIOD_LINE_CLOCK_MONOTONIC);
     return std::make_unique<V2Edges>(request(chip_, consumer_, offsets, s), offsets);
