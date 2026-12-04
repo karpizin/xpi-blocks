@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `yamnet_node`: the model now comes from Google's MediaPipe model zoo (version 1 pinned) and its
+  SHA-256 is checked (`model_url`, `model_sha256`; `''` = your own model). It used to be fetched
+  from an unofficial repository without any check, with the class map from `tensorflow/models`
+  master; the labels are now read from the model itself. A model already in the cache that
+  fails the check stops the node with what to do (delete it or set `model_sha256:=''`).
 - **Tests for the least covered nodes** (yamnet 5 → 95 %, whisper_stt 6 → 91 %, audio_analyzer
   6 → 97 %, consensus_engine 32 → 100 %, lte_modem 34 → 95 %, gps_rtk 38 → 94 %, ntrip_client
   44 → 88 %, meshtastic 42 / 58 → 94 %; all tests 85 → 87 %), on fakes: ML models and audio
