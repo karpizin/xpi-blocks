@@ -9,6 +9,7 @@ from PIL import ImageDraw, ImageFont
 import json
 
 from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.numeric import clamp_finite, finite_or_none
 from xpi_commons.run import run_node
 
 
@@ -124,24 +125,37 @@ class TFTDisplayNode(Node):
         """
         try:
             cmd = json.loads(msg.data)
-            action = cmd.get('command')
-            
-            if action == 'clear':
-                self.canvas = PILImage.new("RGB", (self.width, self.height), (0, 0, 0))
-            
-            elif action == 'text':
-                draw = ImageDraw.Draw(self.canvas)
-                text = cmd.get('text', '')
-                x = cmd.get('x', 0)
-                y = cmd.get('y', 0)
-                color = tuple(cmd.get('color', [255, 255, 255]))
-                
-                draw.text((x, y), text, font=self.font, fill=color)
-            
+        except ValueError as e:
+            self.get_logger().warning(f'~/cmd: not JSON ({e})', throttle_duration_sec=5.0)
+            return
+        if not isinstance(cmd, dict):
+            self.get_logger().warning('~/cmd: expected a JSON object like {"command": "clear"}',
+                                      throttle_duration_sec=5.0)
+            return
+        action = cmd.get('command')
+        if action == 'clear':
+            self.canvas = PILImage.new("RGB", (self.width, self.height), (0, 0, 0))
+        elif action == 'text':
+            x, y = finite_or_none(cmd.get('x', 0)), finite_or_none(cmd.get('y', 0))
+            color = cmd.get('color', [255, 255, 255])
+            if x is None or y is None:
+                self.get_logger().warning('~/cmd text: x and y must be numbers', throttle_duration_sec=5.0)
+                return
+            if not (isinstance(color, (list, tuple)) and len(color) == 3
+                    and all(finite_or_none(c) is not None for c in color)):
+                self.get_logger().warning('~/cmd text: color must be [r, g, b]', throttle_duration_sec=5.0)
+                return
+            color = tuple(int(clamp_finite(c, 0, 255)) for c in color)
+            draw = ImageDraw.Draw(self.canvas)
+            draw.text((int(x), int(y)), str(cmd.get('text', '')), font=self.font, fill=color)
+        else:
+            self.get_logger().warning(f'~/cmd: unknown command {action!r} (clear, text)',
+                                      throttle_duration_sec=5.0)
+            return
+        try:
             self.display.image(self.canvas)
-            
-        except Exception as e:
-            self.get_logger().warn(f"Command Error: {e}")
+        except Exception as e:  # noqa: BLE001 - SPI / display errors
+            self.get_logger().warning(f"Command Error: {e}", throttle_duration_sec=5.0)
 
 def main(args=None):
     return run_node(TFTDisplayNode, args)

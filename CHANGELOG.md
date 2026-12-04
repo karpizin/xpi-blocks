@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Bad-input test for every actuator** (`tests/test_actuator_inputs.py`): each subscription of
+  each xpi_actuators / xpi_hci node, in each of its modes, gets NaN / inf, long strings and
+  arrays and odd strings; no programming error may escape a callback, no NaN may be published,
+  timers keep running, `destroy_node()` completes. It found: `tft_display` `~/cmd` raised AttributeError on JSON
+  that is not an object (`5`, `1.5`) and accepted any x / y / color, now validated with a
+  warning; `mcp23017` `~/set_output` logged parse errors as errors and accepted any state
+  (`0:5`), now `pin:state` with state 0 or 1, else a warning; `buzzer` stopped a melody on an
+  empty note (`a,,b`) and divided by zero on `b=0`.
 - **NaN-safe outputs.** `xpi_commons.numeric.clamp_finite(value, lo, hi, default)`: the
   `max(lo, min(hi, x))` pattern let NaN through or turned it into full scale. `mcp4725` put out
   VCC on NaN; now non-finite commands are dropped with a warning (the
