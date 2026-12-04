@@ -15,6 +15,8 @@ reports topic rates and diagnostics are the next step, first for:
 *   **Drivers written from datasheets alone:** VL53L5CX/L8CX, STCC4, BMV080 (Gravity),
     BMI323 + BMM350, the MI48 thermal camera (CRC byte order), APA102/SK6812 strips, HT16K33.
 *   Pi 5 GPIO (lgpio), PCA9685 and the rover with its stop button.
+*   **xpi_doctor's ID tables** against real chips, and its AI step with a local model
+    (Ollama on a Pi 5) and a hosted one, on boards it should and should not recognise.
 
 ## 2. Executor Blocking
 
