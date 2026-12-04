@@ -1,7 +1,14 @@
+"""L298 / L293 dual H-bridge: two DC motors (Python node) or one bipolar stepper (C++ node
+l298_stepper_node from xpi_realtime, real-time step thread). driver_mode picks the node; both
+run under the name l298_motor_driver, so the topics do not change with the mode."""
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
+
+STEPPER = PythonExpression(["'", LaunchConfiguration('driver_mode'), "' == 'stepper'"])
+DC = PythonExpression(["'", LaunchConfiguration('driver_mode'), "' != 'stepper'"])
 
 def generate_launch_description():
     return LaunchDescription([
@@ -57,6 +64,11 @@ def generate_launch_description():
             default_value='60',
             description='Maximum RPM of the stepper motor for continuous speed calculation'
         ),
+        DeclareLaunchArgument(
+            'sequence',
+            default_value='full',
+            description="Stepper: 'full' (most torque), 'wave' (less current) or 'half' (half steps)"
+        ),
 
         # DC Dual Motor Parameters
         DeclareLaunchArgument(
@@ -96,14 +108,12 @@ def generate_launch_description():
         ),
         
         Node(
-            package='xpi_actuators',
-            executable='l298_driver_node',
+            package='xpi_realtime',
+            executable='l298_stepper_node',
             name='l298_motor_driver',
+            condition=IfCondition(STEPPER),
             parameters=[{
-                'driver_mode': LaunchConfiguration('driver_mode'),
                 'mock_hardware': LaunchConfiguration('mock_hardware'),
-                
-                # Stepper parameters
                 'stepper_in1_pin': LaunchConfiguration('stepper_in1_pin'),
                 'stepper_in2_pin': LaunchConfiguration('stepper_in2_pin'),
                 'stepper_in3_pin': LaunchConfiguration('stepper_in3_pin'),
@@ -112,8 +122,18 @@ def generate_launch_description():
                 'stepper_steps_per_revolution': LaunchConfiguration('stepper_steps_per_revolution'),
                 'stepper_step_delay_s': LaunchConfiguration('stepper_step_delay_s'),
                 'stepper_motor_max_rpm': LaunchConfiguration('stepper_motor_max_rpm'),
-
-                # DC Dual Motor parameters
+                'sequence': LaunchConfiguration('sequence'),
+            }],
+            output='screen'
+        ),
+        Node(
+            package='xpi_actuators',
+            executable='l298_driver_node',
+            name='l298_motor_driver',
+            condition=IfCondition(DC),
+            parameters=[{
+                'driver_mode': LaunchConfiguration('driver_mode'),
+                'mock_hardware': LaunchConfiguration('mock_hardware'),
                 'motor_a_in1_pin': LaunchConfiguration('motor_a_in1_pin'),
                 'motor_a_in2_pin': LaunchConfiguration('motor_a_in2_pin'),
                 'motor_a_pwm_pin': LaunchConfiguration('motor_a_pwm_pin'),

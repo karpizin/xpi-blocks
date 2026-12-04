@@ -85,7 +85,9 @@ public:
   StepperEngine & engine() {return *engine_;}
 
 protected:
-  StepperNodeBase(const std::string & name, const rclcpp::NodeOptions & options);
+  // default_cmd_timeout: the default of the cmd_timeout parameter (0 = no watchdog)
+  StepperNodeBase(const std::string & name, const rclcpp::NodeOptions & options,
+    double default_cmd_timeout = 0.0);
   // Subclasses build the driver, then call start().
   void start(std::shared_ptr<StepperDriver> driver, double max_speed, double acceleration,
     bool release_when_idle);
@@ -103,9 +105,26 @@ private:
   rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr speed_sub_;
   rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr pos_pub_;
   rclcpp::TimerBase::SharedPtr timer_;
+  rclcpp::TimerBase::SharedPtr watchdog_timer_;
   int rt_priority_ = 0;
   int64_t spin_ns_ = 0;
   double publish_rate_ = 10.0;
+  double cmd_timeout_ = 0.0;
+  std::mutex speed_mu_;
+  bool speed_running_ = false;                       // a non-zero ~/cmd_speed is active
+  std::chrono::steady_clock::time_point speed_time_;
+};
+
+class L298StepperNode : public StepperNodeBase
+{
+public:
+  explicit L298StepperNode(
+    const rclcpp::NodeOptions & options = rclcpp::NodeOptions(),
+    std::shared_ptr<GpioChip> chip = nullptr);
+  ~L298StepperNode() override;
+
+private:
+  std::shared_ptr<GpioChip> chip_;
 };
 
 class A4988DriverNode : public StepperNodeBase

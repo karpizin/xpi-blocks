@@ -6,16 +6,13 @@ import threading
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse
-import hmac
-import ipaddress
 import os
 import json
 import logging
 import math
-import secrets
 import time
-from urllib.parse import urlsplit
 from xpi_commons.run import run_node
+from xpi_commons.web_access import WebAccess, is_loopback
 
 TOKEN_ENV = 'XPI_WEB_JOYSTICK_TOKEN'
 MAX_MESSAGE_BYTES = 1024   # a command is ~30 bytes of JSON
@@ -44,14 +41,10 @@ class WebJoystickNode(Node):
         # The page sends at 20 Hz, so 0.5 s means ~10 lost messages. 0 disables (not recommended).
         self.declare_parameter('cmd_timeout', 0.5)
 
-        self.host = str(self.get_parameter('host').value)
-        self.port = self.get_parameter('port').value
-        self.allowed_origins = {o.strip().rstrip('/').lower()
-                                for o in str(self.get_parameter('allowed_origins').value).split(',')
-                                if o.strip()}
-        token = os.environ.get(TOKEN_ENV) or str(self.get_parameter('token').value)
-        self._token_generated = not token
-        self.token = token or secrets.token_urlsafe(16)
+        self.access = WebAccess(self.get_parameter('host').value, self.get_parameter('port').value,
+                                self.get_parameter('token').value, TOKEN_ENV,
+                                self.get_parameter('allowed_origins').value)
+        self.host, self.port, self.token = self.access.host, self.access.port, self.access.token
         self.scale_lin = self.get_parameter('scale_linear').value
         self.scale_ang = self.get_parameter('scale_angular').value
         self.cmd_timeout = float(self.get_parameter('cmd_timeout').value)
@@ -147,52 +140,13 @@ class WebJoystickNode(Node):
         self.server_thread = threading.Thread(target=self.run_server, daemon=True)
         self.server_thread.start()
         
-        self._log_access_url()
+        self.access.log_access_url(self.get_logger(), 'Web Joystick', 'drive the robot')
 
-    def _log_access_url(self):
-        url_host = f'[{self.host}]' if ':' in self.host else self.host
-        if self.host in ('0.0.0.0', '::'):
-            url_host = '<ROBOT_IP>'
-        url = f'http://{url_host}:{self.port}/#token='
-        if self._token_generated:
-            self.get_logger().info(f"Web Joystick: open {url}{self.token}")
-        else:
-            self.get_logger().info(f"Web Joystick: open {url}<your token>")
-        if not self._is_loopback(self.host):
-            self.get_logger().warn(
-                f"Web Joystick listens on {self.host}: anyone on this network who has the token "
-                "can drive the robot, and plain HTTP is not encrypted. Use only on a trusted network.")
-
-    @staticmethod
-    def _is_loopback(host):
-        if host == 'localhost':
-            return True
-        try:
-            return ipaddress.ip_address(host).is_loopback
-        except ValueError:
-            return False
+    _is_loopback = staticmethod(is_loopback)
 
     def _reject_reason(self, websocket):
-        """Why this WebSocket handshake must be refused, or None to accept it."""
-        # 1. Origin: browsers always send it. A page from another site (or a DNS-rebinding
-        #    attack) must not be able to open a socket to the robot (CSWSH). Clients that
-        #    are not browsers send no Origin; they still need the token.
-        origin = websocket.headers.get('origin')
-        if origin is not None and not self._origin_allowed(origin, websocket.headers.get('host', '')):
-            return f'origin {origin!r} not allowed'
-        # 2. Token
-        given = websocket.query_params.get('token', '')
-        if not hmac.compare_digest(given.encode(), self.token.encode()):
-            return 'missing or wrong token'
-        return None
-
-    def _origin_allowed(self, origin, host_header):
-        origin = origin.strip().rstrip('/').lower()
-        if origin in self.allowed_origins:
-            return True
-        parts = urlsplit(origin)
-        # Same origin: the page this node served, opened as http://<host>:<port>/
-        return parts.scheme in ('http', 'https') and parts.netloc == host_header.strip().lower()
+        """Why this WebSocket handshake must be refused, or None to accept it (see WebAccess)."""
+        return self.access.reject_reason(websocket.headers, websocket.query_params.get('token', ''))
 
     def run_server(self):
         uvicorn.run(self.app, host=self.host, port=self.port, log_level="warning",

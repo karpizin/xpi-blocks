@@ -170,6 +170,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[7-Segment (TM1637)](../blocks/actuators/led_displays/README.md)** - 4/6-digit display: numbers with a decimal point, clock with a colon, scrolling text.
 *   **[HT16K33 LED Backpacks](../blocks/actuators/led_displays/README.md#ht16k33-led-backpacks-714-segment-matrices-bargraph)** - I2C 7/14-segment displays (chainable), 8x8/16x8/bicolor matrices, 24-bar bargraph.
 *   **[Addressable LED Strips](../blocks/actuators/leds/ws2812_effects/README.md)** - WS2812B/NeoPixel, SK6812 RGBW and APA102/SK9822 (SPI) strips, any color order, 100+ effects.
+*   **[LED Simulator (web preview)](../blocks/actuators/leds/led_web_preview/README.md)** - Every LED effect in the browser as a strip, ring or matrix, with a remote, a test song and the browser microphone; no strip needed.
 *   **[Status Indicator (USIS)](../blocks/actuators/leds/status_indicator/README.md)** - Standardized visual system status manager.
 *   **[LED Bar (MY9221)](../blocks/actuators/leds/README.md)** - 10-segment LED bar graph.
 

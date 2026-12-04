@@ -177,6 +177,61 @@ TEST_F(Ros, UnipolarSpeedCommand)
   exec_->remove_node(node);
 }
 
+TEST_F(Ros, L298StepsReleasesAndLegacyParameters)
+{
+  // Parameters as the old Python stepper mode had them ('None' = no enable pin).
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<L298StepperNode>(opts({
+      {"stepper_enable_pin", 5}, {"stepper_steps_per_revolution", 200},
+      {"stepper_step_delay_s", 0.001}, {"stepper_motor_max_rpm", 120},
+      {"acceleration_rpm_per_s", 6000.0}}), chip);
+  exec_->add_node(node);
+  EXPECT_DOUBLE_EQ(node->engine().max_speed(), 400.0);   // 120 rpm x 200 < 1 / 1 ms
+  EXPECT_FALSE(chip->level(5));                            // off while idle
+  auto pub = helper_->create_publisher<std_msgs::msg::Int32>("/l298_stepper_node/cmd_steps", 10);
+  ASSERT_TRUE(spin_until([&] {return pub->get_subscription_count() > 0;}, 2s));
+  std_msgs::msg::Int32 m;
+  m.data = 50;
+  pub->publish(m);
+  EXPECT_TRUE(spin_until([&] {return chip->level(5);}, 2s));  // enabled while moving
+  ASSERT_TRUE(spin_until([&] {return node->engine().position() == 50 && node->engine().idle();}, 5s));
+  EXPECT_TRUE(spin_until([&] {
+      return !chip->level(5) && !chip->level(17) && !chip->level(27) && !chip->level(22) &&
+      !chip->level(23);
+    }, 2s));
+  exec_->remove_node(node);
+
+  auto legacy = std::make_shared<FakeGpioChip>();
+  L298StepperNode old(opts({{"stepper_enable_pin", "None"}, {"sequence", "half"},
+      {"stepper_step_delay_s", 0.0}, {"stepper_motor_max_rpm", 60}}), legacy);
+  EXPECT_FALSE(legacy->is_output(5));
+  EXPECT_DOUBLE_EQ(old.engine().max_speed(), 400.0);      // half steps: 400 per revolution
+  EXPECT_THROW(L298StepperNode(opts({{"sequence", "quarter"}}), std::make_shared<FakeGpioChip>()),
+    std::invalid_argument);
+  EXPECT_THROW(L298StepperNode(opts({{"stepper_motor_max_rpm", 0}}), std::make_shared<FakeGpioChip>()),
+    std::invalid_argument);
+}
+
+TEST_F(Ros, L298SpeedWatchdog)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<L298StepperNode>(opts({{"cmd_timeout", 0.3},
+      {"stepper_step_delay_s", 0.002}, {"acceleration_rpm_per_s", 0.0}}), chip);
+  exec_->add_node(node);
+  auto pub = helper_->create_publisher<std_msgs::msg::Float32>("/l298_stepper_node/cmd_speed", 10);
+  ASSERT_TRUE(spin_until([&] {return pub->get_subscription_count() > 0;}, 2s));
+  std_msgs::msg::Float32 m;
+  m.data = 0.5f;
+  pub->publish(m);
+  EXPECT_TRUE(spin_until([&] {return node->engine().position() > 20;}, 2s));
+  // the publisher goes silent: the motor stops after cmd_timeout
+  EXPECT_TRUE(spin_until([&] {return node->engine().idle();}, 2s));
+  const int64_t stopped = node->engine().position();
+  spin_until([] {return false;}, 300ms);
+  EXPECT_EQ(node->engine().position(), stopped);
+  exec_->remove_node(node);
+}
+
 TEST_F(Ros, SonarPublishesRangeAlertAndDiagnostics)
 {
   // A module that answers every trigger with a 0.3 m echo (1747 us at 343.5 m/s).
@@ -283,6 +338,7 @@ TEST_F(Ros, MissingHardwareIsFatal)
   // No mock, no injected chip, and no such GPIO chip: refuse instead of inventing data.
   EXPECT_THROW(RotaryEncoderNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(A4988DriverNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(L298StepperNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(Ld19Node(opts({{"port", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(Hx711Node(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(SonarNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
