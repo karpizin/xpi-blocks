@@ -331,6 +331,8 @@ TEST_F(Ros, SonarTemperatureAndParameters)
   }
   EXPECT_THROW(SonarNode(opts({{"mock_hardware", true}, {"alert_source", "~/range"}})),
     std::invalid_argument);
+}
+
 TEST_F(Ros, Tcs3200ColourFromTheFilters)
 {
   // A sensor that answers each filter (S2, S3) with its own frequency, exact timestamps.
@@ -414,6 +416,8 @@ TEST_F(Ros, Tcs3200DarkSensorAndParameters)
       [&](std_msgs::msg::Int32MultiArray::ConstSharedPtr m) {freqs = m->data;});
   EXPECT_TRUE(spin_until([&] {return freqs.size() == 4 && freqs[3] > 2000;}, 3s));
   exec_->remove_node(mock);
+}
+
 TEST_F(Ros, WheelOdometryFromTwoEncoders)
 {
   auto chip = std::make_shared<FakeGpioChip>();
