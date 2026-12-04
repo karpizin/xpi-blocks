@@ -391,9 +391,11 @@
 #endif
 
 // ----------------------------------------------------------------------------- LED strip
-// WS2812 / SK6812 ("NeoPixel"). <node>/leds (std_msgs/ColorRGBA, 0..1, a = brightness) sets
-// the strip; with XPI_LED_STATUS the first LED shows the board state instead: blue blinking =
-// waiting for the agent, green = connected, red blinking = e-stop, orange = obstacle.
+// WS2812 / SK6812 ("NeoPixel") with effects on the board. <node>/leds (std_msgs/ColorRGBA, 0..1,
+// a = brightness) sets the colour, <node>/leds_effect (std_msgs/String, "comet" or "comet 2")
+// the effect and speed; the animation runs without the Pi. With XPI_LED_STATUS the first LED
+// shows the board state instead: blue blinking = waiting for the agent, green = connected, red
+// blinking = e-stop, orange = obstacle.
 #ifndef XPI_PIN_LEDS
 #define XPI_PIN_LEDS -1
 #endif
@@ -405,6 +407,17 @@
 #endif
 #ifndef XPI_LED_MAX_BRIGHTNESS
 #define XPI_LED_MAX_BRIGHTNESS 0.3f     // 60 mA per LED at full white: keep USB power alive
+#endif
+// Effect at power-on (it runs before / without the Pi): a name of xpi_led_fx.h, a colour
+// 0xRRGGBB and a speed multiplier, e.g. -DXPI_LED_EFFECT=\"rainbow_cycle\" -DXPI_LED_RGB=0xFF6000
+#ifndef XPI_LED_EFFECT
+#define XPI_LED_EFFECT "solid"
+#endif
+#ifndef XPI_LED_RGB
+#define XPI_LED_RGB 0x000000
+#endif
+#ifndef XPI_LED_SPEED
+#define XPI_LED_SPEED 1.0f
 #endif
 
 // ----------------------------------------------------------------------------- GPIO / ADC

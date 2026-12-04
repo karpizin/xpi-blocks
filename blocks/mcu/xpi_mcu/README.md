@@ -198,16 +198,37 @@ ros2 topic pub --once /xpi_mcu/servos std_msgs/msg/Float32MultiArray "{data: [.n
   2000), `XPI_SERVO_SPEED_DPS` limits the speed (deg/s) so a new angle is approached smoothly.
 * Power the servos from their own 5-6 V supply, never from the board; common GND.
 
-### LED strip: `<node>/leds` (`std_msgs/ColorRGBA`)
-`-DXPI_PIN_LEDS=15 -DXPI_LED_COUNT=8`: WS2812 / SK6812. The message colours the strip (r, g, b
-0..1, `a` = brightness). With `XPI_LED_STATUS` (on) the first LED shows the board: blue blinking =
-waiting for the agent, green = connected, red blinking = e-stop, orange = obstacle gate active.
-`XPI_LED_MAX_BRIGHTNESS` (0.3) caps the current; values go through a gamma curve, so 0.5 looks
-half as bright. Data in through a 3.3 -> 5 V level shifter (or the first LED at ~4.5 V) on long strips.
+### LED strip with effects on the board: `<node>/leds`, `<node>/leds_effect`
+`-DXPI_PIN_LEDS=15 -DXPI_LED_COUNT=8`: WS2812 / SK6812. The board animates the strip itself
+(`lib/xpi_core/xpi_led_fx.h`); the Pi only sends commands, and the animation keeps running when
+the Pi, the agent or the cable is gone.
+
+| Topic | Type | |
+|---|---|---|
+| `<node>/leds` | `std_msgs/ColorRGBA` | Colour of the effect (r, g, b 0..1), `a` = brightness 0..1. |
+| `<node>/leds_effect` | `std_msgs/String` | `"comet"` or `"comet 2.5"`: effect name, optional speed multiplier. |
+
+Effects, with the names and the clock of the Pi's [WS2812 driver](../../actuators/leds/README.md)
+(speed 1.0 = the same pace, 0 = frozen, negative = backwards; independent of the frame rate):
+`solid`, `off`, `blink`, `breathe`, `static_rainbow`, `rainbow_cycle`, `comet`,
+`larson_scanner`, `theater_chase`, `color_wipe`, `sparkle`, `fire_2012`. An unknown name keeps
+the current effect and shows `unknown effect '...'` in `/diagnostics` (`leds` key, otherwise
+the effect, speed and number of commands).
 
 ```bash
 ros2 topic pub --once /xpi_mcu/leds std_msgs/msg/ColorRGBA "{r: 1.0, g: 0.4, b: 0.0, a: 1.0}"
+ros2 topic pub --once /xpi_mcu/leds_effect std_msgs/msg/String "{data: 'comet 1.5'}"
+ros2 topic pub --once /xpi_mcu/leds_effect std_msgs/msg/String "{data: fire_2012}"
 ```
+
+* **At power-on**, before (or without) the Pi: `-DXPI_LED_EFFECT=\"rainbow_cycle\"`,
+  `-DXPI_LED_RGB=0xFF6000`, `-DXPI_LED_SPEED=1.0` (default: `solid`, black = off).
+* With `XPI_LED_STATUS` (on) the first LED shows the board (blue blinking = waiting for the
+  agent, green = connected, red blinking = e-stop, orange = obstacle gate) and the effect runs on
+  the others.
+* Output: 50 frames/s (a still picture is not resent), gamma 2.2 after the brightness (0.5 looks
+  half as bright), then `XPI_LED_MAX_BRIGHTNESS` (0.3) as a current cap.
+* Data in through a 3.3 -> 5 V level shifter (or the first LED at ~4.5 V) on long strips.
 
 ### GPIO and ADC
 | Flags | Topic | |
@@ -225,7 +246,8 @@ Two environments in `platformio.ini` show the modules together; copy one and cha
 
 * **`example_esp32_rover`** (ESP32 DevKit, USB serial at 921600): stop button, MPU6050 + Madgwick,
   HC-SR04 with the obstacle gate (stop at 25 cm, slow from 60 cm), two pan / tilt servos, an
-  8-LED status strip, one relay output, one bumper input, one analog channel. Agent: `-b 921600`.
+  8-LED strip (status LED + a red `larson_scanner` from power-on), one relay output, one bumper
+  input, one analog channel. Agent: `-b 921600`.
 * **`example_pico_arm`** (Pico, USB): 6 servos on a PCA9685 with a 90 deg/s rate limit, BNO055,
   VL53L0X, a 12-LED strip and two limit-switch inputs; open-loop motors.
 
@@ -255,7 +277,7 @@ The board-independent logic is in `firmware/xpi_mcu/lib/xpi_core` and tested on 
 `pio test -e native`: quadrature decoding, speed estimate, PID, watchdog, reconnection and battery
 (`xpi_core.h`); Madgwick filter, gyro bias, MPU6050 / BNO055 conversions, median, EMA, debounce,
 HC-SR04 timing, obstacle gate, servo pulse and rate limit, PCA9685 and LED colour maths
-(`xpi_filters.h`).
+(`xpi_filters.h`); the LED effects, their clock and the output table (`xpi_led_fx.h`).
 CI runs these tests and builds every board.
 
 ## ✅ Verification

@@ -95,7 +95,7 @@ static const int kModuleCount = sizeof(kModules) / sizeof(kModules[0]) - 1;
 static_assert(RMW_UXRCE_MAX_PUBLISHERS >= 5 + (XPI_IMU != XPI_IMU_NONE) + (XPI_RANGE != XPI_RANGE_NONE) +
                                               XPI_N_GPIO_IN + XPI_N_ADC,
               "micro-ROS library built for fewer publishers: pio run -e <env> -t clean_libmicroros");
-static_assert(RMW_UXRCE_MAX_SUBSCRIPTIONS >= 2 + (XPI_SERVO != XPI_SERVO_NONE) + (XPI_PIN_LEDS >= 0) + XPI_N_GPIO_OUT,
+static_assert(RMW_UXRCE_MAX_SUBSCRIPTIONS >= 2 + (XPI_SERVO != XPI_SERVO_NONE) + 2 * (XPI_PIN_LEDS >= 0) + XPI_N_GPIO_OUT,
               "micro-ROS library built for fewer subscriptions: pio run -e <env> -t clean_libmicroros");
 
 #if XPI_OBSTACLE_STOP_MM > 0 && XPI_RANGE == XPI_RANGE_NONE
