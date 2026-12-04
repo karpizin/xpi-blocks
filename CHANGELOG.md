@@ -61,6 +61,29 @@
   keeps it so; the WS2812 README's outdated checklist became a group table; MAX471 / KY-013:
   working commands and the real topic names (`/analog_sensor_interpreter/...`); RC interpreter:
   quick start, topics, parameters.
+
+- **Tests for the least covered nodes** (yamnet 5 → 95 %, whisper_stt 6 → 91 %, audio_analyzer
+  6 → 97 %, consensus_engine 32 → 100 %, lte_modem 34 → 95 %, gps_rtk 38 → 94 %, ntrip_client
+  44 → 88 %, meshtastic 42 / 58 → 94 %; all tests 85 → 87 %), on fakes: ML models and audio
+  devices, a scripted AT modem, real UBX frames through pyubx2, a local NTRIP caster. Bugs found
+  and fixed:
+  - `gps_rtk_node` never worked with pyubx2 1.4: the rate configuration raised TypeError (no
+    message mode), which skipped the reader thread; and the positions were scaled twice (pyubx2
+    already gives degrees): every fix came out at about 0 N 0 E, the heading 100 000 times
+    too small. The reader thread also stops now and backs off on serial errors.
+  - `lte_modem_node`: SMS were never sent (`AT+CMGS virtual "..."`); the network type was never
+    published (`+CNSMOD` answers a number, not "4G"); a phone number could inject AT commands
+    (now digits and + only); control characters are stripped from the text, 160 characters max.
+  - `meshtastic_bridge_node`: the GPS position went over LoRa with every fix (e.g. 10 per
+    second); now at most every `telemetry_period` (30 s), no NaN. The vote quorum counts only
+    robots heard within `neighbor_timeout` (600 s).
+  - `consensus_engine`: division by zero with no nodes, TypeError on list / object votes,
+    proposals without a quorum kept for ever (now 5 min), equal ids for two proposals in a second.
+  - `audio_analyzer_node`: a burst of loud levels started several recordings of one sound.
+  - `whisper_stt_node`: a capture error looped at full speed logging; the thread now stops on
+    shutdown. `yamnet_node`: shutdown crashed without an audio device; a class map shorter than
+    the model crashed the audio callback. `ntrip_client_node`: shutdown waited for a 10 s socket
+    timeout.
 - **Bad-input test for every actuator** (`tests/test_actuator_inputs.py`): each subscription of
   each xpi_actuators / xpi_hci node, in each of its modes, gets NaN / inf, long strings and
   arrays and odd strings; no programming error may escape a callback, no NaN may be published,

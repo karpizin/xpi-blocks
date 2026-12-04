@@ -2,9 +2,7 @@
 import base64
 import socket
 import threading
-import time
 
-import rclpy
 from xpi_commons.sensor_node import SensorNode
 from std_msgs.msg import String
 from xpi_commons.run import run_node
@@ -31,6 +29,8 @@ class NtripClientNode(SensorNode):
         self.pw = self.get_parameter('password').value
         self.reconnect_delay_s = 5.0
         self._stop_event = threading.Event()
+        self._sock = None
+        self.thread = None
 
         # 2. Publisher
         self.corr_pub = self.create_publisher(String, '/rtk/corrections', 10)
@@ -45,12 +45,13 @@ class NtripClientNode(SensorNode):
 
     def network_loop(self):
         """Maintains connection to the NTRIP caster."""
-        while rclpy.ok() and not self._stop_event.is_set():
+        while not self._stop_event.is_set():
             sock = None
             try:
                 self.get_logger().info(f'Connecting to NTRIP Caster {self.host}:{self.port}...')
                 sock = socket.create_connection((self.host, self.port), timeout=10.0)
                 sock.settimeout(10.0)
+                self._sock = sock          # destroy_node closes it: no wait for a 10 s timeout
 
                 # HTTP GET Request for NTRIP
                 auth = base64.b64encode(f'{self.user}:{self.pw}'.encode()).decode()
@@ -79,7 +80,7 @@ class NtripClientNode(SensorNode):
                     msg.data = payload.hex()
                     self.corr_pub.publish(msg)
 
-                while rclpy.ok() and not self._stop_event.is_set():
+                while not self._stop_event.is_set():
                     data = sock.recv(2048)
                     if not data:
                         break
@@ -90,20 +91,30 @@ class NtripClientNode(SensorNode):
                     self.corr_pub.publish(msg)
             except socket.timeout:
                 self.get_logger().warning(f'NTRIP socket timed out. Retrying in {self.reconnect_delay_s:.0f}s...')
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - network errors, bad answers: retry
+                if self._stop_event.is_set():
+                    break
                 self.get_logger().warning(f'NTRIP connection error: {e}. Retrying in {self.reconnect_delay_s:.0f}s...')
             finally:
+                self._sock = None
                 if sock is not None:
                     try:
                         sock.close()
                     except OSError:
                         pass
 
-            if not self._stop_event.is_set():
-                time.sleep(self.reconnect_delay_s)
+            self._stop_event.wait(self.reconnect_delay_s)   # ends at once on destroy_node
 
     def destroy_node(self):
         self._stop_event.set()
+        sock = self._sock
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)   # wakes a blocking recv
+            except OSError:
+                pass
+        if self.thread is not None:
+            self.thread.join(timeout=2.0)
         super().destroy_node()
 
 def main(args=None):
