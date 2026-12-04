@@ -18,10 +18,13 @@
 #include "sensor_msgs/msg/relative_humidity.hpp"
 #include "sensor_msgs/msg/temperature.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_msgs/msg/color_rgba.hpp"
 #include "std_msgs/msg/float32.hpp"
 #include "std_msgs/msg/int32.hpp"
+#include "std_msgs/msg/int32_multi_array.hpp"
 #include "std_srvs/srv/trigger.hpp"
 
+#include "xpi_realtime/frequency.hpp"
 #include "xpi_realtime/gpio.hpp"
 #include "xpi_realtime/hx711.hpp"
 #include "xpi_realtime/ld19_protocol.hpp"
@@ -254,6 +257,44 @@ private:
   rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr diag_pub_;
   rclcpp::Subscription<sensor_msgs::msg::Temperature>::SharedPtr temp_sub_;
   rclcpp::Subscription<sensor_msgs::msg::RelativeHumidity>::SharedPtr hum_sub_;
+  rclcpp::TimerBase::SharedPtr diag_timer_;
+};
+
+// TCS3200 / GY-31 colour sensor (replaces the Python tcs3200_node; same topics and parameters).
+class Tcs3200Node : public rclcpp::Node
+{
+public:
+  explicit Tcs3200Node(
+    const rclcpp::NodeOptions & options = rclcpp::NodeOptions(),
+    std::shared_ptr<GpioChip> chip = nullptr);
+  ~Tcs3200Node() override;
+
+  // One round: the four filters in turn; frequencies at the chip output (Hz).
+  std::vector<double> measure_round();
+  void publish(const std::vector<double> & hz);
+
+private:
+  void run();
+  void publish_diagnostics();
+
+  std::shared_ptr<GpioChip> chip_;
+  std::unique_ptr<OutputLine> s0_, s1_, s2_, s3_, led_;
+  std::unique_ptr<EdgeInput> out_;
+  bool mock_ = false;
+  int64_t sample_ns_, settle_ns_, period_ns_;
+  int rt_priority_;
+  std::atomic<bool> running_{true};
+  std::thread thread_;
+  // diagnostics
+  std::atomic<uint64_t> rounds_{0};
+  std::atomic<int64_t> last_light_ns_{0};   // last round with any light on the clear channel
+  std::atomic<double> last_clear_{0.0};
+  double stale_timeout_ = 3.0;
+  uint64_t diag_rounds_ = 0;
+  int64_t diag_time_ = 0;
+  rclcpp::Publisher<std_msgs::msg::ColorRGBA>::SharedPtr color_pub_;
+  rclcpp::Publisher<std_msgs::msg::Int32MultiArray>::SharedPtr freq_pub_;
+  rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr diag_pub_;
   rclcpp::TimerBase::SharedPtr diag_timer_;
 };
 

@@ -32,6 +32,13 @@
   within `max_distance` and `-inf` closer than 2 cm (`out_of_range:=max` gives the old
   `max_distance`); a ranging without an echo pulse publishes nothing instead of a stale value;
   `median_window` (3) filters single bad echoes; at most one ranging per 60 ms (datasheet).
+
+- **TCS3200 colour sensor in C++**: `tcs3200_node` (xpi_realtime) replaces the Python node, which
+  counted pulses in gpiozero callbacks over the sample window (off by a whole pulse: ±20 % at
+  50 Hz / 100 ms). Each filter's frequency now comes from the kernel timestamps of its rising
+  edges. Same launch file, node name, topics and parameters; `/diagnostics` (dark sensor = ERROR);
+  `~/color` stays zero while the clear channel is dark; the LEDs go off at exit.
+- xpi_realtime GPIO: edge inputs can report rising or falling edges only (`Edge::kRising`).
 - **Bad-input test for every actuator** (`tests/test_actuator_inputs.py`): each subscription of
   each xpi_actuators / xpi_hci node, in each of its modes, gets NaN / inf, long strings and
   arrays and odd strings; no programming error may escape a callback, no NaN may be published,

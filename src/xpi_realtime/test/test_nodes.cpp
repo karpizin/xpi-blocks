@@ -333,6 +333,91 @@ TEST_F(Ros, SonarTemperatureAndParameters)
     std::invalid_argument);
 }
 
+TEST_F(Ros, Tcs3200ColourFromTheFilters)
+{
+  // A sensor that answers each filter (S2, S3) with its own frequency, exact timestamps.
+  auto chip = std::make_shared<FakeGpioChip>();
+  std::atomic<int64_t> half_ns{500000};
+  std::atomic<bool> run{true};
+  chip->on_output([&](unsigned off, bool) {
+      if (off != 25 && off != 8) {
+        return;
+      }
+      const bool s2 = chip->level(25), s3 = chip->level(8);
+      const double hz = (!s2 && !s3) ? 1200 : (s2 && s3) ? 900 : (!s2 && s3) ? 600 : 3000;
+      half_ns = static_cast<int64_t>(5e8 / hz);
+    });
+  auto node = std::make_shared<Tcs3200Node>(opts({{"sample_duration", 0.03}, {"settle_time", 0.002},
+      {"publish_rate", 5.0}}), chip);
+  std::thread wave([&] {
+      int64_t t = xpi_realtime::monotonic_ns();
+      bool level = false;
+      while (run) {
+        t += half_ns.load();
+        while (run && xpi_realtime::monotonic_ns() < t) {
+          std::this_thread::sleep_for(std::chrono::microseconds(50));
+        }
+        level = !level;
+        chip->drive_at(7, level, t);
+      }
+    });
+  EXPECT_TRUE(chip->level(24));     // S1: 2 % scaling
+  EXPECT_FALSE(chip->level(23));
+  EXPECT_TRUE(chip->level(12));     // LEDs on
+  exec_->add_node(node);
+  std::vector<int32_t> freqs;
+  std_msgs::msg::ColorRGBA color;
+  auto fs = helper_->create_subscription<std_msgs::msg::Int32MultiArray>("/tcs3200_node/raw_frequencies", 10,
+      [&](std_msgs::msg::Int32MultiArray::ConstSharedPtr m) {freqs = m->data;});
+  auto cs = helper_->create_subscription<std_msgs::msg::ColorRGBA>("/tcs3200_node/color", 10,
+      [&](std_msgs::msg::ColorRGBA::ConstSharedPtr m) {color = *m;});
+  // the first round may start before the subscriptions: wait for one that is fully seen
+  ASSERT_TRUE(spin_until([&] {return freqs.size() == 4 && color.a == 1.0f;}, 3s));
+  run = false;
+  wave.join();
+  // a filter switch inside a sample window can blur one channel: allow 2 %
+  EXPECT_NEAR(freqs[0], 1200, 24);
+  EXPECT_NEAR(freqs[1], 900, 18);
+  EXPECT_NEAR(freqs[2], 600, 12);
+  EXPECT_NEAR(freqs[3], 3000, 60);
+  EXPECT_NEAR(color.r, 0.4, 0.02);
+  EXPECT_NEAR(color.b, 0.2, 0.01);
+  exec_->remove_node(node);
+  node.reset();
+  EXPECT_FALSE(chip->level(12));    // LEDs off at exit
+}
+
+TEST_F(Ros, Tcs3200DarkSensorAndParameters)
+{
+  auto chip = std::make_shared<FakeGpioChip>();   // OUT never toggles
+  auto node = std::make_shared<Tcs3200Node>(opts({{"sample_duration", 0.01}, {"settle_time", 0.0},
+      {"publish_rate", 20.0}, {"stale_timeout", 0.2}, {"diagnostics_period", 0.1}}), chip);
+  exec_->add_node(node);
+  uint8_t level = 255;
+  std_msgs::msg::ColorRGBA color;
+  color.a = 5.0f;
+  auto ds = helper_->create_subscription<diagnostic_msgs::msg::DiagnosticArray>("/diagnostics", 10,
+      [&](diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr m) {level = m->status[0].level;});
+  auto cs = helper_->create_subscription<std_msgs::msg::ColorRGBA>("/tcs3200_node/color", 10,
+      [&](std_msgs::msg::ColorRGBA::ConstSharedPtr m) {color = *m;});
+  EXPECT_TRUE(spin_until([&] {return level == diagnostic_msgs::msg::DiagnosticStatus::ERROR;}, 3s));
+  EXPECT_TRUE(spin_until([&] {return color.a == 0.0f;}, 2s));   // dark: no colour invented
+  exec_->remove_node(node);
+  for (auto bad : std::vector<rclcpp::Parameter>{{"frequency_scaling", 50}, {"sample_duration", 0.0},
+      {"publish_rate", -1.0}}) {
+    EXPECT_THROW(Tcs3200Node(opts({{"mock_hardware", true}, bad})), std::invalid_argument)
+      << bad.get_name();
+  }
+  auto mock = std::make_shared<Tcs3200Node>(opts({{"mock_hardware", true}, {"sample_duration", 0.01},
+      {"settle_time", 0.0}}));
+  exec_->add_node(mock);
+  std::vector<int32_t> freqs;
+  auto fs = helper_->create_subscription<std_msgs::msg::Int32MultiArray>("/tcs3200_node/raw_frequencies", 10,
+      [&](std_msgs::msg::Int32MultiArray::ConstSharedPtr m) {freqs = m->data;});
+  EXPECT_TRUE(spin_until([&] {return freqs.size() == 4 && freqs[3] > 2000;}, 3s));
+  exec_->remove_node(mock);
+}
+
 TEST_F(Ros, MissingHardwareIsFatal)
 {
   // No mock, no injected chip, and no such GPIO chip: refuse instead of inventing data.
@@ -342,6 +427,7 @@ TEST_F(Ros, MissingHardwareIsFatal)
   EXPECT_THROW(Ld19Node(opts({{"port", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(Hx711Node(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(SonarNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(Tcs3200Node(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
 }
 
 TEST_F(Ros, Ld19MockPublishesFixedScans)

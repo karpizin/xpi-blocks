@@ -52,6 +52,8 @@ public:
 };
 
 enum class Bias { kAsIs, kPullUp, kPullDown, kDisabled };
+// Which edges an EdgeInput reports. One edge kind halves the interrupts on a fast signal.
+enum class Edge { kBoth, kRising, kFalling };
 
 class GpioChip
 {
@@ -59,7 +61,8 @@ public:
   virtual ~GpioChip() = default;
   virtual std::unique_ptr<OutputLine> output(unsigned offset, bool initial) = 0;
   virtual std::unique_ptr<InputLine> input(unsigned offset, Bias bias) = 0;
-  virtual std::unique_ptr<EdgeInput> edges(const std::vector<unsigned> & offsets, Bias bias) = 0;
+  virtual std::unique_ptr<EdgeInput> edges(
+    const std::vector<unsigned> & offsets, Bias bias, Edge edge = Edge::kBoth) = 0;
   virtual std::string name() const = 0;
 };
 
@@ -74,7 +77,8 @@ class FakeGpioChip : public GpioChip, public std::enable_shared_from_this<FakeGp
 public:
   std::unique_ptr<OutputLine> output(unsigned offset, bool initial) override;
   std::unique_ptr<InputLine> input(unsigned offset, Bias bias) override;
-  std::unique_ptr<EdgeInput> edges(const std::vector<unsigned> & offsets, Bias bias) override;
+  std::unique_ptr<EdgeInput> edges(
+    const std::vector<unsigned> & offsets, Bias bias, Edge edge = Edge::kBoth) override;
   std::string name() const override {return "fake";}
 
   // Called (outside the chip lock) after an output line is set: lets a test model a
@@ -98,6 +102,7 @@ private:
   struct Watcher
   {
     std::vector<unsigned> offsets;
+    Edge edge = Edge::kBoth;
     std::deque<EdgeEvent> queue;
   };
   void set_output(unsigned offset, bool level);

@@ -3,7 +3,7 @@
 <package format="3">
   <name>xpi_realtime</name>
   <version>0.4.0</version>
-  <description>Timing-critical XPI blocks in C++: quadrature encoder, stepper drivers (A4988/DRV8825, ULN2003), LD19 lidar, HX711 load-cell ADC, HC-SR04 sonar</description>
+  <description>Timing-critical XPI blocks in C++: quadrature encoder, stepper drivers (A4988/DRV8825, ULN2003), LD19 lidar, HX711 load-cell ADC, HC-SR04 sonar, TCS3200 colour sensor</description>
   <maintainer email="viacheslav.karpizin@gmail.com">Viacheslav Karpizin</maintainer>
   <license>Apache-2.0</license>
 
