@@ -5,7 +5,7 @@ import time
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import Image
-from std_msgs.msg import ColorRGBA, Float32, Float32MultiArray, String
+from std_msgs.msg import ColorRGBA, Float32, Float32MultiArray, String, UInt8MultiArray
 
 from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult  # not exported by rclpy.parameter
 from xpi_actuators.lib import led_strips
@@ -104,6 +104,12 @@ class WS2812DriverNode(Node):
         self.declare_parameter('transition_time', 0.3, ParameterDescriptor(
             description='s: cross-fade between effects and brightness ramp; 0 = switch at once'))
         self.declare_parameter('initial_color', [0, 0, 0], ParameterDescriptor(description='Initial RGB color [0-255, 0-255, 0-255]'))
+        self.declare_parameter('preview_topic', '~/pixels', ParameterDescriptor(
+            description='What the LEDs show (r, g, b bytes in strip order, after brightness, '
+                        'gamma and the current limit), for led_web_preview; only while someone '
+                        "subscribes. '' = off"))
+        self.declare_parameter('preview_rate', 15.0, ParameterDescriptor(
+            description='Frames per second on preview_topic (at most update_rate)'))
 
         # Read Params
         self.strip_type = str(self.get_parameter('strip_type').value).lower()
@@ -134,6 +140,9 @@ class WS2812DriverNode(Node):
             raise ValueError(f'max_current_ma ({self.max_current}) is not above the idle current of '
                              f'{self.led_count} dark LEDs ({self.idle_current * self.led_count} mA)')
         self.frame_timeout = float(self.get_parameter('frame_timeout').value)
+        self.preview_rate = float(self.get_parameter('preview_rate').value)
+        if not (math.isfinite(self.preview_rate) and self.preview_rate > 0):
+            raise ValueError(f'preview_rate must be > 0 frames/s, not {self.preview_rate}')
         self.led_pin = self.get_parameter('led_pin').value
         self.led_freq_hz = self.get_parameter('led_freq_hz').value
         self.led_dma = self.get_parameter('led_dma').value
@@ -218,6 +227,16 @@ class WS2812DriverNode(Node):
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.effects_pub = self.create_publisher(String, '~/available_effects', latched)
         self.effects_pub.publish(String(data=json.dumps(LedEffects.effect_names())))
+
+        # What the strip shows, for led_web_preview: the layout (latched) and the frames
+        self.layout_pub = self.create_publisher(String, '~/layout', latched)
+        self.layout_pub.publish(String(data=json.dumps(self.layout())))
+        self.state_pub = self.create_publisher(String, '~/state', latched)
+        self._publish_state()
+        preview_topic = self.get_parameter('preview_topic').value
+        self.pixels_pub = self.create_publisher(UInt8MultiArray, preview_topic, 2) \
+            if preview_topic else None
+        self._preview_every = max(1, int(round(self.update_rate / self.preview_rate)))
         
         # Timer
         self.timer = self.create_timer(1.0 / self.update_rate, self.update_loop)
@@ -225,6 +244,38 @@ class WS2812DriverNode(Node):
         limit = f', limit {self.max_current:g} mA' if self.max_current else ''
         self.get_logger().info(f'WS2812: Ready. {shape}Effect: {self.current_effect}, '
                                f'Speed: {self.effect_speed}{limit}')
+
+    def layout(self):
+        """How the LEDs are arranged, for led_web_preview (JSON on ~/layout)."""
+        m = self.matrix
+        return {
+            'count': self.led_count,
+            'strip_type': self.strip_type,
+            'rgbw': self.strip_type in led_strips.RGBW_TYPES,
+            'matrix': None if m is None else {
+                'width': m.width, 'height': m.height, 'start': m.start,
+                'serpentine': m.serpentine, 'vertical': m.vertical},
+            'update_rate': self.update_rate,
+        }
+
+    def state(self):
+        """What the driver shows now (JSON on ~/state, latched, sent on every change)."""
+        return {'effect': self.current_effect, 'speed': self.effect_speed,
+                'color': list(self.current_color), 'brightness': self.brightness_target,
+                'level': self.effects_lib.level, 'text': self.effects_lib.text}
+
+    def _publish_state(self):
+        self.state_pub.publish(String(data=json.dumps(self.state())))
+
+    def _publish_preview(self, pixels):
+        if self.pixels_pub is None or (self.frames_shown - 1) % self._preview_every:
+            return
+        if self.pixels_pub.get_subscription_count() == 0:
+            return
+        data = bytearray(3 * len(pixels))
+        for i, (r, g, b) in enumerate(pixels):
+            data[3 * i:3 * i + 3] = bytes((r, g, b))
+        self.pixels_pub.publish(UInt8MultiArray(data=bytes(data)))
 
     def cb_beat(self, msg):
         """External trigger from audio analyzer."""
@@ -247,6 +298,7 @@ class WS2812DriverNode(Node):
         # `step` times per frame) froze the node for seconds.
         self.effects_lib.reset_state()
         self.get_logger().info(f"Switched effect to: {self.current_effect}")
+        self._publish_state()
 
     def cb_set_speed(self, msg):
         if not math.isfinite(msg.data):
@@ -257,6 +309,7 @@ class WS2812DriverNode(Node):
             self.get_logger().warning(f'~/set_speed: {msg.data:g} limited to {MAX_SPEED:g}',
                                       throttle_duration_sec=5.0)
         self.effect_speed = max(-MAX_SPEED, min(MAX_SPEED, float(msg.data)))
+        self._publish_state()
 
     def _on_set_parameters(self, params):
         """fire_cooling / fire_sparking while running; the rest only at start."""
@@ -276,10 +329,12 @@ class WS2812DriverNode(Node):
             return
         self._brightness_from, self._brightness_start = self.brightness, time.monotonic()
         self.brightness_target = max(0.0, min(1.0, float(msg.data)))
+        self._publish_state()
 
     def cb_set_text(self, msg):
         """Text of text_scroll (Latin, Cyrillic, digits, punctuation; at most MAX_TEXT characters)."""
         self.effects_lib.text = msg.data[:MAX_TEXT]
+        self._publish_state()
 
     def cb_spectrum(self, msg):
         """Bands 0..1 for the equalizer; older than SPECTRUM_TIMEOUT s counts as silence."""
@@ -292,6 +347,7 @@ class WS2812DriverNode(Node):
             self.get_logger().warning(f'~/set_level: {msg.data} ignored', throttle_duration_sec=5.0)
             return
         self.effects_lib.level = max(0.0, min(1.0, float(msg.data)))
+        self._publish_state()
 
     def _ramp(self, now):
         """0..1 progress of a transition that started at `start` (smoothstep)."""
@@ -332,6 +388,7 @@ class WS2812DriverNode(Node):
                                       throttle_duration_sec=5.0)
             return
         self.current_color = tuple(int(round(max(0.0, min(1.0, c)) * 255)) for c in rgb)
+        self._publish_state()
 
     def _open_strip(self):
         rgbw = self.strip_type in led_strips.RGBW_TYPES
@@ -457,6 +514,7 @@ class WS2812DriverNode(Node):
         self.frames_shown += 1
         if self.frames_shown % max(1, int(round(self.update_rate))) == 0:
             self.current_pub.publish(Float32(data=float(current)))
+        self._publish_preview(pixels)
         try:
             self.strip.show(pixels)
         except OSError as e:     # SPI write failed: report, keep animating

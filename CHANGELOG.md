@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **LED simulator in the browser** (`led_web_preview_node`, `led_simulator.launch.py`): shows
+  what `ws2812_driver` puts on the LEDs as a strip, ring or matrix (with the driver's own matrix
+  wiring) and works as a remote (effect, speed, colour, brightness, text, level). With the driver
+  in `mock_hardware` mode no strip is needed. Audio for the reactive effects: a synthetic test
+  song (`lib/synthetic_audio.py`) or the browser microphone. Token and origin checks as
+  web_joystick.
+- `ws2812_driver`: new topics `~/pixels` (frames after brightness, gamma and the current limit, at
+  `preview_rate`, only while subscribed; `preview_topic` `''` = off), `~/layout` and `~/state`
+  (latched JSON).
+- `xpi_commons.web_access`: the token / Origin / bind-address checks of web pages, shared by
+  web_joystick and led_web_preview.
+
 - **L298 / L293 stepper in C++**: `l298_stepper_node` (xpi_realtime) replaces the stepper mode of
   the Python `l298_driver_node`, which stepped from a Python thread with `time.sleep` (jitter,
   no ramp). Same topics and parameter names; new: real-time step thread, acceleration ramp,
