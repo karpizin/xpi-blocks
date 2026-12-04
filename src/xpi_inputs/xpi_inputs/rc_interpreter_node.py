@@ -19,7 +19,9 @@ class RCInterpreterNode(Node):
 
         # --- Parameters ---
         # 1. Input Source
-        self.declare_parameter('input_joy_topic', '/sbus_receiver_node/joy')
+        # the receivers' ~/joy as their launch files name them (sbus_receiver, crsf_receiver,
+        # ppm_receiver); rc_interpreter.launch.py receiver:=... picks one
+        self.declare_parameter('input_joy_topic', '/sbus_receiver/joy')
         
         # 2. Channel Mapping (Indices in msg.axes)
         self.declare_parameter('ch_throttle', 2)  # Typically CH3

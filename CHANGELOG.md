@@ -49,6 +49,10 @@
   `/left_encoder/ticks`). `diff_drive_odometry_node` (Python) stays for counts from topics
   (xpi_mcu).
 
+- RC interpreter: the default `input_joy_topic` is `/sbus_receiver/joy`, the topic of
+  `sbus.launch.py` (it was `/sbus_receiver_node/joy`, so the two launch-file setups did not
+  connect). New `rc_interpreter.launch.py receiver:=sbus|crsf|ppm`; a test checks that it and the
+  default match the receivers' launch files.
 - **Documentation refresh**: `NEXT_KEY_TASKS.md` rewritten as the open work (hardware checks incl.
   the micro-ROS firmware, executor blocking, swarm message authentication, CI time, LED ideas);
   `CAPABILITIES.md` and `BLOCKS_INDEX.md` describe the LED library (123 effects, 2D, smooth output)
