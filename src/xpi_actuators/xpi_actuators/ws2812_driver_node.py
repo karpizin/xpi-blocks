@@ -7,7 +7,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from sensor_msgs.msg import Image
 from std_msgs.msg import ColorRGBA, String, Float32
 
-from rcl_interfaces.msg import ParameterDescriptor  # not exported by rclpy.parameter
+from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult  # not exported by rclpy.parameter
 from xpi_actuators.lib import led_strips
 from xpi_actuators.lib.led_effects import MAX_SPEED, LedEffects
 from xpi_commons.hardware import hardware_unavailable
@@ -93,6 +93,11 @@ class WS2812DriverNode(Node):
             description='0..1, perceived brightness (applied before gamma); ~/set_brightness at run time'))
         self.declare_parameter('gamma', 2.2, ParameterDescriptor(
             description='Gamma correction of the output (LEDs are linear, eyes are not); 1.0 = off'))
+        self.declare_parameter('fire_cooling', 55, ParameterDescriptor(
+            description='fire_2012: 0..255, how fast the flames cool (higher = shorter flames); '
+                        'can be changed while running (ros2 param set)'))
+        self.declare_parameter('fire_sparking', 120, ParameterDescriptor(
+            description='fire_2012: 0..255, chance of a new spark per tick (higher = livelier)'))
         self.declare_parameter('transition_time', 0.3, ParameterDescriptor(
             description='s: cross-fade between effects and brightness ramp; 0 = switch at once'))
         self.declare_parameter('initial_color', [0, 0, 0], ParameterDescriptor(description='Initial RGB color [0-255, 0-255, 0-255]'))
@@ -164,6 +169,12 @@ class WS2812DriverNode(Node):
 
         # Initialize Logic
         self.effects_lib = LedEffects(self.led_count)
+        for name in ('fire_cooling', 'fire_sparking'):
+            value = self.get_parameter(name).value
+            if not _byte(value):
+                raise ValueError(f'{name} must be an integer 0..255, not {value}')
+            setattr(self.effects_lib, name, int(value))
+        self.add_on_set_parameters_callback(self._on_set_parameters)
         
         # Initialize Hardware
         self.strip = self._open_strip()
@@ -234,6 +245,17 @@ class WS2812DriverNode(Node):
             self.get_logger().warning(f'~/set_speed: {msg.data:g} limited to {MAX_SPEED:g}',
                                       throttle_duration_sec=5.0)
         self.effect_speed = max(-MAX_SPEED, min(MAX_SPEED, float(msg.data)))
+
+    def _on_set_parameters(self, params):
+        """fire_cooling / fire_sparking while running; the rest only at start."""
+        for p in params:
+            if p.name in ('fire_cooling', 'fire_sparking'):
+                if not _byte(p.value):
+                    return SetParametersResult(successful=False, reason=f'{p.name}: an integer 0..255')
+        for p in params:
+            if p.name in ('fire_cooling', 'fire_sparking'):
+                setattr(self.effects_lib, p.name, int(p.value))
+        return SetParametersResult(successful=True)
 
     def cb_set_brightness(self, msg):
         """0..1 (perceived; clamped), ramped over transition_time."""
@@ -423,6 +445,10 @@ class WS2812DriverNode(Node):
         except Exception as e:  # noqa: BLE001 - the strip is gone already; we are shutting down
             self.get_logger().debug(f'LED strip close: {e}')
         super().destroy_node()
+
+def _byte(v):
+    return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 255
+
 
 def gamma_table(brightness, gamma):
     """256 output levels: value * brightness, then gamma (so brightness 0.5 looks half as bright

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- LED effects that drew the wrong thing: `rhythmic_alternating` lit one LED instead of every
+  second one (`clear()` inside the loop); `sos` cut the second S to one dot, and `sos` /
+  `morse_code` now use standard Morse timing (`morse_code` showed dashes as short as dots);
+  `heartbeat` lost its P / T / dip in any colour but red; `fade_to_black` turned every channel
+  at 10 or below black at once (dim colours vanished) - it now takes at least 1 per call and
+  keeps the rest; `matrix` drops now run along the strip with a green tail (they died after
+  one step); `fire_2012` takes `fire_cooling` / `fire_sparking` (driver parameters, also at
+  run time).
 - **LED effects run on a clock, speed is a multiplier** (WS2812 driver, `lib/led_effects`).
   The pace no longer depends on `update_rate`: time-based effects read an animation clock, the
   others (positions, fades, sparks, fire) advance in ticks of 1/30 s of effect time, so at

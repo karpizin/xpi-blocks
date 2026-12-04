@@ -88,11 +88,9 @@ class RhythmicEffectsMixin:
     def effect_rhythmic_alternating(self, color=(255, 255, 0), speed=120.0):
         _, beat_num = self._get_bpm_data(speed)
         phase = beat_num % 2
-        for i in range(self.num_pixels):
-            if (i % 2) == phase:
-                self.set_pixel(i, color)
-            else:
-                self.clear()
+        self.clear()
+        for i in range(phase, self.num_pixels, 2):      # every second LED, swapping on each beat
+            self.set_pixel(i, color)
 
     def effect_disco_strobe(self, speed=120.0):
         prog, beat_num = self._get_bpm_data(speed)

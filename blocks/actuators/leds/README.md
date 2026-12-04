@@ -185,6 +185,9 @@ Single pixels are not addressable over ROS: the node renders effects, or images 
     so `0.5` looks half as bright); `led_brightness` stays the hardware maximum.
 *   `gamma` (float, default: `2.2`): gamma correction of the output, so fades and dim colours look
     even (LEDs are linear, eyes are not). `1.0` = off, the look before this option existed.
+*   `fire_cooling` (int, default: `55`), `fire_sparking` (int, default: `120`): 0..255, the
+    flames of `fire_2012` (higher cooling = shorter flames, higher sparking = livelier); can be
+    changed while it runs: `ros2 param set /ws2812_strip_driver fire_cooling 80`.
 *   `transition_time` (float, default: `0.3`): seconds of cross-fade when the effect changes, and of
     the brightness ramp; `0` = switch at once.
 *   `initial_effect` (string, default: `solid`), `initial_speed` (float, default: `1.0`),
