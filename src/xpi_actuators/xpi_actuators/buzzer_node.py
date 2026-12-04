@@ -107,6 +107,9 @@ class BuzzerNode(Node):
                 if s.startswith('b='):
                     bpm = int(s[2:])
 
+            if bpm <= 0 or duration <= 0:
+                self.get_logger().warning(f'RTTTL: bad settings (b={bpm}, d={duration}), not playing')
+                return
             beat_duration = 60.0 / bpm
             self.get_logger().info(f"Playing melody: {name}")
 
@@ -123,7 +126,9 @@ class BuzzerNode(Node):
                     note_dur += n[0]
                     n = n[1:]
                 d = int(note_dur) if note_dur else duration
-                
+                if not n or d <= 0:
+                    continue        # empty note ("a,,b") or a zero duration: skip it
+
                 # 2. Key
                 key = n[0]
                 n = n[1:]
