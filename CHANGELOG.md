@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Matrix effects** for LED panels (WS2812 driver in matrix mode): `fire_2d` (Fire2012 per
+  column, `fire_cooling` / `fire_sparking`), `plasma_2d`, `rain_2d` (digital rain down the
+  columns), `text_scroll` (own 5x7 font with Latin and Cyrillic; `~/set_text`, parameter
+  `text`), `equalizer` (bars with falling peaks from `/audio/spectrum`, parameter
+  `spectrum_topic`) and `clock` (HH:MM in 3x5 digits, one or two lines, or scrolling).
+  `LedEffects(n, width, height)`; on a plain strip the 2D effects run as a 1-row matrix.
+- `beat_detector_node` publishes `/audio/spectrum` (`spectrum_bands` log-spaced bands 60 Hz -
+  16 kHz, 0..1 with auto-gain; `spectrum_rate`, `spectrum_window`; `0` bands = off).
 - LED effects that drew the wrong thing: `rhythmic_alternating` lit one LED instead of every
   second one (`clear()` inside the loop); `sos` cut the second S to one dot, and `sos` /
   `morse_code` now use standard Morse timing (`morse_code` showed dashes as short as dots);

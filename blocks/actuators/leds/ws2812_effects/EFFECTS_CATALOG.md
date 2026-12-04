@@ -207,3 +207,16 @@ read it as the value at speed `1.0` (an update = one tick of 1/30 s of effect ti
 | `reactive_burst` | Light expands from center on every beat. | Expansion speed. | Color. | ✅ |
 | `reactive_sparkle` | Explosion of random sparks on beat. | Decay speed. | Sparkle color. | ✅ |
 | `reactive_vu` | Level bar jumping based on beat intensity. | Decay speed. | Bar color. | ✅ |
+
+## 🟦 Group 14: Matrix (2D)
+*Note: these draw in x / y on a matrix (`matrix_width` / `matrix_height` of the driver). On a plain
+strip they still run, as a matrix one row high.*
+
+| Effect ID | Visual Description | Speed Param | Color Param | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `fire_2d` | Flames rising from the bottom row in every column, dark above them. Shape: `fire_cooling` / `fire_sparking`. | Flame speed multiplier. | Ignored. | ✅ |
+| `plasma_2d` | Flowing rainbow plasma (sine waves over x, y and the distance from the centre). | Flow speed multiplier. | Ignored. | ✅ |
+| `rain_2d` | Digital rain: drops fall down the columns at their own speed, pale heads, green tails. | Rain speed multiplier. | Ignored (green). | ✅ |
+| `text_scroll` | The text of `~/set_text` in a 5x7 font (Latin, Cyrillic, digits, punctuation): centred when it fits, else scrolling right to left. | 15 px/s at speed 1.0. | Text colour (black = white). | ✅ |
+| `equalizer` | Spectrum bars from `/audio/spectrum` (beat detector): green, yellow near the top, red at it; bars fall slowly, peak dots slower. | Ignored. | Ignored. | ✅ |
+| `clock` | Local time HH:MM in 3x5 digits with a blinking colon: one line from 17 px wide, HH over MM from 11 px high, else scrolling. | Colon blink rate. | Digit colour (black = white). | ✅ |

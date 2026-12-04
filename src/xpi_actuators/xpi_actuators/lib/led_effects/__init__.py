@@ -16,6 +16,7 @@ from .palettes import PaletteEffectsMixin
 from .special import SpecialEffectsMixin
 from .indication import IndicationEffectsMixin
 from .extra import ExtraEffectsMixin
+from .matrix2d import Matrix2DEffectsMixin
 
 # Speed is a multiplier of the animation clock: 1.0 = the effect's normal pace, 2.0 twice as
 # fast, 0 = frozen, negative = backwards (the moving effects run the other way, the time-based
@@ -38,12 +39,22 @@ TIME_EFFECTS = frozenset('''
     rhythmic_bounce rhythmic_chase rhythmic_fade rhythmic_rainbow side_to_side solid sos
     starry_night static_rainbow status_pulse strobe sunny_forest traffic_light vu_meter_beat
     water zen_pulse
+    plasma_2d text_scroll clock
 '''.split())
 
 
-class LedEffects(EffectBase, BasicEffectsMixin, RainbowEffectsMixin, ChaseEffectsMixin, SparkleEffectsMixin, PhysicsEffectsMixin, MeditativeEffectsMixin, RhythmicEffectsMixin, ReactiveEffectsMixin, UtilityEffectsMixin, PaletteEffectsMixin, SpecialEffectsMixin, IndicationEffectsMixin, ExtraEffectsMixin):
-    def __init__(self, num_pixels):
+class LedEffects(EffectBase, BasicEffectsMixin, RainbowEffectsMixin, ChaseEffectsMixin, SparkleEffectsMixin, PhysicsEffectsMixin, MeditativeEffectsMixin, RhythmicEffectsMixin, ReactiveEffectsMixin, UtilityEffectsMixin, PaletteEffectsMixin, SpecialEffectsMixin, IndicationEffectsMixin, ExtraEffectsMixin, Matrix2DEffectsMixin):
+    def __init__(self, num_pixels, width=None, height=None):
+        """width x height: the matrix the pixels form in reading order (the 2D effects draw on
+        it); default a 1-row matrix, i.e. the strip."""
         super().__init__(num_pixels)
+        if width is None or height is None:
+            width, height = num_pixels, 1
+        if width * height != num_pixels:
+            raise ValueError(f'{width} x {height} is not {num_pixels} pixels')
+        self.width, self.height = width, height
+        self.text = ''          # text_scroll
+        self.spectrum = None    # equalizer: bands 0..1, None = no audio
         self._last_now = None
         self._tick_acc = 0.0
         self._fresh = True
@@ -51,6 +62,8 @@ class LedEffects(EffectBase, BasicEffectsMixin, RainbowEffectsMixin, ChaseEffect
 
     def reset_state(self):
         super().reset_state()
+        for state in ('_rain2d', '_eq'):
+            self.__dict__.pop(state, None)
         self._tick_acc = 0.0
         self._fresh = True
 
