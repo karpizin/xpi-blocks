@@ -21,6 +21,7 @@ pio test -e native                   # tests of lib/xpi_core on the PC
 | `src/main.cpp` | Motors, encoders, stop button, battery, micro-ROS entities, reconnection, control loop, module registry. |
 | `src/mod_*.cpp`, `src/xpi_mcu.h` | Peripheral modules (IMU, range + obstacle gate, servos, LED strip, GPIO / ADC, shared I2C), each behind its build flag. |
 | `lib/xpi_core/xpi_core.h` | Board-independent logic: quadrature, speed estimate, PID, watchdog, agent link. |
+| `lib/xpi_core/xpi_led_fx.h` | LED strip effects on the board (names and clock of the Pi's driver), gamma / brightness table. |
 | `lib/xpi_core/xpi_filters.h` | Filters and conversions of the modules: Madgwick, gyro bias, median, EMA, debounce, obstacle gate, servo rate limit, PCA9685, LED gamma. |
 | `xpi.meta`, `xpi_pico.meta` | micro-ROS memory limits (publishers, subscriptions). |
 

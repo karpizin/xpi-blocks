@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- xpi_mcu firmware: **LED effects on the board** (`lib/xpi_core/xpi_led_fx.h`): `solid`, `off`,
+  `blink`, `breathe`, `static_rainbow`, `rainbow_cycle`, `comet`, `larson_scanner`,
+  `theater_chase`, `color_wipe`, `sparkle`, `fire_2012`, with the names and the clock of the Pi's
+  driver (speed multiplier, frame-rate independent). `<node>/leds_effect` (`"comet 1.5"`) picks
+  the effect, `<node>/leds` the colour and brightness; the animation runs without the Pi;
+  `XPI_LED_EFFECT` / `XPI_LED_RGB` / `XPI_LED_SPEED` set it at power-on. Gamma 2.2 with the
+  brightness before it and `XPI_LED_MAX_BRIGHTNESS` as a cap after it. 14 host tests.
 - `run_node`: a second Ctrl-C while a node shuts down is ignored. `ros2 launch` forwards the
   SIGINT the terminal already sent to every process, so each node got two, and the second raised
   KeyboardInterrupt inside `destroy_node` (a traceback per node, and a cleanup that could be
