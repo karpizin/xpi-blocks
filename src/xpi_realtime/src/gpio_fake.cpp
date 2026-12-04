@@ -130,13 +130,18 @@ std::unique_ptr<EdgeInput> FakeGpioChip::edges(const std::vector<unsigned> & off
 
 void FakeGpioChip::drive(unsigned offset, bool level)
 {
+  drive_at(offset, level, monotonic_ns());
+}
+
+void FakeGpioChip::drive_at(unsigned offset, bool level, int64_t timestamp_ns)
+{
   {
     std::lock_guard<std::mutex> lk(mu_);
     if (levels_[offset] == level) {
       return;
     }
     levels_[offset] = level;
-    const EdgeEvent ev{offset, level, monotonic_ns()};
+    const EdgeEvent ev{offset, level, timestamp_ns};
     for (Watcher * w : watchers_) {
       if (std::find(w->offsets.begin(), w->offsets.end(), offset) != w->offsets.end()) {
         w->queue.push_back(ev);

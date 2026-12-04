@@ -12,7 +12,9 @@
 #include <thread>
 
 #include "rclcpp/rclcpp.hpp"
+#include "nav_msgs/msg/odometry.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
+#include "tf2_ros/transform_broadcaster.h"
 #include "std_msgs/msg/float32.hpp"
 #include "std_msgs/msg/int32.hpp"
 #include "std_srvs/srv/trigger.hpp"
@@ -20,6 +22,7 @@
 #include "xpi_realtime/gpio.hpp"
 #include "xpi_realtime/hx711.hpp"
 #include "xpi_realtime/ld19_protocol.hpp"
+#include "xpi_realtime/odometry.hpp"
 #include "xpi_realtime/quadrature.hpp"
 #include "xpi_realtime/stepper.hpp"
 
@@ -180,6 +183,55 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr weight_pub_;
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr tare_srv_;
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr calibrate_srv_;
+};
+
+// Wheel odometry of a differential drive from two quadrature encoders on GPIO, in one node:
+// counts from kernel edge events (as rotary_encoder_node), odometry at publish_rate with the
+// wheel speeds from the edge timestamps.
+class WheelOdometryNode : public rclcpp::Node
+{
+public:
+  explicit WheelOdometryNode(
+    const rclcpp::NodeOptions & options = rclcpp::NodeOptions(),
+    std::shared_ptr<GpioChip> chip = nullptr);
+  ~WheelOdometryNode() override;
+
+  Pose2D pose() const;
+  int64_t count(int side) const;
+  void publish();
+
+private:
+  struct Wheel
+  {
+    unsigned pin_a, pin_b;
+    int sign;
+    bool a = false, b = false;
+    QuadratureDecoder decoder;
+    int64_t last_edge_ns = 0;
+    explicit Wheel(int mode) : decoder(mode) {}
+  };
+  void edge_thread();
+  void mock_thread();
+
+  std::shared_ptr<GpioChip> chip_;
+  std::shared_ptr<FakeGpioChip> mock_chip_;
+  std::unique_ptr<EdgeInput> input_;
+  std::vector<Wheel> wheels_;
+  mutable std::mutex mu_;                 // wheels_ counts / timestamps, pose_
+  double m_per_tick_, separation_;
+  std::string odom_frame_, base_frame_;
+  double mock_rate_ = 0.0;
+  int rt_priority_ = 50;
+  Pose2D pose_;
+  int64_t used_[2] = {0, 0};
+  WheelSpeed speed_[2];
+  uint64_t reported_errors_ = 0;
+  std::atomic<bool> running_{true};
+  std::thread thread_, mock_;
+  rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
+  rclcpp::Publisher<std_msgs::msg::Int32>::SharedPtr ticks_pub_[2];
+  std::unique_ptr<tf2_ros::TransformBroadcaster> tf_;
+  rclcpp::TimerBase::SharedPtr timer_;
 };
 
 class Ld19Node : public rclcpp::Node
