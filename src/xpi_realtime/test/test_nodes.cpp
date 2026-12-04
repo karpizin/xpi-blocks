@@ -331,6 +331,8 @@ TEST_F(Ros, SonarTemperatureAndParameters)
   }
   EXPECT_THROW(SonarNode(opts({{"mock_hardware", true}, {"alert_source", "~/range"}})),
     std::invalid_argument);
+}
+
 TEST_F(Ros, Tcs3200ColourFromTheFilters)
 {
   // A sensor that answers each filter (S2, S3) with its own frequency, exact timestamps.
