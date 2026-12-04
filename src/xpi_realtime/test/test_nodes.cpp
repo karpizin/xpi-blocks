@@ -418,6 +418,66 @@ TEST_F(Ros, Tcs3200DarkSensorAndParameters)
   exec_->remove_node(mock);
 }
 
+TEST_F(Ros, WheelOdometryFromTwoEncoders)
+{
+  auto chip = std::make_shared<FakeGpioChip>();
+  auto node = std::make_shared<WheelOdometryNode>(opts({{"ticks_per_revolution", 400.0},
+      {"wheel_radius", 0.05}, {"wheel_separation", 0.2}, {"invert_right", true},
+      {"publish_rate", 50.0}, {"pull_up", false}}), chip);   // lines start low: state 00
+  exec_->add_node(node);
+  nav_msgs::msg::Odometry odom;
+  int n = 0;
+  auto os = helper_->create_subscription<nav_msgs::msg::Odometry>("/odom", 10,
+      [&](nav_msgs::msg::Odometry::ConstSharedPtr m) {odom = *m; ++n;});
+  // both wheels forward at 1000 counts/s (the right encoder is mounted mirrored: it counts down)
+  static const bool seq[4][2] = {{true, false}, {true, true}, {false, true}, {false, false}};
+  std::atomic<bool> run{true};
+  std::thread wheels([&] {
+      int64_t t = xpi_realtime::monotonic_ns();
+      for (int k = 0; run && k < 400; ++k) {
+        t += 1000000;
+        while (xpi_realtime::monotonic_ns() < t) {
+          std::this_thread::sleep_for(std::chrono::microseconds(100));
+        }
+        const bool * f = seq[k % 4];
+        const bool * r = seq[(2 - k % 4 + 4) % 4];   // the same cycle backwards from 00
+        chip->drive_at(17, f[0], t);
+        chip->drive_at(27, f[1], t);
+        chip->drive_at(22, r[0], t);
+        chip->drive_at(23, r[1], t);
+      }
+    });
+  // mid-run: the speed is the true one (1000 counts/s x 0.785 mm = 0.785 m/s), no aliasing
+  ASSERT_TRUE(spin_until([&] {return n > 12;}, 3s));
+  const double mpt = 2 * M_PI * 0.05 / 400;
+  EXPECT_NEAR(odom.twist.twist.linear.x, 1000 * mpt, 1000 * mpt * 0.02);
+  EXPECT_NEAR(odom.twist.twist.angular.z, 0.0, 0.05);
+  wheels.join();
+  ASSERT_TRUE(spin_until([&] {return node->count(0) == 400 && node->count(1) == 400;}, 2s));
+  ASSERT_TRUE(spin_until([&] {return std::abs(odom.pose.pose.position.x - 400 * mpt) < 1e-9;}, 2s));
+  EXPECT_NEAR(odom.pose.pose.position.y, 0.0, 1e-9);
+  EXPECT_EQ(odom.header.frame_id, "odom");
+  EXPECT_EQ(odom.child_frame_id, "base_link");
+  run = false;
+  exec_->remove_node(node);
+}
+
+TEST_F(Ros, WheelOdometryMockAndParameters)
+{
+  auto node = std::make_shared<WheelOdometryNode>(opts({{"mock_hardware", true}, {"publish_tf", false}}));
+  exec_->add_node(node);
+  nav_msgs::msg::Odometry odom;
+  auto os = helper_->create_subscription<nav_msgs::msg::Odometry>("/odom", 10,
+      [&](nav_msgs::msg::Odometry::ConstSharedPtr m) {odom = *m;});
+  EXPECT_TRUE(spin_until([&] {return odom.pose.pose.position.x > 0.01 && odom.twist.twist.angular.z < 0.0;}, 3s));
+  exec_->remove_node(node);
+  for (auto bad : std::vector<rclcpp::Parameter>{{"wheel_radius", 0.0}, {"ticks_per_revolution", -1.0},
+      {"publish_rate", 0.0}, {"wheel_separation", 0.0}}) {
+    EXPECT_THROW(WheelOdometryNode(opts({{"mock_hardware", true}, bad})), std::invalid_argument)
+      << bad.get_name();
+  }
+}
+
 TEST_F(Ros, MissingHardwareIsFatal)
 {
   // No mock, no injected chip, and no such GPIO chip: refuse instead of inventing data.
@@ -428,6 +488,7 @@ TEST_F(Ros, MissingHardwareIsFatal)
   EXPECT_THROW(Hx711Node(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(SonarNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
   EXPECT_THROW(Tcs3200Node(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
+  EXPECT_THROW(WheelOdometryNode(opts({{"gpio_chip", "/dev/does-not-exist"}})), HardwareUnavailable);
 }
 
 TEST_F(Ros, Ld19MockPublishesFixedScans)

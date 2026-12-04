@@ -39,6 +39,15 @@
   edges. Same launch file, node name, topics and parameters; `/diagnostics` (dark sensor = ERROR);
   `~/color` stays zero while the clear channel is dark; the LEDs go off at exit.
 - xpi_realtime GPIO: edge inputs can report rising or falling edges only (`Edge::kRising`).
+
+- **Wheel odometry in C++**: `wheel_odometry_node` (xpi_realtime) reads both wheel encoders from
+  kernel edge events and publishes `/odom` and the TF. The wheel speeds come from the edge
+  timestamps: with two `rotary_encoder_node`s and the Python odometry the `~/ticks` topics and the
+  odometry timer were not in step, so a period saw 0, 1 or 2 new counts and the twist jumped.
+  `diff_drive_odometry.launch.py` now starts the C++ node (same parameters, name
+  `diff_drive_odometry`; the counts are on `~/left_ticks` / `~/right_ticks` instead of
+  `/left_encoder/ticks`). `diff_drive_odometry_node` (Python) stays for counts from topics
+  (xpi_mcu).
 - **Bad-input test for every actuator** (`tests/test_actuator_inputs.py`): each subscription of
   each xpi_actuators / xpi_hci node, in each of its modes, gets NaN / inf, long strings and
   arrays and odd strings; no programming error may escape a callback, no NaN may be published,
