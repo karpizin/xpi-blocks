@@ -831,6 +831,144 @@ class MutuallyExclusiveCallbackGroup(_Group):
 
 
 # ----------------------------------------------------------------------------- module assembly
+# ---- rclpy.lifecycle (Humble): the state machine of a managed node ----
+
+class TransitionCallbackReturn(enum.Enum):
+    SUCCESS = 'transition_success'
+    FAILURE = 'transition_failure'
+    ERROR = 'transition_error'
+
+    def to_label(self):
+        return self.value
+
+
+class LifecycleState(tuple):
+    """NamedTuple(label, state_id), as rclpy.lifecycle.LifecycleState."""
+    _fields = ('label', 'state_id')
+
+    def __new__(cls, label, state_id):
+        return tuple.__new__(cls, (label, state_id))
+
+    label = property(lambda self: self[0])
+    state_id = property(lambda self: self[1])
+
+    def __repr__(self):
+        return f"LifecycleState(label='{self.label}', state_id={self.state_id})"
+
+
+class RCLError(RuntimeError):
+    """What rclpy raises for a transition the current state does not have."""
+
+
+_LC_IDS = {'unconfigured': 1, 'inactive': 2, 'active': 3, 'finalized': 4}
+# transition -> (callback, from states, state on success, state on failure)
+_LC_TRANSITIONS = {
+    'configure': ('on_configure', ('unconfigured',), 'inactive', 'unconfigured'),
+    'cleanup': ('on_cleanup', ('inactive',), 'unconfigured', 'inactive'),
+    'activate': ('on_activate', ('inactive',), 'active', 'inactive'),
+    'deactivate': ('on_deactivate', ('active',), 'inactive', 'active'),
+    'shutdown': ('on_shutdown', ('unconfigured', 'inactive', 'active'), 'finalized', None),
+}
+
+
+class LifecyclePublisher(Publisher):
+    """Publishes only while the node is active (rclpy drops the message otherwise)."""
+
+    def __init__(self, node, *a):
+        super().__init__(node, *a)
+        self._lc_node = node
+
+    def publish(self, msg):
+        if self._lc_node.lifecycle_state_ == 'active':
+            super().publish(msg)
+
+
+class LifecycleNode(Node):
+    """Node with the managed-node state machine. As in rclpy (Humble): an exception in a
+    transition callback counts as ERROR, ERROR runs on_error (SUCCESS -> unconfigured, anything
+    else -> finalized), a transition the current state does not have raises RCLError.
+    Test hook: ``lifecycle_state_``."""
+
+    def __init__(self, node_name, *, enable_communication_interface=True, **kwargs):
+        super().__init__(node_name, **kwargs)
+        self.lifecycle_state_ = 'unconfigured'
+        self.lifecycle_transitions_ = []
+
+    def _lc_change(self, transition):
+        cb_name, sources, ok, fail = _LC_TRANSITIONS[transition]
+        previous = self.lifecycle_state_
+        if previous not in sources:
+            raise RCLError(f'Failed to trigger lifecycle state machine transition: '
+                           f'{transition} from {previous} is not registered')
+        prev = LifecycleState(previous, _LC_IDS[previous])
+        try:
+            ret = getattr(self, cb_name)(prev)
+            if not isinstance(ret, TransitionCallbackReturn):
+                raise StubError(f'{cb_name}() returned {ret!r}, not a TransitionCallbackReturn')
+        except StubError:
+            raise
+        except Exception:  # noqa: BLE001 - rclpy turns it into ERROR
+            ret = TransitionCallbackReturn.ERROR
+        if ret is TransitionCallbackReturn.SUCCESS:
+            self.lifecycle_state_ = ok
+        elif ret is TransitionCallbackReturn.FAILURE:
+            self.lifecycle_state_ = fail or previous
+        else:
+            try:
+                err = self.on_error(prev)
+            except Exception:  # noqa: BLE001
+                err = TransitionCallbackReturn.ERROR
+            self.lifecycle_state_ = 'unconfigured' if err is TransitionCallbackReturn.SUCCESS else 'finalized'
+        self.lifecycle_transitions_.append((transition, ret))
+        return ret
+
+    def trigger_configure(self):
+        return self._lc_change('configure')
+
+    def trigger_cleanup(self):
+        return self._lc_change('cleanup')
+
+    def trigger_activate(self):
+        return self._lc_change('activate')
+
+    def trigger_deactivate(self):
+        return self._lc_change('deactivate')
+
+    def trigger_shutdown(self):
+        return self._lc_change('shutdown')
+
+    def on_configure(self, state):
+        return TransitionCallbackReturn.SUCCESS
+
+    def on_cleanup(self, state):
+        return TransitionCallbackReturn.SUCCESS
+
+    def on_shutdown(self, state):
+        return TransitionCallbackReturn.SUCCESS
+
+    def on_activate(self, state):
+        return TransitionCallbackReturn.SUCCESS
+
+    def on_deactivate(self, state):
+        return TransitionCallbackReturn.SUCCESS
+
+    def on_error(self, state):
+        return TransitionCallbackReturn.SUCCESS
+
+    def create_lifecycle_publisher(self, msg_type, topic, qos_profile, **kwargs):
+        _check_qos(qos_profile)
+        _check_topic(topic)
+        p = LifecyclePublisher(self, msg_type, topic, qos_profile)
+        self.publishers_.append(p)
+        return p
+
+    def destroy_lifecycle_publisher(self, publisher):
+        return self.destroy_publisher(publisher)
+
+    def add_managed_entity(self, entity):
+        pass
+
+
 class _ApiModule(types.ModuleType):
     """Exposes exactly the public names of the real rclpy module."""
 
@@ -876,6 +1014,10 @@ def install():
         'rclpy.subscription': {'Subscription': Subscription},
         'rclpy.service': {'Service': Service},
         'rclpy.client': {'Client': Client},
+        'rclpy.lifecycle': {'LifecycleNode': LifecycleNode, 'LifecycleState': LifecycleState,
+                            'TransitionCallbackReturn': TransitionCallbackReturn,
+                            'LifecyclePublisher': LifecyclePublisher, 'Node': Node,
+                            'Publisher': Publisher},
     }
     impl['rclpy.qos'].update({'QoSReliabilityPolicy': ReliabilityPolicy, 'QoSHistoryPolicy': HistoryPolicy,
                               'QoSDurabilityPolicy': DurabilityPolicy})

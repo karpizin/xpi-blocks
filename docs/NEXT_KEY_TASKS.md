@@ -15,6 +15,8 @@ reports topic rates and diagnostics are the next step, first for:
 *   **Drivers written from datasheets alone:** VL53L5CX/L8CX, STCC4, BMV080 (Gravity),
     BMI323 + BMM350, the MI48 thermal camera (CRC byte order), APA102/SK6812 strips, HT16K33.
 *   Pi 5 GPIO (lgpio), PCA9685 and the rover with its stop button.
+*   **xpi_doctor's ID tables** against real chips, and its AI step with a local model
+    (Ollama on a Pi 5) and a hosted one, on boards it should and should not recognise.
 
 ## 2. Executor Blocking
 
@@ -31,9 +33,13 @@ messages closes it.
 ## 4. Motion Control
 
 **Done:** `diff_drive_node`, `cmd_vel_mux_node` (priorities, emergency stop), wheel odometry,
-hexapod IK and gaits, encoder and stepper nodes in C++, motors on a microcontroller.
+hexapod IK and gaits, encoder and stepper nodes in C++, motors on a microcontroller, lifecycle
+(configure / activate / guaranteed stop) for the Python motor, ESC and servo nodes.
 
-**Open:** omni-drive (mecanum) bases; inverse kinematics for simple arms outside the hexapod.
+**Open:** lifecycle for the C++ stepper nodes (rclcpp_lifecycle); the e-stop deactivating the
+drivers (a small lifecycle manager next to the mux, so a stop does not depend on the mux and
+diff_drive alone); omni-drive (mecanum) bases; inverse kinematics for simple arms outside the
+hexapod.
 
 ## 5. CI Time
 

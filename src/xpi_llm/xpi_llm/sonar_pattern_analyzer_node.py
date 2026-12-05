@@ -47,6 +47,8 @@ class SonarPatternAnalyzerNode(Node):
 
         self.sonar_history = []
         self.history_lock = threading.Lock() # Protect shared history access
+        # One LLM request at a time: a slow model must not pile up a thread per interval
+        self.request_lock = threading.Lock()
 
         # 4. Subscribers and Publishers
         self.range_subscription = self.create_subscription(
@@ -99,9 +101,23 @@ class SonarPatternAnalyzerNode(Node):
             f"What simple patterns do you observe? Be concise. Start directly with the pattern description."
         )
 
-        # Offload LLM call to a separate thread to not block ROS2 spin
-        thread = threading.Thread(target=self._call_llm_for_analysis, args=(prompt,))
-        thread.start()
+        # Offload LLM call to a separate thread to not block ROS2 spin; skip this interval
+        # while the previous request is still running
+        if not self.request_lock.acquire(blocking=False):
+            self.get_logger().info('Previous LLM request still running, skipping this interval.',
+                                   throttle_duration_sec=60.0)
+            return
+        try:
+            threading.Thread(target=self._run_request, args=(prompt,), daemon=True).start()
+        except BaseException:
+            self.request_lock.release()
+            raise
+
+    def _run_request(self, prompt: str):
+        try:
+            self._call_llm_for_analysis(prompt)
+        finally:
+            self.request_lock.release()
 
     def _call_llm_for_analysis(self, prompt: str):
         """Internal method to call LLM, run in a separate thread."""

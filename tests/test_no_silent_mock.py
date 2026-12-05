@@ -1,7 +1,8 @@
 """Without mock_hardware:=true, a node with no hardware must fail, not fake data.
 
-Every node that has a ``mock_hardware`` parameter is started with it set to
-false while the hardware is made unavailable: I2C buses cannot be opened,
+Every node that has a ``mock_hardware`` parameter, or that opens an I2C bus, a serial port, an
+SPI device or GPIO pins itself, is started (mock_hardware false where it has the parameter)
+while the hardware is made unavailable: I2C buses cannot be opened,
 serial ports cannot be opened and gpiozero has no pin factory. A node passes if
 it refuses to start, or if it starts but neither runs in mock mode nor
 publishes anything. Simulated readings that look real (temperatures, IMU data,
@@ -15,6 +16,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_node_smoke import ENTRY_POINTS, SRC, _describe, _is_bug, _run_main  # noqa: E402
+from xpi_commons.hardware import MOCK_HINT  # noqa: E402
 
 # Nodes whose hardware is optional: these parameters make them use it.
 EXTRA_PARAMS = {
@@ -33,8 +35,12 @@ def _source(module):
 PROGRAMMING_ERRORS = (AttributeError, NameError, TypeError, KeyError, IndexError,
                       AssertionError, ImportError, UnboundLocalError)
 
+# A node touches hardware when it has the mock_hardware switch, or opens a bus or pins itself
+# (a node without the switch is just as able to make data up: HDC1080 published 22.5 C).
+HARDWARE_MARKERS = ("'mock_hardware'", 'SMBus', 'get_smbus', 'serial.Serial', 'ReconnectingSerial',
+                    'spidev', 'gpiozero', 'busio')
 HARDWARE_NODES = sorted({m for (m, _f), _names in ENTRY_POINTS
-                         if "'mock_hardware'" in _source(m)})
+                         if any(k in _source(m) for k in HARDWARE_MARKERS)})
 
 
 @pytest.fixture
@@ -46,6 +52,11 @@ def no_hardware(monkeypatch):
     monkeypatch.delenv('XPI_MOCK_I2C', raising=False)
     monkeypatch.delenv('GPIOZERO_PIN_FACTORY', raising=False)
     monkeypatch.setattr(i2c_helper, 'SMBus', no_bus)
+    try:
+        import smbus2                       # nodes that import SMBus from smbus2 themselves
+        monkeypatch.setattr(smbus2, 'SMBus', no_bus)
+    except ImportError:
+        pass
 
     try:
         import serial
@@ -95,7 +106,11 @@ def test_no_simulated_data_without_mock_flag(ros, no_hardware, module_name):
                         pytrace=False)
         return   # refused to start (HardwareUnavailableError, BadPinFactory, ...): correct
 
-    mock_logs = [r['msg'] for r in ros.LOG if 'mock' in r['msg'].lower()]
-    published = {p.topic: len(p.messages) for n in ros.NODES for p in n.publishers_ if p.messages}
+    # The error that says how to run without hardware mentions mock_hardware: not a mock mode.
+    mock_logs = [r['msg'] for r in ros.LOG
+                 if 'mock' in r['msg'].lower() and MOCK_HINT not in r['msg']]
+    # /diagnostics reporting the missing device is the honest answer, not data.
+    published = {p.topic: len(p.messages) for n in ros.NODES for p in n.publishers_
+                 if p.messages and p.topic != '/diagnostics'}
     assert not mock_logs, f'switched to mock mode on its own: {mock_logs[0]!r}'
     assert not published, f'published without hardware: {published}'

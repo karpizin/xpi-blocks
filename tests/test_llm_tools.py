@@ -11,6 +11,7 @@ import pytest
 from std_msgs.msg import String
 
 from xpi_llm.tool_args import as_bool, as_float, as_int
+from xpi_commons.actuator import started  # noqa: E402
 
 
 class FakeLLM:
@@ -164,7 +165,7 @@ def test_pca9685_nan_leaves_channel_unchanged(ros):
     from xpi_actuators.pca9685_node import PCA9685Node
     from std_msgs.msg import Float32MultiArray
     ros.OVERRIDES.update({'mock_hardware': True})
-    node = PCA9685Node()
+    node = started(PCA9685Node())
     writes = []
     node.set_pwm = lambda ch, on, off: writes.append(ch)
     node.cmd_callback(Float32MultiArray(data=[float('nan'), float('nan'), float('nan'), 0.075]))
