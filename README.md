@@ -70,6 +70,13 @@ docker run -it --network host --device /dev/i2c-1 --device /dev/gpiochip0 \
 real-time limits the C++ nodes need. Details: [Deployment Guide](docs/DEPLOYMENT_DOCKER.md);
 without Docker: [Manual Installation](docs/MANUAL_INSTALLATION.md).
 
+Not sure what is wired where? `xpi_doctor` checks the Pi and names the block for each device it
+finds on I2C, serial ports and 1-Wire (`--ai ollama` adds an LLM for the unclear cases):
+```bash
+docker run -it --network host --device /dev/i2c-1 --device /dev/ttyUSB0 \
+    ghcr.io/karpizin/xpi-blocks:0.5.0 ros2 run xpi_tools xpi_doctor
+```
+
 A first rover (TB6612 driver, differential drive, mux with a stop button on GPIO 21):
 ```bash
 ros2 launch xpi_projects rover_tb6612.launch.py web:=true estop_gpio:=21

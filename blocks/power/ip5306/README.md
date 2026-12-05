@@ -38,11 +38,14 @@ ros2 topic echo /ip5306_node/battery
 | `i2c_bus` | int | `1` | I2C bus number. |
 | `i2c_address` | int | `0x75` | I2C address (default 0x75). |
 | `update_rate` | float | `1.0` | Polling rate in Hz. |
+| `mock_hardware` | bool | `false` | Simulated battery without the chip. Without it, a missing bus or chip stops the node. |
 
 ## 🧩 Topics Interface
 
 ### Publishers
 *   `~/battery` (`sensor_msgs/msg/BatteryState`)
-    *   `percentage`: Charge level (0.0 to 1.0).
-    *   `power_supply_status`: Charging or Discharging.
-    *   `voltage`: (Nominal 3.7V, precise reading not supported by this IC).
+    *   `percentage`: Charge level in the chip's four LED steps: 1.0, 0.75, 0.5, 0.25, or 0.0
+        below 25 % (register 0x78, high nibble).
+    *   `power_supply_status`: Charging or Discharging (register 0x70, bit 3).
+    *   `voltage`: NaN: the IP5306 does not report the battery voltage.
+    *   A read error publishes nothing (no "empty battery" reading).

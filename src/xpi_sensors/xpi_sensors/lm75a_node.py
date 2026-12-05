@@ -7,6 +7,21 @@ import math
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
 
+
+def decode_temperature(msb, lsb):
+    """Temperature register (MSB, LSB) to degrees C.
+
+    The value is two's complement, left-justified: 11 bits (D15..D5, 0.125 C) on the NXP
+    LM75A, 9 bits (D15..D7, 0.5 C) on the older LM75, whose lower bits read as 0, so the
+    11-bit decoding is right for both. Examples from the LM75A datasheet: +125 C = 0x3E8,
+    +0.125 C = 0x001, -0.125 C = 0x7FF, -25 C = 0x738, -55 C = 0x648 (11-bit codes).
+    """
+    raw = ((msb << 8) | lsb) >> 5           # 11-bit code
+    if raw & 0x400:                         # sign bit of the 11-bit value
+        raw -= 0x800
+    return raw * 0.125
+
+
 class LM75ANode(SensorNode):
     """
     ROS2 Node for the LM75A digital temperature sensor with thermostat function.
@@ -75,24 +90,8 @@ class LM75ANode(SensorNode):
         # Read two bytes from temperature register
         try:
             raw_temp = self.bus.read_word_data(self.address, self.LM75A_REG_TEMP)
-            # LM75A returns 16-bit word, MSB first, but data is 11-bit or 9-bit depending on version/resolution
-            # Default resolution is 9-bit, MSB is bit 15, LSB bit 7
-            # Shift right by 7 bits for 0.5°C resolution (9-bit)
-            # Shift right by 5 bits for 0.125°C resolution (11-bit)
-            
-            # The word is usually in big-endian, so we swap bytes
-            raw_temp = ((raw_temp & 0xFF) << 8) | ((raw_temp >> 8) & 0xFF)
-
-            # Convert to signed 9-bit (0.5 deg C resolution)
-            if raw_temp & 0x8000: # Negative
-                temp_c = (raw_temp >> 7) - 256.0
-            else: # Positive
-                temp_c = (raw_temp >> 7)
-            
-            # For 0.125 deg C (11-bit), shift >> 5
-            # temp_c = (raw_temp >> 5) / 8.0 # For 0.125C resolution
-
-            return temp_c * 0.5 # Convert to actual temperature (0.5 deg C per LSB)
+            # SMBus words are little endian; the LM75A sends the MSB first
+            return decode_temperature(raw_temp & 0xFF, (raw_temp >> 8) & 0xFF)
         except Exception as e:
             self.get_logger().error(f"LM75A: Error reading raw temperature: {e}")
             return None
