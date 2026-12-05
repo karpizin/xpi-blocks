@@ -89,6 +89,12 @@
   model and the 120 s LLM timeout that was up to 24 requests at once. An interval is now skipped
   while a request is running.
 
+### Fixed
+- **vlm_observer**: one VLM request at a time. The "processing" flag was set inside the request
+  thread, so a timer tick and a `~/trigger` right after it started two requests in parallel (the
+  race fixed in audio_analyzer in 0.5). The request slot is now taken before the thread starts
+  and freed when the request ends or fails; threads are daemons.
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every
