@@ -1,10 +1,11 @@
 from rclpy.node import Node
 from std_msgs.msg import String
-import serial
 import time
 from gpiozero import OutputDevice, Device
 from gpiozero.pins.mock import MockFactory, MockPWMPin
+from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
+from xpi_commons.serial_port import ReconnectingSerial
 
 class HC12Node(Node):
     def __init__(self):
@@ -27,13 +28,11 @@ class HC12Node(Node):
 
         # Hardware Setup
         try:
-            # We don't open serial here if it might fail, to allow node to start
-            self.ser = serial.Serial(port, baudrate, timeout=0.1)
+            # reopens the port after a USB adapter is unplugged
+            self.ser = ReconnectingSerial(port, baudrate, timeout=0.1, logger=self.get_logger())
             self.get_logger().info(f"Connected to HC-12 on {port} at {baudrate} bps")
-        except Exception as e:
-            self.get_logger().error(f"Failed to open serial port {port}: {e}")
-            # In a real robot, we might want to retry or keep node alive
-            raise e
+        except Exception as e:  # noqa: BLE001 - no port: the node stops
+            hardware_unavailable(self, f'HC-12 on {port}', e)
 
         # SET pin is Active LOW. initial_value=False means HIGH (Data Mode)
         self.set_pin = OutputDevice(set_pin_num, active_high=False, initial_value=False)

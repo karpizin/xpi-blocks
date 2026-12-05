@@ -6,6 +6,7 @@ import threading
 import time
 
 import pytest
+import serial
 from std_msgs.msg import String
 
 
@@ -49,7 +50,7 @@ def modem(ros, monkeypatch):
     def open_port(port, baud, timeout=None):
         state['port'] = FakeModem(state['answers'])
         return state['port']
-    monkeypatch.setattr(mod.serial, 'Serial', open_port)
+    monkeypatch.setattr(serial, 'Serial', open_port)
 
     def make(answers=None, **params):
         state['answers'] = answers or {}
@@ -125,11 +126,29 @@ def test_modem_missing_port(ros, monkeypatch):
 
     def missing(*a, **k):
         raise OSError('no /dev/ttyUSB2')
-    monkeypatch.setattr(mod.serial, 'Serial', missing)
-    node = mod.LTEModemNode()
-    node.timer_callback()                                # no serial: nothing, no crash
+    monkeypatch.setattr(serial, 'Serial', missing)
+    from xpi_commons.hardware import HardwareUnavailableError
+    with pytest.raises(HardwareUnavailableError, match='LTE modem on /dev/ttyUSB2'):
+        mod.LTEModemNode()                               # stops instead of running deaf
+
+
+def test_modem_unplugged_and_back(modem, ros):
+    node, port = modem({'AT+CSQ': '\r\n+CSQ: 20,99\r\n\r\nOK\r\n'}, enable_gps=False)
+    node.serial._clock = lambda: 1e6                     # retry at once
+    first = port
+
+    def gone(*a):
+        raise OSError(5, 'Input/output error')
+    port.read_all = gone
+    node.timer_callback()                                # the port is lost here
+    assert not node.serial.connected
     sub(node, '/send_sms').callback(String(data='5551234:hi'))
-    assert pub(node, '/rssi').messages == []
+    assert any('SMS not sent: the modem is disconnected' in r['msg'] for r in ros.LOG)
+    node.serial._clock = lambda: 2e6
+    node.timer_callback()                                # reopened: set up again, then polled
+    assert node.serial.connected and node.serial._ser is not first
+    assert 'ATE0\r\n' in node.serial._ser.written and 'AT+CMGF=1\r\n' in node.serial._ser.written
+    assert [m.data for m in pub(node, '/rssi').messages][-1] == 20
 
 
 # --- RTK GPS (u-blox, UBX through pyubx2) -----------------------------------------------------
@@ -176,7 +195,7 @@ def nav_pvt(**kw):
 def gps(ros, monkeypatch):
     from xpi_sensors import gps_rtk_node as mod
     port = FakeGpsPort()
-    monkeypatch.setattr(mod.serial, 'Serial', lambda *a, **k: port)
+    monkeypatch.setattr(serial, 'Serial', lambda *a, **k: port)
     nodes = []
 
     def make(**params):

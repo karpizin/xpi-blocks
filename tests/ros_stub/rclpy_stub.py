@@ -265,6 +265,9 @@ class Clock:
 
 
 # ----------------------------------------------------------------------------- logging
+_LOG_SITES = {}   # logger name -> {call site: severity}
+
+
 class Logger:
     def __init__(self, name):
         self.name = name
@@ -273,6 +276,19 @@ class Logger:
         if not isinstance(message, str):
             # rclpy passes the message to C as std::string
             raise TypeError(f'logger.{level}() expects a str, got {type(message).__name__}')
+        # rclpy remembers the severity of each call site (file, function, line) per logger and
+        # raises when one line logs with another severity (a helper that logs both info and
+        # warning): "Logger severity cannot be changed between calls."
+        # The call site is the first frame outside rclpy and the files rclpy is told to skip
+        # (xpi_commons.log_counter adds itself to rcutils_logger._internal_callers).
+        frame = sys._getframe(1)
+        while frame is not None and (frame.f_code.co_filename == __file__ or
+                                     frame.f_code.co_filename.endswith('log_counter.py')):
+            frame = frame.f_back
+        site = (frame.f_code.co_filename, frame.f_code.co_name, frame.f_lineno)
+        seen = _LOG_SITES.setdefault(self.name, {})
+        if seen.setdefault(site, level) != level:
+            raise ValueError('Logger severity cannot be changed between calls.')
         exc = sys.exc_info()[1]
         LOG.append({'level': level, 'node': self.name, 'msg': message, 'exc': exc})
         return True
