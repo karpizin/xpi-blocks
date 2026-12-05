@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **`pca9685_node`: command watchdog.** An ESC on a PCA9685 channel (as the servo block's README
+  suggests) kept its last throttle when the commands stopped, so a crashed controller or a lost
+  link left the motor running. `cmd_timeout` (s, default 0 = off: a servo is often set once),
+  `watched_channels` (default all) and `failsafe_value` (duty, default NaN = channel off): a
+  watched channel without a command for `cmd_timeout` goes to the failsafe value, also on
+  `deactivate` when `hold_on_deactivate` keeps the servos. Launch arguments of the same names;
+  the README's ESC example now sets them.
+
 - **Lifecycle actuators** ([guide](docs/ACTUATOR_LIFECYCLE.md)): `tb6612_driver_node`,
   `l298_driver_node`, `vnh2sp30_node`, `pca9685_motor_node`, `esc_driver`, `pca9685_node` and
   `direct_servo_node` are ROS 2 managed nodes on a shared base, `xpi_commons.actuator.ActuatorNode`.

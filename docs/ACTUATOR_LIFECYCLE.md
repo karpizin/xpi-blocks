@@ -67,6 +67,10 @@ pulses: the servos go limp. An arm under load would drop, so both have `hold_on_
 position; commands are still ignored. `cleanup`, `shutdown` and the end of the process release
 them in any case.
 
+An ESC or a motor on a PCA9685 channel needs the node's command watchdog: `cmd_timeout`,
+`watched_channels`, `failsafe_value` (see the [servo block](../blocks/actuators/servos/README.md)).
+Watched channels stop on `deactivate` even with `hold_on_deactivate:=true`.
+
 `pca9685_node` also turns every channel off when it is configured: the chip keeps generating
 its last pulses after the node has exited, so a restart used to resume the old positions.
 

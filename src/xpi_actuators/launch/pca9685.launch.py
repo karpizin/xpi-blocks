@@ -13,6 +13,13 @@ def generate_launch_description():
                               description='configure and activate at start; false: wait for a lifecycle manager'),
         DeclareLaunchArgument('hold_on_deactivate', default_value='false',
                               description='keep the pulses (servo positions) when deactivated'),
+        DeclareLaunchArgument('cmd_timeout', default_value='0.0',
+                              description='s without a command before a channel goes to failsafe_value '
+                                          '(0 = off; set it for an ESC or a motor)'),
+        DeclareLaunchArgument('watched_channels', default_value='[-1]',
+                              description='channels the timeout applies to, e.g. [1, 2]; [-1] = all'),
+        DeclareLaunchArgument('failsafe_value', default_value='.nan',
+                              description='duty on timeout, e.g. 0.075 (neutral); .nan = channel off'),
 
         Node(
             package='xpi_actuators',
@@ -25,6 +32,9 @@ def generate_launch_description():
                 'mock_hardware': LaunchConfiguration('mock_hardware'),
                 'autostart': LaunchConfiguration('autostart'),
                 'hold_on_deactivate': LaunchConfiguration('hold_on_deactivate'),
+                'cmd_timeout': LaunchConfiguration('cmd_timeout'),
+                'watched_channels': LaunchConfiguration('watched_channels'),
+                'failsafe_value': LaunchConfiguration('failsafe_value'),
             }]
         )
     ])
