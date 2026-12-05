@@ -4,6 +4,7 @@ import pytest
 pytest.importorskip('gpiozero')
 from gpiozero import Device  # noqa: E402
 from std_msgs.msg import Float32  # noqa: E402
+from xpi_commons.actuator import started  # noqa: E402
 
 
 @pytest.fixture
@@ -12,7 +13,7 @@ def tb6612(ros):
 
     def make(**params):
         ros.OVERRIDES.update({'mock_hardware': True, **params})
-        node = TB6612DriverNode()
+        node = started(TB6612DriverNode())
         return node, Device.pin_factory
     yield make
     Device.pin_factory = None

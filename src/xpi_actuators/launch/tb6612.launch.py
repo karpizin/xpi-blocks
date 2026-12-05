@@ -16,6 +16,8 @@ def generate_launch_description():
 
         DeclareLaunchArgument('pwm_frequency', default_value='1000', description='PWM Frequency in Hz'),
         DeclareLaunchArgument('mock_hardware', default_value='false', description='Run in mock mode without real GPIO'),
+        DeclareLaunchArgument('autostart', default_value='true',
+                              description='configure and activate at start; false: wait for a lifecycle manager'),
 
         Node(
             package='xpi_actuators',
@@ -29,7 +31,8 @@ def generate_launch_description():
                 'motor_b_in1_pin': LaunchConfiguration('motor_b_in1_pin'),
                 'motor_b_in2_pin': LaunchConfiguration('motor_b_in2_pin'),
                 'pwm_frequency': LaunchConfiguration('pwm_frequency'),
-                'mock_hardware': LaunchConfiguration('mock_hardware')
+                'mock_hardware': LaunchConfiguration('mock_hardware'),
+                'autostart': LaunchConfiguration('autostart'),
             }],
             output='screen'
         )
