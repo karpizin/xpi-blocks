@@ -23,9 +23,13 @@ def generate_launch_description():
                               description='BCM pin of a normally-closed stop button to GND, -1 = none'),
         DeclareLaunchArgument('web', default_value='false', description='also start the web joystick'),
         DeclareLaunchArgument('mock_hardware', default_value='false', description='simulated GPIO'),
+        DeclareLaunchArgument('autostart', default_value='true',
+                              description='activate the motor driver at start; false: ros2 lifecycle set '
+                                          '/tb6612_driver_node configure / activate'),
 
         Node(package='xpi_actuators', executable='tb6612_driver_node', name='tb6612_driver_node',
-             output='screen', parameters=[{'mock_hardware': arg('mock_hardware')}]),
+             output='screen', parameters=[{'mock_hardware': arg('mock_hardware'),
+                                           'autostart': arg('autostart')}]),
         Node(package='xpi_actuators', executable='diff_drive_node', name='diff_drive_node',
              output='screen',
              parameters=[{'wheel_separation': arg('wheel_separation'),
