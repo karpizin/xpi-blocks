@@ -2,6 +2,7 @@ from std_msgs.msg import Float32MultiArray
 from xpi_commons.i2c_helper import get_smbus
 import math
 import time
+from xpi_actuators.motor_safety import CommandWatchdog
 from xpi_commons.actuator import ActuatorNode
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
@@ -15,6 +16,11 @@ class PCA9685Node(ActuatorNode):
     off (the chip keeps its last pulses across restarts otherwise), activate accepts commands,
     deactivate turns every channel off (servos go limp) unless hold_on_deactivate keeps the
     pulses (an arm under load), cleanup and shutdown turn them off in any case.
+
+    Command watchdog (cmd_timeout > 0): a channel whose commands stop for cmd_timeout seconds
+    goes to failsafe_value (NaN: off, no pulses; an ESC without signal stops). Off by default,
+    because a servo is often set once and left there; required for an ESC or a motor on a
+    channel. watched_channels limits it to those channels (empty: every channel).
     """
     # Registers
     MODE1 = 0x00
@@ -38,6 +44,31 @@ class PCA9685Node(ActuatorNode):
         self.freq = self.get_parameter('frequency').value
         self.mock_mode = self.get_parameter('mock_hardware').value
         self.hold_on_deactivate = bool(self.get_parameter('hold_on_deactivate').value)
+
+        # Command watchdog for channels that drive something that moves (ESC, motor)
+        self.declare_parameter('cmd_timeout', 0.0)           # s; 0 = off
+        self.declare_parameter('watched_channels', [-1])     # [-1] = every channel
+        self.declare_parameter('failsafe_value', math.nan)   # duty on timeout; NaN = off
+        timeout = float(self.get_parameter('cmd_timeout').value)
+        if not math.isfinite(timeout) or timeout < 0:
+            raise ValueError(f'cmd_timeout must be >= 0 s, got {timeout}')
+        watched = [int(c) for c in self.get_parameter('watched_channels').value]
+        if watched == [-1] or not watched:
+            self.watched = set(range(16))
+        elif all(0 <= c <= 15 for c in watched):
+            self.watched = set(watched)
+        else:
+            raise ValueError(f'watched_channels must be channels 0..15 (or [-1] for all), got {watched}')
+        failsafe = float(self.get_parameter('failsafe_value').value)
+        if not (math.isnan(failsafe) or 0.0 <= failsafe <= 1.0):
+            raise ValueError(f'failsafe_value must be a duty 0..1 or NaN (off), got {failsafe}')
+        self.failsafe = failsafe
+        self.watchdog = CommandWatchdog(timeout)
+        if self.watchdog.enabled:
+            self.create_timer(self.watchdog.check_period(), self._watchdog_tick)
+            self.get_logger().info(
+                f'PCA9685: channels {sorted(self.watched)} go to '
+                f'{"off" if math.isnan(failsafe) else f"duty {failsafe}"} after {timeout} s without a command')
         self.bus = None
 
         # 4. Subscriber
@@ -60,8 +91,15 @@ class PCA9685Node(ActuatorNode):
 
     def stop_outputs(self):
         if self.stop_reason == 'deactivate' and self.hold_on_deactivate:
-            return                       # servos keep their position
+            # servos keep their position; watched channels (an ESC, a motor) still stop
+            if self.watchdog.enabled:
+                for ch in sorted(self.watched):
+                    self.set_duty(ch, 0.0 if math.isnan(self.failsafe) else self.failsafe)
+                    self.watchdog.feed(ch, 0.0)
+            return
         self.all_off()
+        for ch in range(16):
+            self.watchdog.feed(ch, 0.0)  # off: nothing left to watch
 
     def close_hardware(self):
         if self.bus is None:
@@ -133,14 +171,32 @@ class PCA9685Node(ActuatorNode):
 
             # Clamp 0.0 - 1.0 (+/-inf clamp to full on/off)
             val = max(0.0, min(1.0, val))
-            
-            if val == 0.0:
-                self.set_pwm(i, 0, 4096) # Full OFF
-            elif val == 1.0:
-                self.set_pwm(i, 4096, 0) # Full ON
-            else:
-                off_tick = int(val * 4095)
-                self.set_pwm(i, 0, off_tick)
+            self.set_duty(i, val)
+            if i in self.watched:
+                # a channel at its failsafe state needs no watching
+                # (within one PWM tick: commands arrive as float32, 0.075 is 0.07500000298)
+                idle = (val == 0.0 if math.isnan(self.failsafe)
+                        else abs(val - self.failsafe) < 1.0 / 4096)
+                self.watchdog.feed(i, 0.0 if idle else val)
+
+    def set_duty(self, channel, val):
+        """Duty 0..1 on a channel; 0 is full off, 1 full on."""
+        if val == 0.0:
+            self.set_pwm(channel, 0, 4096)  # Full OFF
+        elif val == 1.0:
+            self.set_pwm(channel, 4096, 0)  # Full ON
+        else:
+            self.set_pwm(channel, 0, int(val * 4095))
+
+    def _watchdog_tick(self):
+        if not self.active:
+            return
+        for ch in self.watchdog.expired():
+            self.get_logger().warning(
+                f'PCA9685: no command for channel {ch} in {self.watchdog.timeout:.2f} s, '
+                f'{"turning it off" if math.isnan(self.failsafe) else f"setting duty {self.failsafe}"}.')
+            self.set_duty(ch, 0.0 if math.isnan(self.failsafe) else self.failsafe)
+
 
 def main(args=None):
     return run_node(PCA9685Node, args)
