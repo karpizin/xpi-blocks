@@ -11,7 +11,9 @@ MOCK_HINT = ('Check the wiring and that the interface (I2C/SPI/UART/1-Wire) is e
 
 
 class HardwareUnavailableError(RuntimeError):
-    """Hardware could not be initialized and mock mode was not requested."""
+    """Hardware could not be initialized and mock mode was not requested.
+    ``logged`` is True once a node has logged it (hardware_unavailable does)."""
+    logged = False
 
 
 def hardware_unavailable(node, what, exc=None):
@@ -25,6 +27,8 @@ def hardware_unavailable(node, what, exc=None):
     else:
         msg = f'{what}: {reason}' if exc is not None else what
         msg = f'{msg}. Not falling back to simulated data. {MOCK_HINT}'
+    err = HardwareUnavailableError(msg)
     if node is not None:
         node.get_logger().fatal(msg)
-    raise HardwareUnavailableError(msg) from exc
+        err.logged = True               # run_node and ActuatorNode do not log it a second time
+    raise err from exc

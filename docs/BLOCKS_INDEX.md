@@ -3,7 +3,9 @@
 This index provides direct links to the documentation for every implemented block in the library.
 
 Every sensor node also reports its health on `/diagnostics` and can raise a threshold alert on
-`~/alert`: see [Sensor Health and Threshold Alerts](SENSOR_DIAGNOSTICS.md).
+`~/alert`: see [Sensor Health and Threshold Alerts](SENSOR_DIAGNOSTICS.md). Motor, ESC and servo
+nodes are lifecycle nodes with a guaranteed stop on deactivate: see
+[Actuator Lifecycle](ACTUATOR_LIFECYCLE.md).
 
 ## 📦 Projects (Integrated Systems)
 *   **Rover (TB6612)** - `ros2 launch xpi_projects rover_tb6612.launch.py`: motor driver + [diff drive](../blocks/actuators/diff_drive/README.md) + [cmd_vel mux with emergency stop](../blocks/actuators/cmd_vel_mux/README.md).
@@ -20,6 +22,7 @@ Every sensor node also reports its health on `/diagnostics` and can raise a thre
 *   **[Real-time C++ nodes (`xpi_realtime`)](../src/xpi_realtime/README.md)** - Encoder, steppers, HX711, LD19 with libgpiod and real-time threads.
 
 ## 🛠 Developer Tools
+*   **[xpi_doctor](../src/xpi_tools/README.md#-xpi_doctor-hardware-check)** - Checks the Pi, finds I2C / serial / 1-Wire devices, names the block to start; an optional LLM step for what the rules cannot decide.
 *   **[xpi-top Monitor](../src/xpi_tools/README.md)** - TUI dashboard for viewing sensor data (SSH-friendly).
 
 ## 🎙️ Audio & Sound Intelligence
