@@ -31,9 +31,13 @@ messages closes it.
 ## 4. Motion Control
 
 **Done:** `diff_drive_node`, `cmd_vel_mux_node` (priorities, emergency stop), wheel odometry,
-hexapod IK and gaits, encoder and stepper nodes in C++, motors on a microcontroller.
+hexapod IK and gaits, encoder and stepper nodes in C++, motors on a microcontroller, lifecycle
+(configure / activate / guaranteed stop) for the Python motor, ESC and servo nodes.
 
-**Open:** omni-drive (mecanum) bases; inverse kinematics for simple arms outside the hexapod.
+**Open:** lifecycle for the C++ stepper nodes (rclcpp_lifecycle); the e-stop deactivating the
+drivers (a small lifecycle manager next to the mux, so a stop does not depend on the mux and
+diff_drive alone); omni-drive (mecanum) bases; inverse kinematics for simple arms outside the
+hexapod.
 
 ## 5. CI Time
 

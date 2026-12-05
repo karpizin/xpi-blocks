@@ -308,6 +308,22 @@
 "SrvTypeResponse",
 "TypeVar"
 ],
+"rclpy.lifecycle": [
+"LifecycleNode",
+"LifecycleNodeMixin",
+"LifecyclePublisher",
+"LifecycleState",
+"ManagedEntity",
+"Node",
+"NodeMixin",
+"Publisher",
+"SimpleManagedEntity",
+"State",
+"TransitionCallbackReturn",
+"managed_entity",
+"node",
+"publisher"
+],
 "Node methods": [
 "__init__",
 "_apply_descriptor",
