@@ -7,6 +7,12 @@ anything that must hold still under load (use a PCA9685 for that).
 A lifecycle node (xpi_commons.actuator): configure claims the pin without pulses (the servo
 stays where it is, limp), activate moves it to ``initial_value``, deactivate releases it
 unless ``hold_on_deactivate`` keeps it in place; cleanup and shutdown release the pin.
+
+Command watchdog (``cmd_timeout`` > 0, off by default): when commands stop for cmd_timeout
+seconds the servo goes to ``failsafe_value`` (NaN: released, no pulses; an ESC on the pin
+stops). It watches only after the first command, and not while the servo already is at the
+failsafe state. A watched servo goes to the failsafe state on deactivate even with
+``hold_on_deactivate``.
 """
 import math
 
@@ -14,6 +20,7 @@ from gpiozero import Device, Servo
 from gpiozero.pins.mock import MockFactory, MockPWMPin
 from std_msgs.msg import Float32
 
+from xpi_actuators.motor_safety import CommandWatchdog
 from xpi_commons.actuator import ActuatorNode
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
@@ -40,6 +47,22 @@ class DirectServoNode(ActuatorNode):
         self.hold_on_deactivate = bool(self.get_parameter('hold_on_deactivate').value)
         self.servo = None
 
+        self.declare_parameter('cmd_timeout', 0.0)           # s; 0 = off
+        self.declare_parameter('failsafe_value', math.nan)   # position on timeout; NaN = release
+        timeout = float(self.get_parameter('cmd_timeout').value)
+        if not timeout >= 0.0:
+            raise ValueError(f'cmd_timeout must be >= 0 s, got {timeout}')
+        failsafe = float(self.get_parameter('failsafe_value').value)
+        if not (math.isnan(failsafe) or -1.0 <= failsafe <= 1.0):
+            raise ValueError(f'failsafe_value must be a position -1..1 or NaN (release), got {failsafe}')
+        self.failsafe = failsafe
+        self.watchdog = CommandWatchdog(timeout)
+        if self.watchdog.enabled:
+            self.create_timer(self.watchdog.check_period(), self._watchdog_tick)
+            self.get_logger().info(
+                f'Command watchdog: {"release" if math.isnan(failsafe) else f"position {failsafe}"} '
+                f'after {timeout} s without a command')
+
         self.create_subscription(Float32, '~/cmd', self.cmd_callback, 10)
 
     # ---- lifecycle hooks ----
@@ -58,7 +81,10 @@ class DirectServoNode(ActuatorNode):
 
     def stop_outputs(self):
         if self.stop_reason == 'deactivate' and self.hold_on_deactivate:
-            return                                  # keeps its position
+            if self.watchdog.enabled and self.servo is not None:
+                self._go_failsafe()                 # a watched output must not keep running
+            return                                  # otherwise it keeps its position
+        self.watchdog.feed(0, 0.0)
         if self.servo is not None:
             self.servo.detach()                     # no pulses: the servo goes limp
 
@@ -74,13 +100,37 @@ class DirectServoNode(ActuatorNode):
     def _clamp(v):
         return max(-1.0, min(1.0, v))
 
+    def _go_failsafe(self):
+        if math.isnan(self.failsafe):
+            self.servo.detach()
+        else:
+            self.servo.value = self.failsafe
+        self.watchdog.feed(0, 0.0)                  # at the failsafe state: nothing to watch
+
+    def _at_failsafe(self, value):
+        if math.isnan(self.failsafe):
+            return math.isnan(value)
+        return not math.isnan(value) and abs(value - self.failsafe) < 1e-6
+
     def cmd_callback(self, msg):
         if not self.accept_command():
             return
-        if math.isnan(msg.data):
+        value = float(msg.data)
+        if math.isnan(value):
             self.servo.detach()           # no pulses: the servo goes limp
         else:
-            self.servo.value = self._clamp(msg.data)
+            value = self._clamp(value)
+            self.servo.value = value
+        self.watchdog.feed(0, 0.0 if self._at_failsafe(value) else 1.0)
+
+    def _watchdog_tick(self):
+        if not self.active or self.servo is None:
+            return
+        if self.watchdog.expired():
+            self.get_logger().warning(
+                f'Direct servo: no command in {self.watchdog.timeout:.2f} s, '
+                f'{"releasing it" if math.isnan(self.failsafe) else f"moving to {self.failsafe}"}.')
+            self._go_failsafe()
 
 
 def main(args=None):

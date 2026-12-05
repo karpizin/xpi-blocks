@@ -34,7 +34,8 @@ The C++ stepper nodes (`xpi_realtime`) follow in a later release.
 
 Ctrl-C and `ros2 launch` stopping the node do not run a transition: the node then stops,
 disables and closes in `destroy_node`, as before. The command watchdog (`cmd_timeout`) still
-stops a motor whose commands stop coming while the node is active.
+stops a motor whose commands stop coming while the node is active (motor drivers, and `pca9685_node` and
+`direct_servo_node` when `cmd_timeout` > 0).
 
 A command that arrives while the node is not active is dropped, with one warning per period:
 `command ignored: the node is inactive (ros2 lifecycle set /motor_driver activate)`.
