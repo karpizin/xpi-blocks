@@ -22,6 +22,7 @@ nodes are lifecycle nodes with a guaranteed stop on deactivate: see
 *   **[Real-time C++ nodes (`xpi_realtime`)](../src/xpi_realtime/README.md)** - Encoder, steppers, HX711, LD19 with libgpiod and real-time threads.
 
 ## 🛠 Developer Tools
+*   **[xpi_doctor](../src/xpi_tools/README.md#-xpi_doctor-hardware-check)** - Checks the Pi, finds I2C / serial / 1-Wire devices, names the block to start; an optional LLM step for what the rules cannot decide.
 *   **[xpi-top Monitor](../src/xpi_tools/README.md)** - TUI dashboard for viewing sensor data (SSH-friendly).
 
 ## 🎙️ Audio & Sound Intelligence

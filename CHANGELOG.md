@@ -23,6 +23,18 @@
 - Tests: `rclpy.lifecycle` in the rclpy stub (Humble's state machine: an exception in a
   transition is ERROR and runs `on_error`, an impossible transition raises).
 
+- **xpi_doctor** (`ros2 run xpi_tools xpi_doctor`): checks the computer (I2C / SPI / GPIO / UART
+  device nodes, `config.txt`, the serial console, permissions, ROS 2, Python modules), scans I2C
+  buses, serial ports and 1-Wire, and names the block to start for each device. I2C chips are told
+  apart by their ID registers from a knowledge base of about 60 chips (blocks and the usual
+  look-alikes); serial devices by their frames with a correct checksum (NMEA, UBX, RTCM 3, LD19,
+  Benewake, Plantower, HLK radars, CRSF, SBUS, Meshtastic, micro-ROS, AT modems) and the USB
+  adapter. `--ai <client>` adds an LLM step for what the rules cannot decide: it reasons over the
+  evidence, may ask for more register reads and answers with a device, a block of this repository
+  and its confidence. `identify` works without the hardware, from register values or bytes.
+  Nothing writes data to a device; addresses where a chip acts on any write (PCF8574, MCP4725,
+  TCA9548A, HT16K33) get plain reads only unless `--deep`; serial ports are only listened to.
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every
