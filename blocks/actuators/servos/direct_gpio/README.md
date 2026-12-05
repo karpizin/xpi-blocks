@@ -54,6 +54,11 @@ Connect the Servo directly to the Pi headers:
 *   `initial_value` (float, default: `0.0`): Startup position.
 *   `mock_hardware` (bool, default: `false`): simulated GPIO.
 
+### Lifecycle
+A lifecycle node: `configure` claims the pin without pulses (the servo does not jump),
+`activate` moves it to `initial_value`, `deactivate` releases it (limp) unless
+`hold_on_deactivate:=true`. `autostart` (default `true`). Details: [Actuator Lifecycle](../../../../docs/ACTUATOR_LIFECYCLE.md).
+
 ## ⚠️ Troubleshooting
 *   **Jitter:** The servo twitches or shakes.
     *   *Cause:* Software PWM on Linux is not real-time. System load affects timing.

@@ -7,6 +7,7 @@ import types
 import pytest
 from sensor_msgs.msg import Joy
 from std_msgs.msg import Float32, String
+from xpi_commons.actuator import started  # noqa: E402
 
 
 # --- INA219: shunt_ohms and max_amps set the calibration ---------------------------------------
@@ -254,7 +255,7 @@ def test_direct_servo(ros):
     import math as _m
     from xpi_actuators.direct_servo_node import DirectServoNode
     ros.OVERRIDES.update(mock_hardware=True, pin=18, initial_value=0.5)
-    node = DirectServoNode()
+    node = started(DirectServoNode())
     try:
         assert node.servo.value == pytest.approx(0.5)
         node.cmd_callback(Float32(data=3.0))
@@ -269,4 +270,4 @@ def test_direct_servo_bad_pulses(ros):
     from xpi_actuators.direct_servo_node import DirectServoNode
     ros.OVERRIDES.update(mock_hardware=True, min_pulse=0.002, max_pulse=0.001)
     with pytest.raises(ValueError):
-        DirectServoNode()
+        started(DirectServoNode())

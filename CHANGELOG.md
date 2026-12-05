@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- **Lifecycle actuators** ([guide](docs/ACTUATOR_LIFECYCLE.md)): `tb6612_driver_node`,
+  `l298_driver_node`, `vnh2sp30_node`, `pca9685_motor_node`, `esc_driver`, `pca9685_node` and
+  `direct_servo_node` are ROS 2 managed nodes on a shared base, `xpi_commons.actuator.ActuatorNode`.
+  `configure` opens the hardware with every output stopped and disabled, `activate` enables it
+  and accepts commands, `deactivate` stops and disables before anything else (a failing stop is
+  an error, and the error handling stops, disables and closes again), `cleanup` / `shutdown`
+  close it. Commands while not active are dropped with one warning. `autostart` (default true)
+  configures and activates at start, so launch files and `ros2 run` work as before;
+  `autostart:=false` waits for `ros2 lifecycle set` or a lifecycle manager. Launch files take
+  `autostart`.
+  - Changes you may notice: TB6612 STBY and VNH2SP30 EN go high on activate (were high from the
+    start); `pca9685_node` turns every channel off when configured and when deactivated or
+    stopped (servos go limp; `hold_on_deactivate:=true` keeps them in place when deactivated;
+    the chip used to keep its pulses after the node exited); `direct_servo_node` moves to
+    `initial_value` on activate; `pca9685_node`, `pca9685_motor_node` and `esc_driver` stop at
+    start when their hardware is missing (they used to log an error and run without it).
+- A node whose hardware error was not logged (`get_smbus` raises without logging) no longer exits
+  with code 1 in silence: `run_node` logs it.
+- Tests: `rclpy.lifecycle` in the rclpy stub (Humble's state machine: an exception in a
+  transition is ERROR and runs `on_error`, an impossible transition raises).
+
+- **xpi_doctor** (`ros2 run xpi_tools xpi_doctor`): checks the computer (I2C / SPI / GPIO / UART
+  device nodes, `config.txt`, the serial console, permissions, ROS 2, Python modules), scans I2C
+  buses, serial ports and 1-Wire, and names the block to start for each device. I2C chips are told
+  apart by their ID registers from a knowledge base of about 60 chips (blocks and the usual
+  look-alikes); serial devices by their frames with a correct checksum (NMEA, UBX, RTCM 3, LD19,
+  Benewake, Plantower, HLK radars, CRSF, SBUS, Meshtastic, micro-ROS, AT modems) and the USB
+  adapter. `--ai <client>` adds an LLM step for what the rules cannot decide: it reasons over the
+  evidence, may ask for more register reads and answers with a device, a block of this repository
+  and its confidence. `identify` works without the hardware, from register values or bytes.
+  Nothing writes data to a device; addresses where a chip acts on any write (PCF8574, MCP4725,
+  TCA9548A, HT16K33) get plain reads only unless `--deep`; serial ports are only listened to.
+
 - **LM75A: temperatures below 0 C were published as +100 to +128 C** (the sign of the 9-bit value
   was removed with 256 instead of 512: -10 C came out as +118 C). The register is now decoded as
   the datasheet's 11-bit two's complement value, 0.125 C steps on the LM75A (0.5 C before; the

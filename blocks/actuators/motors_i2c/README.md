@@ -61,3 +61,8 @@ message. Non-finite values (`NaN`, `inf`) are treated as stop; values are clampe
 
 *   `cmd_timeout` (float, default: `0.5`): seconds without a command before the motor is stopped. `0` disables the watchdog (not recommended).
 *   `max_speed` (float, default: `1.0`): absolute limit applied to every command (0..1).
+
+### Lifecycle
+A lifecycle node: `configure` sets the PWM frequency with both motors stopped, `deactivate` stops
+them, `cleanup` / shutdown turn every channel off. A missing board now stops the node at start
+(it used to log an error and keep running). `autostart` (default `true`). Details: [Actuator Lifecycle](../../../docs/ACTUATOR_LIFECYCLE.md).

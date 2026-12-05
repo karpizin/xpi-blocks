@@ -1,6 +1,7 @@
 """PCA9685 drivers write each channel's ON/OFF registers in one I2C transaction."""
 import pytest
 from std_msgs.msg import Float32, Float32MultiArray
+from xpi_commons.actuator import started  # noqa: E402
 
 
 class RecordingBus:
@@ -34,8 +35,11 @@ def _led_writes(bus):
 
 def test_auto_increment_enabled(ros, bus):
     from xpi_actuators.pca9685_node import PCA9685Node
-    PCA9685Node()
-    assert bus.ops[-1][:3] == ('byte', 0x40, 0x00) and bus.ops[-1][3] & 0x20
+    started(PCA9685Node())
+    mode1 = [op for op in bus.ops if op[:3] == ('byte', 0x40, 0x00)]
+    assert mode1[-1][3] & 0x20
+    # configure leaves every channel off: the chip keeps its last pulses across restarts
+    assert bus.ops[-1] == ('byte', 0x40, 0xFD, 0x10)
 
 
 @pytest.mark.parametrize('duty, regs', [
@@ -45,7 +49,7 @@ def test_auto_increment_enabled(ros, bus):
 ])
 def test_servo_node_single_block_write(ros, bus, duty, regs):
     from xpi_actuators.pca9685_node import PCA9685Node
-    node = PCA9685Node()
+    node = started(PCA9685Node())
     bus.ops.clear()
     node.cmd_callback(Float32MultiArray(data=[float('nan'), duty]))
     assert _led_writes(bus) == [('block', 0x40, 0x06 + 4, regs)]
@@ -53,7 +57,7 @@ def test_servo_node_single_block_write(ros, bus, duty, regs):
 
 def test_motor_node_single_block_writes(ros, bus):
     from xpi_actuators.pca9685_motor_node import PCA9685MotorNode
-    node = PCA9685MotorNode()
+    node = started(PCA9685MotorNode())
     bus.ops.clear()
     node.motor_a_callback(Float32(data=0.5))
     writes = _led_writes(bus)

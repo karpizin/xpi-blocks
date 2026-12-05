@@ -7,6 +7,7 @@ import pytest
 from std_msgs.msg import Float32
 
 from xpi_actuators import l298_driver_node as mod
+from xpi_commons.actuator import started  # noqa: E402
 
 
 @pytest.fixture
@@ -15,7 +16,7 @@ def make(ros):
 
     def factory(**params):
         ros.OVERRIDES.update({'mock_hardware': True, **params})
-        node = mod.L298DriverNode()
+        node = started(mod.L298DriverNode())
         nodes.append(node)
         return node
     yield factory
@@ -93,7 +94,7 @@ def test_dc_watchdog_disabled(make, ros):
 
 def test_dc_stops_on_exit(ros):
     ros.OVERRIDES.update(mock_hardware=True, driver_mode='dc_dual', motor_a_pwm_pin=12, motor_b_pwm_pin=13)
-    node = mod.L298DriverNode()
+    node = started(mod.L298DriverNode())
     a_pins = (node.motor_a_in1, node.motor_a_in2, node.motor_a_pwm)
     sub(node, '~/motor_a/cmd_speed')(Float32(data=-0.8))
     seen = []

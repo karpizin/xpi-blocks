@@ -21,6 +21,9 @@
 *   **Safe Motion by Default**: every velocity source (RC, gamepad, web, BLE, gestures, LLM agent)
     goes through [`cmd_vel_mux`](blocks/actuators/cmd_vel_mux/README.md) with priorities and a
     latched emergency stop (topic or GPIO button); the drive nodes listen only to its output.
+    Motor, ESC and servo drivers are lifecycle nodes ([guide](docs/ACTUATOR_LIFECYCLE.md)):
+    hardware opened with every output stopped, commands only while active, a guaranteed stop on
+    deactivate.
 *   **Sensor Health and Alerts** ([guide](docs/SENSOR_DIAGNOSTICS.md)): every sensor node reports
     OK / WARN / ERROR on `/diagnostics` (`rqt_robot_monitor`, and the MCP server tells the model),
     and any of its values can drive a Bool alert with hysteresis (`alert_source`, `alert_above`).
@@ -66,6 +69,13 @@ docker run -it --network host --device /dev/i2c-1 --device /dev/gpiochip0 \
 `docker compose up -d` with the repository's `docker-compose.yml` passes the usual devices and the
 real-time limits the C++ nodes need. Details: [Deployment Guide](docs/DEPLOYMENT_DOCKER.md);
 without Docker: [Manual Installation](docs/MANUAL_INSTALLATION.md).
+
+Not sure what is wired where? `xpi_doctor` checks the Pi and names the block for each device it
+finds on I2C, serial ports and 1-Wire (`--ai ollama` adds an LLM for the unclear cases):
+```bash
+docker run -it --network host --device /dev/i2c-1 --device /dev/ttyUSB0 \
+    ghcr.io/karpizin/xpi-blocks:0.5.0 ros2 run xpi_tools xpi_doctor
+```
 
 A first rover (TB6612 driver, differential drive, mux with a stop button on GPIO 21):
 ```bash
