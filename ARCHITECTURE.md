@@ -51,7 +51,8 @@ To ensure compatibility across Raspberry Pi generations (4, 5, Zero 2W) and allo
     (`xpi_commons.hardware.hardware_unavailable()`), never switch to mock on its own: simulated
     readings look real, and everything downstream (an LLM agent included) would act on them. A
     runtime read error stops publishing until the device is back; it does not switch to mock either.
-    `tests/test_no_silent_mock.py` checks this for every node with a `mock_hardware` parameter.
+    `tests/test_no_silent_mock.py` checks this for every node that has a `mock_hardware`
+    parameter or opens an I2C bus, a serial port, SPI or GPIO itself.
 
 ## 5. Topics & Interfaces
 *   **Standard Types:** Use `sensor_msgs`, `geometry_msgs`, `std_msgs` whenever possible.

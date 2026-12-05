@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
 import time
-from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor  # not exported by rclpy.parameter
 from std_msgs.msg import Float32
 from gpiozero import Servo
+from xpi_commons.actuator import ActuatorNode
+from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.numeric import clamp_finite, finite_or_none
 from xpi_commons.run import run_node
 
-class ESCDriverNode(Node):
+
+class ESCDriverNode(ActuatorNode):
     """
     ROS2 Driver for Electronic Speed Controllers (ESC) using standard PWM (Servo protocol).
     Supports both Unidirectional (Drone) and Bidirectional (Car) ESCs.
+
+    A lifecycle node (xpi_commons.actuator): configure starts the pulses at stop_value (the
+    ESC arms at its stop value), activate accepts commands, deactivate returns to stop_value
+    and keeps the pulses (an ESC that loses its signal may beep or run a failsafe), cleanup
+    and shutdown stop the pulses.
     """
     def __init__(self):
         super().__init__('esc_driver')
-        
+
         # Parameters
         self.declare_parameter('pin', 12, ParameterDescriptor(description='GPIO pin connected to ESC signal'))
         self.declare_parameter('min_pulse', 0.0010, ParameterDescriptor(description='Min pulse width (s), usually 1ms'))
@@ -39,36 +46,48 @@ class ESCDriverNode(Node):
             raise ValueError(f'timeout must be > 0 s, got {self.timeout}')
         self.timeout = timeout
 
+        self.esc = None
+        # Monotonic: a wall-clock jump (NTP, RTC set) must not delay or skip the safety stop
+        self.last_cmd_time = time.monotonic()
+
+        # Subscription
+        self.sub = self.create_subscription(Float32, '~/cmd', self.cmd_callback, 10)
+
+        # Safety Timer
+        self.create_timer(0.1, self.safety_loop)
+
+    # ---- lifecycle hooks ----
+
+    def open_hardware(self):
         self.get_logger().info(f"Configuring ESC on GPIO {self.pin}...")
-        
-        # Initialize Hardware
         try:
             self.esc = Servo(
-                self.pin, 
-                min_pulse_width=self.min_pulse, 
-                max_pulse_width=self.max_pulse, 
+                self.pin,
+                min_pulse_width=self.min_pulse,
+                max_pulse_width=self.max_pulse,
                 frame_width=self.frame_width,
                 initial_value=self.stop_value
             )
-        except Exception as e:
-            self.get_logger().error(f"Failed to initialize ESC: {e}")
-            # We don't exit to keep node alive for diagnostics, but functionality is broken
-            self.esc = None
-            return
+        except Exception as e:  # noqa: BLE001 - any GPIO backend error
+            hardware_unavailable(self, f'ESC on GPIO{self.pin}', e)
+        self.get_logger().info("ESC armed at its stop value.")
 
-        # Monotonic: a wall-clock jump (NTP, RTC set) must not delay or skip the safety stop
+    def stop_outputs(self):
+        if self.esc is not None:
+            self.esc.value = self.stop_value
+
+    def enable_outputs(self):
         self.last_cmd_time = time.monotonic()
-        
-        # Subscription
-        self.sub = self.create_subscription(Float32, '~/cmd', self.cmd_callback, 10)
-        
-        # Safety Timer
-        self.create_timer(0.1, self.safety_loop)
-        
-        self.get_logger().info("ESC Driver initialized. Waiting for commands.")
+
+    def close_hardware(self):
+        if self.esc is not None:
+            self.esc.close()
+            self.esc = None
+
+    # ---- commands ----
 
     def cmd_callback(self, msg):
-        if not self.esc:
+        if not self.accept_command() or not self.esc:
             return
         # Clip value to [-1, 1] as expected by gpiozero.Servo
         val = clamp_finite(msg.data, -1.0, 1.0)
@@ -82,16 +101,12 @@ class ESCDriverNode(Node):
         self.esc.value = val
 
     def safety_loop(self):
-        if self.esc:
+        if self.active and self.esc:
             if time.monotonic() - self.last_cmd_time > self.timeout:
                 if self.esc.value != self.stop_value:
                     self.get_logger().warn("Command timeout. Stopping ESC.")
                     self.esc.value = self.stop_value
 
-    def destroy_node(self):
-        if hasattr(self, 'esc') and self.esc:
-            self.esc.close()
-        super().destroy_node()
 
 def main(args=None):
     return run_node(ESCDriverNode, args)

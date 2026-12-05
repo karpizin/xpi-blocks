@@ -49,6 +49,13 @@ Connect the ESC Ground wire (Black or Brown) to a Raspberry Pi Ground pin.
     *   `0.0`: For bidirectional ESCs (Neutral).
 *   `timeout` (float, default: `0.5`, > 0): Time in seconds before motor stops if no command is received. Measured on the monotonic clock, so a system time change (NTP, RTC) does not delay the stop.
 
+### Lifecycle
+A lifecycle node: `configure` starts the pulses at `stop_value` (the ESC arms there),
+`activate` accepts commands, `deactivate` returns to `stop_value` and keeps the pulses (an ESC
+without signal may beep or run its failsafe), `cleanup` / shutdown stop the pulses. No GPIO now
+stops the node at start (it used to stay up without a signal). `autostart` (default `true`).
+Details: [Actuator Lifecycle](../../../docs/ACTUATOR_LIFECYCLE.md).
+
 ## ✅ Verification
 1.  **Run the node (Unidirectional example):**
     ```bash

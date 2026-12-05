@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-import smbus2
+from xpi_commons.hardware import hardware_unavailable
+from xpi_commons.i2c_helper import get_smbus
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from xpi_commons.run import run_node
@@ -27,19 +28,17 @@ class MAX44009Node(SensorNode):
         # Publishers
         self.lux_pub = self.create_publisher(Illuminance, '~/illuminance', 10)
 
-        # Hardware Init
+        # Hardware Init: no bus or no sensor stops the node
+        # (default configuration: continuous, auto range; nothing to write)
+        self.bus = None
         try:
-            self.bus = smbus2.SMBus(self.i2c_bus_id)
-            
-            # Configure: Auto range (Default is usually fine, but let's be explicit if needed)
-            # Default config: Continuous mode, Auto range.
-            # No specific write needed for default auto-range behavior on power up.
-            
-            self.get_logger().info(f"MAX44009 Initialized at 0x{self.i2c_addr:02X} on Bus {self.i2c_bus_id}")
-            
-        except Exception as e:
-            self.get_logger().error(f"Failed to connect to MAX44009: {e}")
-            return
+            self.bus = get_smbus(self.i2c_bus_id)
+            self.bus.read_byte_data(self.i2c_addr, self.REG_CONFIG)
+        except Exception as e:  # noqa: BLE001 - no bus or any bus error
+            if self.bus is not None:
+                self.bus.close()
+            hardware_unavailable(self, f'MAX44009 at 0x{self.i2c_addr:02X} on I2C bus {self.i2c_bus_id}', e)
+        self.get_logger().info(f"MAX44009 Initialized at 0x{self.i2c_addr:02X} on Bus {self.i2c_bus_id}")
 
         # Timer
         self.timer = self.create_timer(1.0 / self.polling_rate, self.timer_callback)

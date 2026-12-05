@@ -49,3 +49,8 @@ Commands must be streamed (e.g. 10 Hz): the watchdog stops a motor after `cmd_ti
 
 ### Current Monitoring
 To monitor current, use the **Analog Sensor Interpreter** block with an **ADS1115** connected to the CS (Current Sense) pin of the VNH2SP30.
+
+### Lifecycle
+A lifecycle node: the EN pins (`motor_a_en_pin`, `motor_b_en_pin`) stay low until `activate`
+and go low again on `deactivate`, after both motors are stopped. `autostart` (default `true`).
+Details: [Actuator Lifecycle](../../../docs/ACTUATOR_LIFECYCLE.md).

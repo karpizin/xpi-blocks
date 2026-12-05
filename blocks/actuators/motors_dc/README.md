@@ -64,6 +64,13 @@ message. Non-finite values (`NaN`, `inf`) are treated as stop; values are clampe
 *   `cmd_timeout` (float, default: `0.5`): seconds without a command before the motor is stopped. `0` disables the watchdog (not recommended).
 *   `max_speed` (float, default: `1.0`): absolute limit applied to every command (0..1).
 
+### Lifecycle: configure, activate, guaranteed stop
+`tb6612_driver_node` and `l298_driver_node` are lifecycle nodes: `configure` opens the GPIOs with
+the motors stopped (TB6612 STBY low), `activate` raises STBY and accepts commands, `deactivate`
+stops both motors and lowers STBY before anything else. `autostart` (default `true`) does
+configure + activate at start; `autostart:=false` waits for `ros2 lifecycle set` or a lifecycle
+manager. Details: [Actuator Lifecycle](../../../docs/ACTUATOR_LIFECYCLE.md).
+
 ## ✅ Verification
 1.  Launch the driver as described above.
 2.  Send commands to Motor A:

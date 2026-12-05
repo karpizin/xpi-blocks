@@ -39,7 +39,10 @@ We recommend using [Conventional Commits](https://www.conventionalcommits.org/):
     input of `cmd_vel_mux`, never straight to a motor driver.
 *   Timing-critical GPIO (pulse trains, bit-banging, edge counting) belongs in `src/xpi_realtime` (C++).
 *   New Python dependencies go into `requirements.txt`; regenerate the locks with
-    `scripts/update-requirements-lock.sh`. ROS dependencies go into the package's `package.xml`.
+    `scripts/update-requirements-lock.sh`. CI fails on a package with a known vulnerability
+    (`scripts/audit-python-deps.py`, needs `pip install pip-audit`); upgrade it, or if that is
+    impossible, add it with the reason to `requirements-audit-exceptions.txt`. ROS dependencies
+    go into the package's `package.xml`.
 *   Always include clear logging (`self.get_logger().info(...)`).
 
 ### Documentation (The "Block" Standard)

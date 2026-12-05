@@ -66,7 +66,7 @@ Choose your desired LLM client:
 *   `llm_base_url` (string, default: `''`): Server URL for `ollama`, `llamacpp`, `openai`, `qwen`; empty = the backend's default.
 *   `llm_think` (string, default: `auto`): Ollama reasoning for Qwen 3.x / Gemma 4: `auto`, `on`, `off` (`off` is faster).
 *   `history_size` (int, default: `20`): Number of past sonar readings to send to the LLM for analysis.
-*   `analysis_interval_sec` (float, default: `5.0`): How often the LLM is prompted for analysis.
+*   `analysis_interval_sec` (float, default: `5.0`): How often the LLM is prompted for analysis. One request at a time: while the previous one is still running (a slow local model), the interval is skipped.
 *   `llm_temperature` (float, default: `0.5`): Creativity/randomness of LLM response (0.0-1.0).
 *   `llm_max_tokens` (int, default: `100`): Maximum length of LLM's response.
 *   `sonar_topic` (string, default: `/sonar_front/range`): The ROS2 topic from which to read sonar data.

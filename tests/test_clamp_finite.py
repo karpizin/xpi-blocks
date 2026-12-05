@@ -1,5 +1,6 @@
 """clamp_finite and the nodes that feed it to hardware: NaN / inf never reach an output."""
 import math
+import importlib
 import sys
 import types
 
@@ -7,6 +8,7 @@ import pytest
 from std_msgs.msg import Float32
 
 from xpi_commons.numeric import clamp_finite, finite_or_none
+from xpi_commons.actuator import started  # noqa: E402
 
 NAN, INF = float('nan'), float('inf')
 
@@ -101,11 +103,13 @@ class _FakeServo:
 def esc(ros, monkeypatch):
     monkeypatch.setitem(sys.modules, 'gpiozero', types.SimpleNamespace(Servo=_FakeServo))
     monkeypatch.delitem(sys.modules, 'xpi_actuators.esc_driver_node', raising=False)
-    from xpi_actuators import esc_driver_node as mod
+    # import_module, not 'from xpi_actuators import ...': that returns the module another test
+    # left as an attribute of the package, bound to the real gpiozero
+    mod = importlib.import_module('xpi_actuators.esc_driver_node')
 
     def make(**params):
         ros.OVERRIDES.update(**params)
-        return mod, mod.ESCDriverNode()
+        return mod, started(mod.ESCDriverNode())
     return make
 
 

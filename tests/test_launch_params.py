@@ -57,12 +57,20 @@ def _cpp_executables():
 ENTRY_POINTS = {**_entry_points(), **_cpp_executables()}
 
 
+BASE_CLASSES = {
+    'xpi_commons.actuator': os.path.join(SRC, 'xpi_commons', 'xpi_commons', 'actuator.py'),
+}
+
+
 def _declared(module_path):
     if isinstance(module_path, list):  # C++ sources
         source = ''.join(open(f).read() for f in module_path)
         return set(re.findall(r'declare_\w+\(\s*\*this,\s*"([\w\.]+)"', source))
     source = open(module_path).read()
     names = set(re.findall(r"declare_parameter\(\s*['\"]([\w\.]+)['\"]", source))
+    for base_module, base_path in BASE_CLASSES.items():   # parameters a base class declares
+        if base_module in source:
+            names |= _declared(base_path)
     if 'declare_llm_parameters' in source:
         from xpi_llm.llm_params import LLM_PARAMETERS
         names |= set(LLM_PARAMETERS)
