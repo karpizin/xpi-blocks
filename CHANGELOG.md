@@ -31,6 +31,39 @@
 - Tests: `rclpy.lifecycle` in the rclpy stub (Humble's state machine: an exception in a
   transition is ERROR and runs `on_error`, an impossible transition raises).
 
+- **xpi_doctor** (`ros2 run xpi_tools xpi_doctor`): checks the computer (I2C / SPI / GPIO / UART
+  device nodes, `config.txt`, the serial console, permissions, ROS 2, Python modules), scans I2C
+  buses, serial ports and 1-Wire, and names the block to start for each device. I2C chips are told
+  apart by their ID registers from a knowledge base of about 60 chips (blocks and the usual
+  look-alikes); serial devices by their frames with a correct checksum (NMEA, UBX, RTCM 3, LD19,
+  Benewake, Plantower, HLK radars, CRSF, SBUS, Meshtastic, micro-ROS, AT modems) and the USB
+  adapter. `--ai <client>` adds an LLM step for what the rules cannot decide: it reasons over the
+  evidence, may ask for more register reads and answers with a device, a block of this repository
+  and its confidence. `identify` works without the hardware, from register values or bytes.
+  Nothing writes data to a device; addresses where a chip acts on any write (PCF8574, MCP4725,
+  TCA9548A, HT16K33) get plain reads only unless `--deep`; serial ports are only listened to.
+
+- **LM75A: temperatures below 0 C were published as +100 to +128 C** (the sign of the 9-bit value
+  was removed with 256 instead of 512: -10 C came out as +118 C). The register is now decoded as
+  the datasheet's 11-bit two's complement value, 0.125 C steps on the LM75A (0.5 C before; the
+  older 9-bit LM75 reads the same as before). Tested against the datasheet's example codes.
+
+- **HDC1080 rewritten after the datasheet.** Each reading wrote the register pointer again
+  (`read_i2c_block_data`), which restarts the conversion, and the chip does not acknowledge reads
+  while converting: the node most likely never read a value. It now triggers once and reads the
+  4 bytes with a plain I2C read. The configuration register is written as 16 bits, the chip IDs
+  are checked at start (another chip at 0x40 is refused). Without its bus it published 22.5 C and
+  45 % as if measured; now it stops with an error, like every node (`mock_hardware:=true` for
+  simulated data). New parameters `mock_hardware`, `frame_id`.
+- **IP5306 made data up:** without its chip it published 0 % (an empty battery), with it the raw
+  register (`0xC0` became 192 %), and always a fixed 3.7 V. The level is now the chip's four LED
+  steps (1.0 / 0.75 / 0.5 / 0.25 / 0.0), the voltage NaN (not reported), a missing chip stops the
+  node, a read error publishes nothing. New parameter `mock_hardware`.
+- `test_no_silent_mock` covered only nodes with a `mock_hardware` parameter, which is how HDC1080
+  and IP5306 got past it. It now covers every node that opens an I2C bus, a serial port, SPI or
+  GPIO itself (88 nodes instead of 74), blocks `smbus2.SMBus` as well as the shared helper, and does not count
+  `/diagnostics` (the report of the missing device) as data.
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every
