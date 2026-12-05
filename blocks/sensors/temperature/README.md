@@ -74,7 +74,7 @@ You must enable the 1-Wire interface on your Raspberry Pi.
 
 # LM75A Digital Temperature Sensor
 
-This block provides a ROS2 driver for the LM75A, a simple digital temperature sensor with a thermostat function, communicating via I2C. It publishes `sensor_msgs/Temperature` messages.
+This block provides a ROS2 driver for the LM75A, a simple digital temperature sensor with a thermostat function, communicating via I2C. It publishes `sensor_msgs/Temperature` messages, -55 to +125 C in 0.125 C steps (the older 9-bit LM75 gives 0.5 C steps with the same driver).
 
 ## 📦 Bill of Materials
 *   Raspberry Pi

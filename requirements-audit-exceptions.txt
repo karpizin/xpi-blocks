@@ -1,0 +1,28 @@
+# Known vulnerabilities accepted in the Python locks, checked by scripts/audit-python-deps.py.
+#
+# One line per pinned package: NAME==VERSION, then why it cannot be upgraded and why the
+# exposure is low. An exception covers that exact version only: when the lock moves to
+# another version the line stops applying (and the check reports it as stale), so any
+# vulnerability in a package that is not listed here fails CI.
+#
+# The image is ROS 2 Humble on Ubuntu 22.04, which is Python 3.10. Re-check these when a
+# fixed release supports Python 3.10 or when the project moves to a newer ROS 2.
+
+# Fixed in 13.0.0, which needs Python >= 3.11. Pillow decodes images for the displays
+# (luma), camera frames and LLM vision inputs: local data, not files from untrusted sources.
+pillow==12.3.0
+
+# Fixed in 4.2.1, which needs Python >= 3.11. Lock races in shared and Windows directories;
+# used by huggingface-hub for its local model cache.
+filelock==4.1.0
+
+# Fixed in 83/84; colcon-core (ROS 2 Humble's build tool, newest release too) requires
+# setuptools < 80. The issues are in building source distributions and installing packages,
+# not at run time.
+setuptools==79.0.1
+
+# Fixed in 5.29.6 / 6.33.5; mediapipe (<= 0.10.18 for Python 3.10 on arm64) requires
+# protobuf < 5. A denial of service when parsing hostile protobuf messages: mediapipe and
+# onnxruntime parse their own model files, but meshtastic parses packets received over the
+# mesh radio, so a hostile packet could crash the Meshtastic bridge node (no code execution).
+protobuf==4.25.9

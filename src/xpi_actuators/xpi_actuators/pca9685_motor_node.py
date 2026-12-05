@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-from rclpy.node import Node
 from std_msgs.msg import Float32
 from xpi_commons.i2c_helper import get_smbus
 import time
 
 from xpi_actuators.motor_safety import DEFAULT_CMD_TIMEOUT_S, CommandWatchdog, sanitize_speed
+from xpi_commons.actuator import ActuatorNode
+from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
 
-class PCA9685MotorNode(Node):
+class PCA9685MotorNode(ActuatorNode):
     """
     ROS2 Node for controlling DC motors via PCA9685 I2C PWM Driver.
     Commonly used in Waveshare Motor Driver HAT and similar.
     Each motor uses 3 channels on PCA9685: 1 for PWM, 2 for Direction (IN1/IN2).
+
+    A lifecycle node (xpi_commons.actuator): configure opens the bus, sets the PWM frequency
+    and stops both motors, activate accepts commands, deactivate stops both motors.
     """
     # PCA9685 Registers
     MODE1 = 0x00
@@ -46,9 +50,7 @@ class PCA9685MotorNode(Node):
         self.freq = self.get_parameter('pwm_frequency').value
         self.mock_mode = self.get_parameter('mock_hardware').value
 
-        # 3. Init I2C and PCA9685
-        self.bus = get_smbus(self.bus_id, mock=self.mock_mode)
-        self._init_pca9685()
+        self.bus = None
 
         # Dead-man switch: publishers must stream commands; a silent channel is stopped.
         self.max_speed = sanitize_speed(self.get_parameter('max_speed').value)
@@ -66,7 +68,29 @@ class PCA9685MotorNode(Node):
         self.create_subscription(Float32, '~/motor_a/cmd_speed', self.motor_a_callback, 10)
         self.create_subscription(Float32, '~/motor_b/cmd_speed', self.motor_b_callback, 10)
 
+    # ---- lifecycle hooks ----
+
+    def open_hardware(self):
+        self.bus = get_smbus(self.bus_id, mock=self.mock_mode)
+        self._init_pca9685()
         self.get_logger().info(f'PCA9685 Motor Driver initialized at 0x{self.address:02X}')
+
+    def stop_outputs(self):
+        for channel, stop in self._stop_channel.items():
+            stop()
+            self.watchdog.feed(channel, 0.0)
+
+    def close_hardware(self):
+        if self.bus is None:
+            return
+        try:
+            for ch in range(16):        # every output off, as the HAT had it before the node
+                self._set_pwm(ch, 0, 4096)
+        finally:
+            close = getattr(self.bus, 'close', None)
+            if close is not None:
+                close()
+            self.bus = None
 
     def _init_pca9685(self):
         if self.mock_mode:
@@ -81,10 +105,10 @@ class PCA9685MotorNode(Node):
             time.sleep(0.005)
             self.bus.write_byte_data(self.address, self.MODE1, old_mode | 0xA0)
         except Exception as e:
-            self.get_logger().error(f'Failed to init PCA9685: {e}')
+            hardware_unavailable(self, f'PCA9685 at 0x{self.address:02X} on I2C bus {self.bus_id}', e)
 
     def _set_pwm(self, channel, on, off):
-        if self.mock_mode:
+        if self.mock_mode or self.bus is None:
             return
         reg_base = self.LED0_ON_L + (4 * channel)
         # One transaction (MODE1 auto-increment is on): the output never sees a
@@ -120,26 +144,27 @@ class PCA9685MotorNode(Node):
         )
 
     def motor_a_callback(self, msg):
+        if not self.accept_command():
+            return
         speed = sanitize_speed(msg.data, self.max_speed)
         self.watchdog.feed('motor_a', speed)
         self._drive('motor_a', speed)
 
     def motor_b_callback(self, msg):
+        if not self.accept_command():
+            return
         speed = sanitize_speed(msg.data, self.max_speed)
         self.watchdog.feed('motor_b', speed)
         self._drive('motor_b', speed)
 
     def _watchdog_tick(self):
+        if not self.active:
+            return
         for channel in self.watchdog.expired():
             self.get_logger().warn(
                 f'PCA9685 Motor: no command on {channel} for {self.watchdog.timeout:.2f} s, stopping motor.')
             self._stop_channel[channel]()
 
-    def destroy_node(self):
-        # Stop all motors
-        for ch in range(16):
-            self._set_pwm(ch, 0, 4096)
-        super().destroy_node()
 
 def main(args=None):
     return run_node(PCA9685MotorNode, args)
