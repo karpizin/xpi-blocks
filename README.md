@@ -21,6 +21,9 @@
 *   **Safe Motion by Default**: every velocity source (RC, gamepad, web, BLE, gestures, LLM agent)
     goes through [`cmd_vel_mux`](blocks/actuators/cmd_vel_mux/README.md) with priorities and a
     latched emergency stop (topic or GPIO button); the drive nodes listen only to its output.
+    Motor, ESC and servo drivers are lifecycle nodes ([guide](docs/ACTUATOR_LIFECYCLE.md)):
+    hardware opened with every output stopped, commands only while active, a guaranteed stop on
+    deactivate.
 *   **Sensor Health and Alerts** ([guide](docs/SENSOR_DIAGNOSTICS.md)): every sensor node reports
     OK / WARN / ERROR on `/diagnostics` (`rqt_robot_monitor`, and the MCP server tells the model),
     and any of its values can drive a Bool alert with hysteresis (`alert_source`, `alert_above`).

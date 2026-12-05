@@ -231,6 +231,8 @@ def test_actuator_survives_bad_input(ros, module_name, config):
         ros.LOG.clear()
         try:
             node = cls()
+            if hasattr(node, 'xpi_autostart'):   # lifecycle actuator: active, as run_node makes it
+                node.xpi_autostart()
         except BaseException as e:  # noqa: BLE001
             _skip_or_fail(e, f'{cls.__name__}() failed')
         for sub in list(node.subscriptions_):
