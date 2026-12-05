@@ -35,6 +35,14 @@ We adopt a **Tiered Node Architecture** to cater to different complexity levels:
     *   Inherit from `rclpy.lifecycle.NodeLifecycle`.
     *   Focus: Deterministic state management and safety (e.g., stopping motors on node deactivation).
 
+*   **Restart after a crash:** every node in a launch file is started with `**RESPAWN`
+    (`respawn`, default `true`, and a 3 s `respawn_delay`): a node that exits (an exception, a
+    lost device) comes back by itself. Safety does not depend on it (motor watchdogs stop the
+    motors as soon as commands stop), but the function does. A node whose hardware is missing
+    is retried every 3 s with its FATAL line, so a device plugged in later is picked up;
+    `respawn:=false` gives the old behaviour (stays stopped). rviz2 is not restarted.
+    `tests/test_launch_respawn.py` checks every launch file.
+
 ## 3. Configuration & Parameters
 *   **No Hardcoding:** All GPIO pins, I2C addresses, and update frequencies must be declared as ROS Parameters.
 *   **Parameter Descriptors:** All parameters must have a description, type, and valid range (min/max) defined in the code.

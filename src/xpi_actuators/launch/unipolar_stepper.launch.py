@@ -5,8 +5,15 @@ from launch_ros.actions import Node
 
 # The node is C++ (package xpi_realtime): steps from a real-time thread with a speed ramp.
 
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
+
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         DeclareLaunchArgument(
             'in1_pin',
             default_value='17',
@@ -53,7 +60,7 @@ def generate_launch_description():
             description='Run in mock mode without real stepper motor'
         ),
         
-        Node(
+        Node(**RESPAWN,
             package='xpi_realtime',
             executable='unipolar_stepper_node',
             name='unipolar_stepper_driver',

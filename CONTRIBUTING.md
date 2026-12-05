@@ -37,6 +37,8 @@ We recommend using [Conventional Commits](https://www.conventionalcommits.org/):
     `xpi_commons.sensor_node.SensorNode` (docs/SENSOR_DIAGNOSTICS.md).
 *   Anything that moves the robot publishes `geometry_msgs/Twist` on its own `cmd_vel/<name>`
     input of `cmd_vel_mux`, never straight to a motor driver.
+*   Launch files: every `Node(...)` gets `**RESPAWN` and the `respawn` launch argument (copy
+    both from any launch file; `tests/test_launch_respawn.py` checks it).
 *   Serial devices: open the port with `xpi_commons.serial_port.ReconnectingSerial` (same
     interface as `serial.Serial`), so the node survives the USB adapter being replugged.
 *   Timing-critical GPIO (pulse trains, bit-banging, edge counting) belongs in `src/xpi_realtime` (C++).

@@ -13,10 +13,16 @@ from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
 
 def generate_launch_description():
     arg = LaunchConfiguration
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         DeclareLaunchArgument('wheel_separation', default_value='0.15', description='m between the wheels'),
         DeclareLaunchArgument('max_wheel_speed', default_value='0.5', description='m/s of a wheel at full duty'),
         DeclareLaunchArgument('estop_gpio', default_value='-1',
@@ -27,16 +33,16 @@ def generate_launch_description():
                               description='activate the motor driver at start; false: ros2 lifecycle set '
                                           '/tb6612_driver_node configure / activate'),
 
-        Node(package='xpi_actuators', executable='tb6612_driver_node', name='tb6612_driver_node',
+        Node(**RESPAWN, package='xpi_actuators', executable='tb6612_driver_node', name='tb6612_driver_node',
              output='screen', parameters=[{'mock_hardware': arg('mock_hardware'),
                                            'autostart': arg('autostart')}]),
-        Node(package='xpi_actuators', executable='diff_drive_node', name='diff_drive_node',
+        Node(**RESPAWN, package='xpi_actuators', executable='diff_drive_node', name='diff_drive_node',
              output='screen',
              parameters=[{'wheel_separation': arg('wheel_separation'),
                           'max_wheel_speed': arg('max_wheel_speed')}]),
-        Node(package='xpi_actuators', executable='cmd_vel_mux_node', name='cmd_vel_mux_node',
+        Node(**RESPAWN, package='xpi_actuators', executable='cmd_vel_mux_node', name='cmd_vel_mux_node',
              output='screen',
              parameters=[{'estop_gpio': arg('estop_gpio'), 'mock_hardware': arg('mock_hardware')}]),
-        Node(package='xpi_inputs', executable='web_joystick_node', name='web_joy',
+        Node(**RESPAWN, package='xpi_inputs', executable='web_joystick_node', name='web_joy',
              output='screen', condition=IfCondition(arg('web'))),
     ])
