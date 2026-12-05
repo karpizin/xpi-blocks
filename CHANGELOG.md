@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **Lifecycle actuators** ([guide](docs/ACTUATOR_LIFECYCLE.md)): `tb6612_driver_node`,
+  `l298_driver_node`, `vnh2sp30_node`, `pca9685_motor_node`, `esc_driver`, `pca9685_node` and
+  `direct_servo_node` are ROS 2 managed nodes on a shared base, `xpi_commons.actuator.ActuatorNode`.
+  `configure` opens the hardware with every output stopped and disabled, `activate` enables it
+  and accepts commands, `deactivate` stops and disables before anything else (a failing stop is
+  an error, and the error handling stops, disables and closes again), `cleanup` / `shutdown`
+  close it. Commands while not active are dropped with one warning. `autostart` (default true)
+  configures and activates at start, so launch files and `ros2 run` work as before;
+  `autostart:=false` waits for `ros2 lifecycle set` or a lifecycle manager. Launch files take
+  `autostart`.
+  - Changes you may notice: TB6612 STBY and VNH2SP30 EN go high on activate (were high from the
+    start); `pca9685_node` turns every channel off when configured and when deactivated or
+    stopped (servos go limp; `hold_on_deactivate:=true` keeps them in place when deactivated;
+    the chip used to keep its pulses after the node exited); `direct_servo_node` moves to
+    `initial_value` on activate; `pca9685_node`, `pca9685_motor_node` and `esc_driver` stop at
+    start when their hardware is missing (they used to log an error and run without it).
+- A node whose hardware error was not logged (`get_smbus` raises without logging) no longer exits
+  with code 1 in silence: `run_node` logs it.
+- Tests: `rclpy.lifecycle` in the rclpy stub (Humble's state machine: an exception in a
+  transition is ERROR and runs `on_error`, an impossible transition raises).
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every

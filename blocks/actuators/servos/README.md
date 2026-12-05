@@ -67,6 +67,14 @@ Use the PCA9685 to control the brightness of up to 16 LEDs.
         *   0.10 (10%) ≈ 2ms pulse (+90°)
         *   *Note:* These values vary by servo model!
 
+### Lifecycle
+A lifecycle node: `configure` sets the frequency with **every channel off** (the chip keeps its
+last pulses after the node exits, so a restart used to resume them), `deactivate` turns every
+channel off (servos go limp, an ESC on a channel loses its signal) unless
+`hold_on_deactivate:=true` keeps the pulses for an arm under load; `cleanup` and shutdown turn
+them off in any case. A missing board now stops the node at start. `autostart` (default `true`).
+Details: [Actuator Lifecycle](../../../docs/ACTUATOR_LIFECYCLE.md).
+
 ## ✅ Verification
 
 ### Move Servo (Channel 0) to center:

@@ -11,6 +11,8 @@ It replaces the init / spin / destroy / shutdown boilerplate and gets the edge c
   parameters are invalid (ValueError; a parameter of the wrong type, e.g. ``rate:=7`` for a
   float, or rejected by a parameter range; plus ``config_errors``) exits with code 1 and one fatal
   log line instead of a traceback;
+* a lifecycle actuator (xpi_commons.actuator.ActuatorNode) is configured and activated right
+  after it is created (unless autostart:=false), with the same exit code 1 when that fails;
 * ``cleanup(node)`` (close a port, stop a stream) runs before the node is destroyed, also when
   spin ended with an error, and a failing cleanup does not keep the node from shutting down;
 * ``rclpy.try_shutdown()``: no "rcl_shutdown already called" error after a signal;
@@ -49,9 +51,14 @@ def run_node(node_cls, args=None, *, cleanup=None, config_errors=(), node_kwargs
         rclpy.init(args=args)
         try:
             node = node_cls(**(node_kwargs or {}))
+            start = getattr(node, 'xpi_autostart', None)     # ActuatorNode: configure + activate
+            if start is not None:
+                start()
         except HardwareUnavailableError as e:
             last_error = e
-            return 1                                    # the node has logged the reason
+            if not e.logged:                            # e.g. from get_smbus: say why once
+                rclpy.logging.get_logger(_logger_name(node_cls, node_kwargs)).fatal(str(e))
+            return 1
         except (ValueError, *_PARAMETER_ERRORS, *config_errors) as e:
             last_error = e
             rclpy.logging.get_logger(_logger_name(node_cls, node_kwargs)).fatal(f'invalid configuration: {e}')

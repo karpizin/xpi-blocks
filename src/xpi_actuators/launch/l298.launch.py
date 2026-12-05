@@ -22,6 +22,8 @@ def generate_launch_description():
             default_value='false',
             description='Run in mock mode without real L298 driver'
         ),
+        DeclareLaunchArgument('autostart', default_value='true',
+                              description='configure and activate at start; false: wait for a lifecycle manager'),
 
         # Stepper Parameters
         DeclareLaunchArgument(
@@ -141,6 +143,7 @@ def generate_launch_description():
                 'motor_b_in2_pin': LaunchConfiguration('motor_b_in2_pin'),
                 'motor_b_pwm_pin': LaunchConfiguration('motor_b_pwm_pin'),
                 'dc_pwm_frequency': LaunchConfiguration('dc_pwm_frequency'),
+                'autostart': LaunchConfiguration('autostart'),
             }],
             output='screen'
         )
