@@ -53,6 +53,18 @@ Connect the Servo directly to the Pi headers:
 *   `max_pulse` (float, default: `0.002`): Max pulse width (2ms).
 *   `initial_value` (float, default: `0.0`): Startup position.
 *   `mock_hardware` (bool, default: `false`): simulated GPIO.
+*   `cmd_timeout` (float, default: `0.0` = off): seconds without a command before the servo goes
+    to `failsafe_value`. Set it when the pin drives an ESC or a continuous-rotation servo.
+*   `failsafe_value` (float, default: `NaN`): position on timeout; `NaN` releases the servo (no
+    pulses: most ESCs stop). For an ESC that needs a neutral pulse, e.g. `0.0`.
+
+### Command watchdog
+```bash
+ros2 launch xpi_actuators direct_servo.launch.py pin:=18 cmd_timeout:=0.5 failsafe_value:=0.0
+```
+The watchdog starts with the first command and does nothing while the servo already is at the
+failsafe state. On `deactivate` a watched servo goes to the failsafe state even with
+`hold_on_deactivate:=true`.
 
 ### Lifecycle
 A lifecycle node: `configure` claims the pin without pulses (the servo does not jump),

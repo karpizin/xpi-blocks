@@ -15,6 +15,11 @@ def generate_launch_description():
                               description='configure and activate at start; false: wait for a lifecycle manager'),
         DeclareLaunchArgument('hold_on_deactivate', default_value='false',
                               description='keep the position when deactivated'),
+        DeclareLaunchArgument('cmd_timeout', default_value='0.0',
+                              description='s without a command before the servo goes to failsafe_value '
+                                          '(0 = off; set it for an ESC)'),
+        DeclareLaunchArgument('failsafe_value', default_value='.nan',
+                              description='position on timeout, e.g. 0.0; .nan = release (no pulses)'),
         Node(package='xpi_actuators', executable='direct_servo_node', name='direct_servo',
              output='screen',
              parameters=[{'pin': LaunchConfiguration('pin'),
@@ -22,5 +27,7 @@ def generate_launch_description():
                           'max_pulse': LaunchConfiguration('max_pulse'),
                           'mock_hardware': LaunchConfiguration('mock_hardware'),
                           'autostart': LaunchConfiguration('autostart'),
-                          'hold_on_deactivate': LaunchConfiguration('hold_on_deactivate')}]),
+                          'hold_on_deactivate': LaunchConfiguration('hold_on_deactivate'),
+                          'cmd_timeout': LaunchConfiguration('cmd_timeout'),
+                          'failsafe_value': LaunchConfiguration('failsafe_value')}]),
     ])

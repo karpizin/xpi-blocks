@@ -20,6 +20,9 @@
     start when their hardware is missing (they used to log an error and run without it).
 - A node whose hardware error was not logged (`get_smbus` raises without logging) no longer exits
   with code 1 in silence: `run_node` logs it.
+- **Direct GPIO servo command watchdog**: `cmd_timeout` (default 0 = off) and `failsafe_value`
+  (default NaN = release, no pulses): an ESC on a GPIO pin stops when its commands stop; also on
+  deactivate with `hold_on_deactivate`. Launch arguments.
 - Tests: `rclpy.lifecycle` in the rclpy stub (Humble's state machine: an exception in a
   transition is ERROR and runs `on_error`, an impossible transition raises).
 
