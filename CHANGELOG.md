@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+- **Sonar trend / pattern analyzers**: one LLM request at a time. Every analysis interval (5 s,
+  10 s) started a new request thread without waiting for the previous one; with a slow local
+  model and the 120 s LLM timeout that was up to 24 requests at once. An interval is now skipped
+  while a request is running.
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every
