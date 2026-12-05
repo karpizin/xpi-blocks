@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **HDC1080 rewritten after the datasheet.** Each reading wrote the register pointer again
+  (`read_i2c_block_data`), which restarts the conversion, and the chip does not acknowledge reads
+  while converting: the node most likely never read a value. It now triggers once and reads the
+  4 bytes with a plain I2C read. The configuration register is written as 16 bits, the chip IDs
+  are checked at start (another chip at 0x40 is refused). Without its bus it published 22.5 C and
+  45 % as if measured; now it stops with an error, like every node (`mock_hardware:=true` for
+  simulated data). New parameters `mock_hardware`, `frame_id`.
+- **IP5306 made data up:** without its chip it published 0 % (an empty battery), with it the raw
+  register (`0xC0` became 192 %), and always a fixed 3.7 V. The level is now the chip's four LED
+  steps (1.0 / 0.75 / 0.5 / 0.25 / 0.0), the voltage NaN (not reported), a missing chip stops the
+  node, a read error publishes nothing. New parameter `mock_hardware`.
+- `test_no_silent_mock` covered only nodes with a `mock_hardware` parameter, which is how HDC1080
+  and IP5306 got past it. It now covers every node that opens an I2C bus, a serial port, SPI or
+  GPIO itself (88 nodes instead of 74), blocks `smbus2.SMBus` as well as the shared helper, and does not count
+  `/diagnostics` (the report of the missing device) as data.
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every
