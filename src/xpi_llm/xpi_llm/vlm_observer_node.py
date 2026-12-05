@@ -61,7 +61,7 @@ class VLMObserverNode(Node):
         # State
         self.latest_image = None
         self.lock = threading.Lock()
-        self.is_processing = False
+        self.request_lock = threading.Lock()   # one VLM request at a time
 
         # Timer for periodic analysis
         if self.interval > 0:
@@ -84,23 +84,36 @@ class VLMObserverNode(Node):
         """Handle periodic analysis."""
         self._request_analysis(self.default_prompt)
 
+    @property
+    def is_processing(self):
+        return self.request_lock.locked()
+
     def _request_analysis(self, prompt):
-        if self.is_processing:
-            self.get_logger().warn("Skipping analysis: Previous request still processing.")
+        with self.lock:
+            image_msg = self.latest_image
+        if image_msg is None:
+            self.get_logger().debug("No image received yet.")
             return
 
-        image_msg = None
-        with self.lock:
-            if self.latest_image:
-                image_msg = self.latest_image
-        
-        if image_msg:
-            threading.Thread(target=self.process_image, args=(image_msg, prompt)).start()
-        else:
-            self.get_logger().debug("No image received yet.")
+        # Taken here, before the thread starts: a timer tick and a manual trigger right after
+        # each other used to start two VLM requests (the flag was set inside the thread).
+        if not self.request_lock.acquire(blocking=False):
+            self.get_logger().warning("Skipping analysis: Previous request still processing.",
+                                      throttle_duration_sec=10.0)
+            return
+        try:
+            threading.Thread(target=self._run_request, args=(image_msg, prompt), daemon=True).start()
+        except BaseException:
+            self.request_lock.release()
+            raise
+
+    def _run_request(self, msg, prompt):
+        try:
+            self.process_image(msg, prompt)
+        finally:
+            self.request_lock.release()
 
     def process_image(self, msg, prompt):
-        self.is_processing = True
         try:
             # Convert and compress
             cv_image = self.bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
@@ -124,8 +137,6 @@ class VLMObserverNode(Node):
 
         except Exception as e:
             self.get_logger().error(f"Error during VLM processing: {e}")
-        finally:
-            self.is_processing = False
 
 def main(args=None):
     return run_node(VLMObserverNode, args)

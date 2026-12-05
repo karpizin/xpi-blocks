@@ -2,6 +2,7 @@
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
 from std_msgs.msg import ColorRGBA, Float32
+from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 import time
 from xpi_commons.run import run_node
@@ -63,10 +64,10 @@ class TCS34725Node(SensorNode):
             self.check_id()
             self.configure_sensor()
             self.get_logger().info(f"TCS34725 initialized on bus {self.i2c_bus_id} at address {hex(self.i2c_address)}")
-        except Exception as e:
-            self.get_logger().error(f"Failed to initialize TCS34725: {e}")
-            self.destroy_node()
-            return
+        except Exception as e:  # noqa: BLE001 - no bus, no chip, another chip: stop
+            if getattr(self, 'bus', None) is not None:
+                self.bus.close()
+            hardware_unavailable(self, f'TCS34725 at 0x{self.i2c_address:02X} on I2C bus {self.i2c_bus_id}', e)
 
         # Publishers
         self.pub_lux = self.create_publisher(Illuminance, '~/illuminance', 10)

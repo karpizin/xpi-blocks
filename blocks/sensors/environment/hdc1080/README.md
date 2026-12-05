@@ -28,3 +28,10 @@ ros2 run xpi_sensors hdc1080_node --ros-args -p i2c_address:=0x40
 *   `i2c_bus` (int, default: `1`): I2C bus number.
 *   `i2c_address` (int, default: `0x40`): Device address.
 *   `update_rate` (float, default: `1.0`): Polling frequency in Hz.
+*   `frame_id` (string, default: `hdc1080_link`): Frame of both messages.
+*   `mock_hardware` (bool, default: `false`): Simulated readings without the chip.
+
+At start the node checks the chip's IDs (manufacturer 0x5449, device 0x1050): another chip at
+0x40 (HTU21D, INA219, PCA9685) or none stops the node with an error instead of publishing.
+Each reading triggers one conversion (temperature, then humidity, 14 bits) and reads the result
+without writing the register pointer again: a pointer write would restart the conversion.

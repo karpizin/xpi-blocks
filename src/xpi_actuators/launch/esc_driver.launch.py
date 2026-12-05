@@ -17,6 +17,8 @@ def generate_launch_description():
         DeclareLaunchArgument('max_pulse', default_value='0.002', description='Max pulse width (s)'),
         DeclareLaunchArgument('stop_value', default_value='-1.0', description='Value to send on stop (-1.0 for uni, 0.0 for bi)'),
         DeclareLaunchArgument('timeout', default_value='0.5', description='Safety timeout (s)'),
+        DeclareLaunchArgument('autostart', default_value='true',
+                              description='configure and activate at start; false: wait for a lifecycle manager'),
 
         Node(**RESPAWN,
             package='xpi_actuators',
@@ -27,7 +29,8 @@ def generate_launch_description():
                 'min_pulse': LaunchConfiguration('min_pulse'),
                 'max_pulse': LaunchConfiguration('max_pulse'),
                 'stop_value': LaunchConfiguration('stop_value'),
-                'timeout': LaunchConfiguration('timeout')
+                'timeout': LaunchConfiguration('timeout'),
+                'autostart': LaunchConfiguration('autostart'),
             }],
             output='screen'
         )

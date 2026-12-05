@@ -127,6 +127,9 @@ def _third_party_api(exc):
 def _is_bug(exc):
     if _missing_dependency(exc) or _third_party_api(exc):
         return False
+    if type(exc).__name__ == 'HardwareUnavailableError' and isinstance(exc.__cause__, OSError):
+        # the node stops on purpose because the OS has no such port / bus: environment
+        return False
     if isinstance(exc, ModuleNotFoundError):
         # a missing xpi module, or a ROS module that does not exist upstream, is a bug;
         # a missing third-party library is an environment problem

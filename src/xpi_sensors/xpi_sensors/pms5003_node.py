@@ -19,6 +19,7 @@ from std_msgs.msg import Bool, Float32, Float32MultiArray
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.sensor_node import SensorNode
 from xpi_commons.run import run_node
+from xpi_commons.serial_port import ReconnectingSerial
 
 HEADER = b'\x42\x4d'
 FRAME_LEN = 32
@@ -129,9 +130,10 @@ class PMS5003Node(SensorNode):
             self.serial = _SimulatedPort()
         else:
             try:
-                import serial
-                self.serial = serial.Serial(port=port_name, baudrate=int(self.get_parameter('baudrate').value),
-                                            timeout=0)
+                # reopens the port after a USB adapter is unplugged
+                self.serial = ReconnectingSerial(port_name, int(self.get_parameter('baudrate').value),
+                                                 timeout=0, logger=self.get_logger(),
+                                                 on_reconnect=lambda _port: self._restore_power_state())
             except Exception as e:  # noqa: BLE001 - no pyserial, no port
                 hardware_unavailable(self, f'PMS5003 on {port_name}', e)
         self.parser = PmsParser()
@@ -152,6 +154,13 @@ class PMS5003Node(SensorNode):
     # --- sensor commands ---------------------------------------------------------------------
     def _send_wake(self):
         self.serial.write(command(CMD_SLEEP, 1))
+
+    def _restore_power_state(self):
+        """A replugged sensor starts awake: put it back to sleep if the duty cycle is resting."""
+        if self.interval and self.state == 'sleep':
+            self._send_sleep()
+        else:
+            self._send_wake()
 
     def _send_sleep(self):
         self.serial.write(command(CMD_SLEEP, 0))

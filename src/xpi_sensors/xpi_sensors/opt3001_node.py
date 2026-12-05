@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from xpi_commons.sensor_node import SensorNode
 from sensor_msgs.msg import Illuminance
+from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_commons.run import run_node
 
@@ -38,10 +39,10 @@ class OPT3001Node(SensorNode):
             self.bus = get_smbus(self.i2c_bus_id)
             self.configure_sensor()
             self.get_logger().info(f"OPT3001 initialized on bus {self.i2c_bus_id} at address {hex(self.i2c_address)}")
-        except Exception as e:
-            self.get_logger().error(f"Failed to initialize OPT3001: {e}")
-            self.destroy_node()
-            return
+        except Exception as e:  # noqa: BLE001 - no bus, no chip, another chip: stop
+            if getattr(self, 'bus', None) is not None:
+                self.bus.close()
+            hardware_unavailable(self, f'OPT3001 at 0x{self.i2c_address:02X} on I2C bus {self.i2c_bus_id}', e)
 
         # Publishers
         self.pub_lux = self.create_publisher(Illuminance, '~/illuminance', 10)

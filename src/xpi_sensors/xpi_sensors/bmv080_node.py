@@ -13,6 +13,7 @@ from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.i2c_helper import get_smbus
 from xpi_sensors import bmv080_gravity as bmv
 from xpi_commons.run import run_node
+from xpi_commons.serial_port import ReconnectingSerial
 
 
 class _SimulatedModule:
@@ -82,9 +83,10 @@ class BMV080Node(SensorNode):
             elif interface == 'i2c':
                 transport = bmv.I2CTransport(get_smbus(bus_id), address)
             else:
-                import serial
-                self.port = serial.Serial(port, int(self.get_parameter('baudrate').value),
-                                          timeout=0.5)
+                # reopens the port after a USB adapter is unplugged; the module is set up again
+                self.port = ReconnectingSerial(port, int(self.get_parameter('baudrate').value),
+                                               timeout=0.5, logger=self.get_logger(),
+                                               on_reconnect=lambda _port: self._setup_sensor())
                 transport = bmv.ModbusTransport(self.port,
                                                 int(self.get_parameter('modbus_address').value))
             self.sensor = bmv.BMV080Gravity(transport)
@@ -92,14 +94,7 @@ class BMV080Node(SensorNode):
             if version != bmv.REG_MAP_VERSION:
                 self.get_logger().warning(f'BMV080 module register map v{version}, this driver was '
                                           f'written for v{bmv.REG_MAP_VERSION}')
-            self.sensor.configure(
-                mode=self.get_parameter('mode').value,
-                algorithm=self.get_parameter('algorithm').value,
-                integration_time=float(self.get_parameter('integration_time').value),
-                duty_period=int(self.get_parameter('duty_period').value),
-                obstruction_detection=bool(self.get_parameter('obstruction_detection').value),
-                vibration_filtering=bool(self.get_parameter('vibration_filtering').value))
-            self.sensor.start()
+            self._setup_sensor()
         except ValueError:
             raise
         except Exception as e:      # noqa: BLE001 - no bus/port, no answer, module error
@@ -114,6 +109,17 @@ class BMV080Node(SensorNode):
         self.create_timer(1.0 / rate, self.timer_callback)
         self.get_logger().info(f'{where}: {self.get_parameter("mode").value}, '
                                f'{self.get_parameter("algorithm").value}{" (MOCK)" if mock else ""}')
+
+    def _setup_sensor(self):
+        """Measurement settings and start: at start and after the module was unplugged."""
+        self.sensor.configure(
+            mode=self.get_parameter('mode').value,
+            algorithm=self.get_parameter('algorithm').value,
+            integration_time=float(self.get_parameter('integration_time').value),
+            duty_period=int(self.get_parameter('duty_period').value),
+            obstruction_detection=bool(self.get_parameter('obstruction_detection').value),
+            vibration_filtering=bool(self.get_parameter('vibration_filtering').value))
+        self.sensor.start()
 
     def timer_callback(self):
         try:

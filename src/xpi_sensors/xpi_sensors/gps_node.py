@@ -17,6 +17,7 @@ from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors.gnss import GnssState
+from xpi_commons.serial_port import ReconnectingSerial
 
 T = pynmea2.types.talker
 SERVICE_BITS = {'GPS': NavSatStatus.SERVICE_GPS, 'GLONASS': NavSatStatus.SERVICE_GLONASS,
@@ -96,8 +97,8 @@ class GPSNode(SensorNode):
             self.ser = SimulatedReceiver()
         else:
             try:
-                import serial
-                self.ser = serial.Serial(port, baud, timeout=0)
+                # reopens the port after the USB GPS is unplugged and plugged in again
+                self.ser = ReconnectingSerial(port, baud, timeout=0, logger=self.get_logger())
             except Exception as e:  # noqa: BLE001 - no pyserial, no port
                 hardware_unavailable(self, f'GPS on {port}', e)
         self.state = GnssState()

@@ -17,6 +17,7 @@ from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors import hlk_radar
 from xpi_commons.run import run_node
+from xpi_commons.serial_port import ReconnectingSerial
 
 MODELS = {'ld2450': hlk_radar.LD2450_BAUD, 'ld6004': hlk_radar.LD6004_BAUD}
 
@@ -96,8 +97,9 @@ class MmwaveRadarNode(SensorNode):
             self.radar = _SimulatedRadar(self.model)
         else:
             try:
-                import serial
-                port = serial.Serial(port_name, baud, timeout=0)
+                # reopens the port after a USB adapter is unplugged; the radar is configured again
+                port = ReconnectingSerial(port_name, baud, timeout=0, logger=self.get_logger(),
+                                          on_reconnect=lambda p: self._configure(p, mounting))
             except Exception as e:  # noqa: BLE001 - no pyserial, no port, no permission
                 hardware_unavailable(self, f'{self.model.upper()} radar on {port_name}', e)
             parser = hlk_radar.LD2450Parser() if self.model == 'ld2450' else hlk_radar.LD6004Parser()

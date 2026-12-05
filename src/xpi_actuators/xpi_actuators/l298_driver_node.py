@@ -1,4 +1,3 @@
-from rclpy.node import Node
 from rcl_interfaces.msg import ParameterDescriptor
 from std_msgs.msg import Float32
 from gpiozero import DigitalOutputDevice, PWMOutputDevice, Device
@@ -6,6 +5,7 @@ from gpiozero.pins.mock import MockFactory, MockPWMPin
 import os
 
 from xpi_actuators.motor_safety import DEFAULT_CMD_TIMEOUT_S, CommandWatchdog, sanitize_speed
+from xpi_commons.actuator import ActuatorNode
 from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
 
@@ -21,12 +21,15 @@ def _optional_pin(value):
     return None if pin < 0 else pin
 
 
-class L298DriverNode(Node):
+class L298DriverNode(ActuatorNode):
     """
     Two DC motors on an L298 / L293 dual H-bridge: speed (PWM on ENA / ENB) and direction.
 
     A bipolar stepper on the same chip is driven by the C++ node l298_stepper_node
     (xpi_realtime); l298.launch.py starts the right one for driver_mode.
+
+    A lifecycle node (xpi_commons.actuator): configure opens the GPIOs with both bridges off,
+    activate accepts commands, deactivate stops both motors.
     """
 
     def __init__(self):
@@ -52,13 +55,10 @@ class L298DriverNode(Node):
         # 2. Read Parameters
         self.driver_mode = self.get_parameter('driver_mode').value
         self.mock_mode = self.get_parameter('mock_hardware').value
-        
-        # Initialize mock factory if needed
-        if self.mock_mode or os.environ.get('GPIOZERO_PIN_FACTORY') == 'mock':
-            self.get_logger().warn('L298: Running in MOCK mode. No real GPIO will be used.')
-            Device.pin_factory = MockFactory(pin_class=MockPWMPin)  # PWM-capable mock pins
 
         self.pins = [] # Store all GPIO devices
+        self.motor_a_in1 = self.motor_a_in2 = self.motor_a_pwm = None
+        self.motor_b_in1 = self.motor_b_in2 = self.motor_b_pwm = None
 
         # Dead-man switch: publishers must stream commands; a silent channel is stopped.
         self.max_speed = sanitize_speed(self.get_parameter('max_speed').value)
@@ -77,21 +77,24 @@ class L298DriverNode(Node):
         if self.driver_mode != 'dc_dual':
             raise ValueError(f"driver_mode must be 'dc_dual' (or 'stepper' with l298_stepper_node), "
                              f"not '{self.driver_mode}'")
-        self._init_dc_dual_mode()
-        
-        self.get_logger().info(f'L298: Subscribing to motor commands in {self.driver_mode} mode.')
-
-    def _init_dc_dual_mode(self):
         self.motor_a_in1_pin = self.get_parameter('motor_a_in1_pin').value
         self.motor_a_in2_pin = self.get_parameter('motor_a_in2_pin').value
         self.motor_a_pwm_pin = _optional_pin(self.get_parameter('motor_a_pwm_pin').value)
-        
         self.motor_b_in1_pin = self.get_parameter('motor_b_in1_pin').value
         self.motor_b_in2_pin = self.get_parameter('motor_b_in2_pin').value
         self.motor_b_pwm_pin = _optional_pin(self.get_parameter('motor_b_pwm_pin').value)
-
         self.dc_pwm_frequency = self.get_parameter('dc_pwm_frequency').value
 
+        self.motor_a_sub = self.create_subscription(Float32, '~/motor_a/cmd_speed', self.cmd_motor_a_speed_callback, 10)
+        self.motor_b_sub = self.create_subscription(Float32, '~/motor_b/cmd_speed', self.cmd_motor_b_speed_callback, 10)
+        self.get_logger().info(f'L298: Subscribing to motor commands in {self.driver_mode} mode.')
+
+    # ---- lifecycle hooks ----
+
+    def open_hardware(self):
+        if self.mock_mode or os.environ.get('GPIOZERO_PIN_FACTORY') == 'mock':
+            self.get_logger().warn('L298: Running in MOCK mode. No real GPIO will be used.')
+            Device.pin_factory = MockFactory(pin_class=MockPWMPin)  # PWM-capable mock pins
         try:
             self.motor_a_in1 = DigitalOutputDevice(self.motor_a_in1_pin, initial_value=False)
             self.motor_a_in2 = DigitalOutputDevice(self.motor_a_in2_pin, initial_value=False)
@@ -101,7 +104,7 @@ class L298DriverNode(Node):
                 self.pins.append(self.motor_a_pwm)
             else:
                 self.motor_a_pwm = None # Control speed by directly setting In1/In2
-            
+
             self.motor_b_in1 = DigitalOutputDevice(self.motor_b_in1_pin, initial_value=False)
             self.motor_b_in2 = DigitalOutputDevice(self.motor_b_in2_pin, initial_value=False)
             self.pins.extend([self.motor_b_in1, self.motor_b_in2])
@@ -113,6 +116,7 @@ class L298DriverNode(Node):
 
             self.get_logger().info('L298 DC Dual: Initialized.')
         except Exception as e:
+            self.close_hardware()
             if not self.mock_mode:
                 hardware_unavailable(self, 'L298 GPIO', e)
             self.get_logger().error(f'L298 DC Dual: Failed to initialize GPIO: {e}.')
@@ -128,12 +132,23 @@ class L298DriverNode(Node):
             if self.motor_b_pwm:
                 self.pins.append(self.motor_b_pwm)
 
-        self.motor_a_sub = self.create_subscription(Float32, '~/motor_a/cmd_speed', self.cmd_motor_a_speed_callback, 10)
-        self.motor_b_sub = self.create_subscription(Float32, '~/motor_b/cmd_speed', self.cmd_motor_b_speed_callback, 10)
+    def stop_outputs(self):
+        for channel, stop in self._stop_channel.items():
+            stop()
+            self.watchdog.feed(channel, 0.0)
 
+    def close_hardware(self):
+        for pin_device in self.pins:
+            pin_device.close()
+        self.pins = []
+        self.motor_a_in1 = self.motor_a_in2 = self.motor_a_pwm = None
+        self.motor_b_in1 = self.motor_b_in2 = self.motor_b_pwm = None
+        self.get_logger().info('L298: GPIOs released.')
 
     def _set_dc_motor_speed(self, in1_device, in2_device, pwm_device, speed: float):
         speed = sanitize_speed(speed, self.max_speed)  # clamp; NaN/inf -> stop
+        if in1_device is None:
+            return                                     # hardware not open
         # in mock mode these are gpiozero mock pins: the state is set (and visible to tests)
 
         if pwm_device: # If PWM pin is provided (L298EN for speed)
@@ -161,31 +176,27 @@ class L298DriverNode(Node):
                 in2_device.off()
 
     def cmd_motor_a_speed_callback(self, msg: Float32):
+        if not self.accept_command():
+            return
         speed = sanitize_speed(msg.data, self.max_speed)
         self.watchdog.feed('motor_a', speed)
         self._set_dc_motor_speed(self.motor_a_in1, self.motor_a_in2, self.motor_a_pwm, speed)
 
     def cmd_motor_b_speed_callback(self, msg: Float32):
+        if not self.accept_command():
+            return
         speed = sanitize_speed(msg.data, self.max_speed)
         self.watchdog.feed('motor_b', speed)
         self._set_dc_motor_speed(self.motor_b_in1, self.motor_b_in2, self.motor_b_pwm, speed)
 
     def _watchdog_tick(self):
+        if not self.active:
+            return
         for channel in self.watchdog.expired():
             self.get_logger().warn(
                 f'L298: no command on {channel} for {self.watchdog.timeout:.2f} s, stopping motor.')
             self._stop_channel[channel]()
 
-
-    def destroy_node(self):
-        self._set_dc_motor_speed(self.motor_a_in1, self.motor_a_in2, self.motor_a_pwm, 0)
-        self._set_dc_motor_speed(self.motor_b_in1, self.motor_b_in2, self.motor_b_pwm, 0)
-        
-        for pin_device in self.pins:
-            pin_device.close()
-        
-        self.get_logger().info('L298: GPIOs released.')
-        super().destroy_node()
 
 # Simple MockDigitalOutputDevice and MockPWMOutputDevice for when GPIO initialization fails in mock mode
 class MockDigitalOutputDevice:
