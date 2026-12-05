@@ -27,6 +27,11 @@ jobs:
         run: |
           pip install uv==0.11.32
           scripts/update-requirements-lock.sh --check
+      - name: No unaccepted known vulnerabilities in the Python locks
+        # Exceptions, with the reason for each: requirements-audit-exceptions.txt
+        run: |
+          pip install pip-audit==2.10.1
+          python3 scripts/audit-python-deps.py
       - name: Check for Russian characters
         run: |
           # Pattern matches any Cyrillic characters. 

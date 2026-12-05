@@ -76,6 +76,13 @@
   node with an error (exit code 1) instead of a node that runs and never publishes; SW6106 read
   errors are logged as warnings instead of debug messages.
 
+### Security
+- CI checks the Python locks with `pip-audit` (`scripts/audit-python-deps.py`): a known
+  vulnerability fails the build unless its exact version is listed with the reason in
+  `requirements-audit-exceptions.txt`. Accepted for now: Pillow 12.3.0, filelock 4.1.0 (the fixed
+  releases need Python 3.11; Humble is 3.10), setuptools 79.0.1 (colcon-core requires < 80) and
+  protobuf 4.25.9 (mediapipe requires < 5).
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every
