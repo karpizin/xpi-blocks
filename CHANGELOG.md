@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **LM75A: temperatures below 0 C were published as +100 to +128 C** (the sign of the 9-bit value
+  was removed with 256 instead of 512: -10 C came out as +118 C). The register is now decoded as
+  the datasheet's 11-bit two's complement value, 0.125 C steps on the LM75A (0.5 C before; the
+  older 9-bit LM75 reads the same as before). Tested against the datasheet's example codes.
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every
