@@ -16,12 +16,18 @@ from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
 
 def generate_launch_description():
     arg = LaunchConfiguration
     names = ('left_pin_a', 'left_pin_b', 'right_pin_a', 'right_pin_b', 'ticks_per_revolution',
              'wheel_radius', 'wheel_separation', 'invert_left', 'invert_right', 'mock_hardware')
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         DeclareLaunchArgument('left_pin_a', default_value='17'),
         DeclareLaunchArgument('left_pin_b', default_value='27'),
         DeclareLaunchArgument('right_pin_a', default_value='22'),
@@ -33,6 +39,6 @@ def generate_launch_description():
         DeclareLaunchArgument('invert_left', default_value='false'),
         DeclareLaunchArgument('invert_right', default_value='false'),
         DeclareLaunchArgument('mock_hardware', default_value='false'),
-        Node(package='xpi_realtime', executable='wheel_odometry_node', name='diff_drive_odometry',
+        Node(**RESPAWN, package='xpi_realtime', executable='wheel_odometry_node', name='diff_drive_odometry',
              output='screen', parameters=[{n: arg(n) for n in names}]),
     ])

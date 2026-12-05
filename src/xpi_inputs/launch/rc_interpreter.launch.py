@@ -13,6 +13,10 @@ from launch_ros.actions import Node
 
 RECEIVERS = ('sbus', 'crsf', 'ppm')
 
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
 
 def joy_topic(receiver):
     if receiver not in RECEIVERS:
@@ -22,7 +26,7 @@ def joy_topic(receiver):
 
 def _interpreter(context):
     arg = LaunchConfiguration
-    return [Node(
+    return [Node(**RESPAWN,
         package='xpi_inputs', executable='rc_interpreter_node', name='rc_interpreter',
         output='screen',
         parameters=[{
@@ -37,6 +41,8 @@ def _interpreter(context):
 
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         DeclareLaunchArgument('receiver', default_value='sbus', description='sbus, crsf or ppm'),
         DeclareLaunchArgument('ch_throttle', default_value='2', description='axes index (CH3)'),
         DeclareLaunchArgument('ch_steering', default_value='0', description='axes index (CH1)'),

@@ -14,6 +14,10 @@ from launch.conditions import IfCondition, LaunchConfigurationEquals
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
 
 def generate_launch_description():
     arg = LaunchConfiguration
@@ -23,6 +27,8 @@ def generate_launch_description():
         return ['/', mcu, '/' + suffix]
 
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         DeclareLaunchArgument('mcu_name', default_value='xpi_mcu',
                               description='XPI_NODE_NAME of the firmware: prefix of its topics'),
         DeclareLaunchArgument('wheel_separation', default_value='0.15', description='m between the wheels'),
@@ -40,29 +46,29 @@ def generate_launch_description():
         DeclareLaunchArgument('agent_baud', default_value='115200', description='XPI_SERIAL_BAUD of the firmware'),
         DeclareLaunchArgument('agent_port', default_value='8888', description='UDP port (Wi-Fi firmware)'),
 
-        Node(package='micro_ros_agent', executable='micro_ros_agent', name='micro_ros_agent',
+        Node(**RESPAWN, package='micro_ros_agent', executable='micro_ros_agent', name='micro_ros_agent',
              output='screen', condition=LaunchConfigurationEquals('agent', 'serial'),
              arguments=['serial', '--dev', arg('agent_device'), '-b', arg('agent_baud')]),
-        Node(package='micro_ros_agent', executable='micro_ros_agent', name='micro_ros_agent',
+        Node(**RESPAWN, package='micro_ros_agent', executable='micro_ros_agent', name='micro_ros_agent',
              output='screen', condition=LaunchConfigurationEquals('agent', 'udp'),
              arguments=['udp4', '--port', arg('agent_port')]),
 
-        Node(package='xpi_actuators', executable='diff_drive_node', name='diff_drive_node',
+        Node(**RESPAWN, package='xpi_actuators', executable='diff_drive_node', name='diff_drive_node',
              output='screen',
              parameters=[{'wheel_separation': arg('wheel_separation'),
                           'max_wheel_speed': arg('max_wheel_speed'),
                           'left_topic': topic('motor_a/cmd'),
                           'right_topic': topic('motor_b/cmd')}]),
-        Node(package='xpi_actuators', executable='cmd_vel_mux_node', name='cmd_vel_mux_node',
+        Node(**RESPAWN, package='xpi_actuators', executable='cmd_vel_mux_node', name='cmd_vel_mux_node',
              output='screen',
              parameters=[{'estop_topic': topic('estop')}]),
-        Node(package='xpi_navigation', executable='diff_drive_odometry_node', name='diff_drive_odometry_node',
+        Node(**RESPAWN, package='xpi_navigation', executable='diff_drive_odometry_node', name='diff_drive_odometry_node',
              output='screen', condition=IfCondition(arg('odometry')),
              parameters=[{'left_ticks_topic': topic('motor_a/ticks'),
                           'right_ticks_topic': topic('motor_b/ticks'),
                           'ticks_per_revolution': arg('ticks_per_revolution'),
                           'wheel_radius': arg('wheel_radius'),
                           'wheel_separation': arg('wheel_separation')}]),
-        Node(package='xpi_inputs', executable='web_joystick_node', name='web_joy',
+        Node(**RESPAWN, package='xpi_inputs', executable='web_joystick_node', name='web_joy',
              output='screen', condition=IfCondition(arg('web'))),
     ])

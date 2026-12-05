@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+- **Launch files restart nodes that exit**: every node in the 120 launch files is started again
+  3 s after it exits (a crash, a lost device), so the robot does not lose the function until
+  someone restarts it. `respawn:=false` turns it off (the old behaviour). A node whose hardware
+  is missing is retried every 3 s and logs its error each time; rviz2 is not restarted.
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every
