@@ -95,6 +95,19 @@
   race fixed in audio_analyzer in 0.5). The request slot is now taken before the thread starts
   and freed when the request ends or fails; threads are daemons.
 
+### Fixed
+- **Serial devices reconnect**: GPS, RTK GPS, Benewake LiDARs (`tf_serial`), HLK mmWave radars,
+  PMS5003, BMV080 (Modbus), SEN0682 dToF, DWM1001 UWB, the LTE modem and HC-12 reopen their port
+  after the USB adapter is unplugged and plugged in again (they logged a warning every few
+  seconds and stayed silent until restarted). New `xpi_commons.serial_port.ReconnectingSerial`:
+  on an I/O error it closes the port, logs once and reopens it every second; devices that
+  restart with their defaults are configured again (Benewake frame rate, radar tracking mode,
+  PMS5003 sleep state, BMV080 measurement settings, SEN0682 frame mode, modem setup).
+- **LTE modem, RTK GPS**: a missing serial port at start stops the node (exit code 1) instead of
+  a node that never publishes; an SMS while the modem is disconnected is reported as not sent.
+- Tests: the rclpy stub enforces rclpy's "one severity per log call site" rule (it found a helper
+  that logged both warnings and info from one line and crashed the node on reconnect).
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every

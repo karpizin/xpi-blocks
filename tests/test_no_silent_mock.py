@@ -37,8 +37,8 @@ PROGRAMMING_ERRORS = (AttributeError, NameError, TypeError, KeyError, IndexError
 
 # A node touches hardware when it has the mock_hardware switch, or opens a bus or pins itself
 # (a node without the switch is just as able to make data up: HDC1080 published 22.5 C).
-HARDWARE_MARKERS = ("'mock_hardware'", 'SMBus', 'get_smbus', 'serial.Serial', 'spidev',
-                    'gpiozero', 'busio')
+HARDWARE_MARKERS = ("'mock_hardware'", 'SMBus', 'get_smbus', 'serial.Serial', 'ReconnectingSerial',
+                    'spidev', 'gpiozero', 'busio')
 HARDWARE_NODES = sorted({m for (m, _f), _names in ENTRY_POINTS
                          if any(k in _source(m) for k in HARDWARE_MARKERS)})
 

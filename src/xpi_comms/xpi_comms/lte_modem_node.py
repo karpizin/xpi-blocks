@@ -2,10 +2,11 @@
 from rclpy.node import Node
 from std_msgs.msg import String, Int32
 from sensor_msgs.msg import NavSatFix
-import serial
 import time
 import re
+from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
+from xpi_commons.serial_port import ReconnectingSerial
 
 # AT+CNSMOD? -> +CNSMOD: <n>,<stat> (SIM7500/SIM7600 AT manual): the radio technology in use
 NETWORK_MODES = {
@@ -49,20 +50,20 @@ class LTEModemNode(Node):
         # Subscribers
         self.create_subscription(String, '~/send_sms', self._send_sms_callback, 10)
 
-        self.serial = None
         try:
-            self.serial = serial.Serial(self.port, self.baud, timeout=1.0)
-            self.get_logger().info(f"Connected to LTE Modem on {self.port}")
-            self._init_modem()
-        except Exception as e:
-            self.get_logger().error(f"Failed to connect to modem: {e}")
+            # reopens the port after the modem re-enumerates (USB unplugged, modem reset);
+            # the modem is set up again (echo off, text SMS, GPS)
+            self.serial = ReconnectingSerial(self.port, self.baud, timeout=1.0, logger=self.get_logger(),
+                                             on_reconnect=lambda _port: self._init_modem())
+        except Exception as e:  # noqa: BLE001 - no port: stop instead of a node that never publishes
+            hardware_unavailable(self, f'LTE modem on {self.port}', e)
+        self.get_logger().info(f"Connected to LTE Modem on {self.port}")
+        self._init_modem()
 
         self.timer = self.create_timer(1.0 / self.polling_rate, self.timer_callback)
 
     def _send_at(self, command, back="OK", timeout=1):
         """Helper to send AT command and wait for response"""
-        if not self.serial:
-            return ""
         self.serial.write((command + "\r\n").encode())
         time.sleep(0.1)
         res = self.serial.read_all().decode(errors='ignore')
@@ -82,7 +83,8 @@ class LTEModemNode(Node):
 
     def _send_sms_callback(self, msg):
         """Expects format: 'PHONE_NUMBER:MESSAGE'"""
-        if not self.serial:
+        if not self.serial.connected:
+            self.get_logger().error('SMS not sent: the modem is disconnected')
             return
         parts = msg.data.split(':', 1)
         if len(parts) < 2:
@@ -108,9 +110,6 @@ class LTEModemNode(Node):
             self.get_logger().error(f"Error sending SMS: {e}")
 
     def timer_callback(self):
-        if not self.serial:
-            return
-
         # 1. Signal Strength (AT+CSQ)
         # Returns +CSQ: <rssi>,<ber>
         res = self._send_at("AT+CSQ")

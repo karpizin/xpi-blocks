@@ -53,6 +53,12 @@ To ensure compatibility across Raspberry Pi generations (4, 5, Zero 2W) and allo
     runtime read error stops publishing until the device is back; it does not switch to mock either.
     `tests/test_no_silent_mock.py` checks this for every node that has a `mock_hardware`
     parameter or opens an I2C bus, a serial port, SPI or GPIO itself.
+*   **Serial ports come back:** nodes open UART / USB-serial devices with
+    `xpi_commons.serial_port.ReconnectingSerial` instead of `serial.Serial`. A missing port at
+    start still stops the node; a port lost later (USB unplugged, a modem re-enumerating) is
+    closed, logged once and reopened every second, and the node publishes again as soon as the
+    device is back. Devices that restart with their defaults are configured again in
+    `on_reconnect` (frame rate, passive mode, radar tracking mode, modem setup).
 
 ## 5. Topics & Interfaces
 *   **Standard Types:** Use `sensor_msgs`, `geometry_msgs`, `std_msgs` whenever possible.
