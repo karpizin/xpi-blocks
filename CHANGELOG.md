@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Fixed
+- **BH1750**: the High Resolution Mode 2 modes read twice the real light (the result is in 0.5 lx
+  steps); every reading sent the mode byte again (a block read with the mode as a "register"),
+  restarting the measurement; one-time modes are now triggered and waited for on each reading;
+  an unknown `mode` name stops the node instead of matching any attribute; `mock_hardware`.
+- **BH1750, MAX44009, SW6106, OPT3001, TCS34725, TSL2561**: a missing I2C bus or chip stops the
+  node with an error (exit code 1) instead of a node that runs and never publishes; SW6106 read
+  errors are logged as warnings instead of debug messages.
+
 ## 0.5.0 — 2026-12-04
 
 Docker image: `ghcr.io/karpizin/xpi-blocks:0.5.0`. `/diagnostics` and threshold alerts for every

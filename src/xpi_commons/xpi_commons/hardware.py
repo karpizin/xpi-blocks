@@ -19,8 +19,12 @@ def hardware_unavailable(node, what, exc=None):
 
     ``what`` says what failed, e.g. ``'AHT20 at 0x38 on I2C bus 1'``.
     """
-    msg = f'{what}: {exc}' if exc is not None else what
-    msg = f'{msg}. Not falling back to simulated data. {MOCK_HINT}'
+    reason = str(exc) if exc is not None else ''
+    if MOCK_HINT in reason:             # an error from get_smbus already says how to go on
+        msg = f'{what}: {reason}'
+    else:
+        msg = f'{what}: {reason}' if exc is not None else what
+        msg = f'{msg}. Not falling back to simulated data. {MOCK_HINT}'
     if node is not None:
         node.get_logger().fatal(msg)
     raise HardwareUnavailableError(msg) from exc
