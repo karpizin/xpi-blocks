@@ -6,11 +6,11 @@ Security fixes go into the latest minor release only:
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.5.x   | :white_check_mark: |
-| < 0.5   | :x:                |
+| 0.6.x   | :white_check_mark: |
+| < 0.6   | :x:                |
 
-To stay on a supported version, use the newest `0.5.x` release, or the Docker image
-`ghcr.io/karpizin/xpi-blocks:0.5`, which follows it.
+To stay on a supported version, use the newest `0.6.x` release, or the Docker image
+`ghcr.io/karpizin/xpi-blocks:0.6`, which follows it.
 
 ## Python dependencies
 
