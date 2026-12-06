@@ -68,6 +68,22 @@
   `/diagnostics` (the report of the missing device) as data.
 
 ### Fixed
+- **Found by new tests** (coverage of 11 weakly tested nodes from 58 % to 97 %):
+  - `mouse_node` crashed on its first message: the wheel axis was an int in `Joy.axes` (rclpy
+    accepts only floats). A missing mouse now stops the node instead of leaving it idle; `mode`,
+    `poll_rate` and `decay` are checked.
+  - `telegram_bot`: the photo button failed in real ROS (the image is an `array.array`, which has no
+    `.copy()`); padded rows and `mono8` are handled, other encodings get a clear reply. `Int32`
+    actions answered "Sent" and published nothing. `allowed_users` given as strings (YAML) refused
+    everyone.
+  - `xpi_top` showed a `BatteryState` as a temperature (it has a `temperature` field too).
+  - `serial_bridge` did not reopen a port that disappeared while running (only one missing at
+    start); an unknown `mode` stops the node instead of falling back to text.
+  - `w25qxx`: a write crossing a 256-byte page boundary wrapped around and overwrote the start of
+    the page; it is now refused with a warning.
+  - `modbus_rtu`: a missing port or an invalid `register_map` stops the node instead of a node that
+    publishes nothing or `{}`.
+  - `ssd1306` without luma.oled: bitmaps in mock mode crashed.
 - **BH1750**: the High Resolution Mode 2 modes read twice the real light (the result is in 0.5 lx
   steps); every reading sent the mode byte again (a block read with the mode as a "register"),
   restarting the measurement; one-time modes are now triggered and waited for on each reading;
