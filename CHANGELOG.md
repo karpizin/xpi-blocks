@@ -68,6 +68,12 @@
   `/diagnostics` (the report of the missing device) as data.
 
 ### Fixed
+- **Hexapod simulation**: Gazebo crashed while loading the model (the URDF pointed at the
+  controller file by an absolute path on one developer's Mac); the controllers are loaded with
+  controller_manager's spawner (`ros2 control load_controller` failed through the ros2 daemon);
+  `view_hexapod.launch.py` read a `hexapod.urdf` that does not exist. `Dockerfile.sim` adds
+  Gazebo, ros2_control, xacro and RViz to the image for `docker-compose.sim.yml`. The hexapod
+  docs now say what is missing: the bridge from foot targets to servos / the simulator.
 - **BH1750**: the High Resolution Mode 2 modes read twice the real light (the result is in 0.5 lx
   steps); every reading sent the mode byte again (a block read with the mode as a "register"),
   restarting the measurement; one-time modes are now triggered and waited for on each reading;

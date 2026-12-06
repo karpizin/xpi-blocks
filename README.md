@@ -29,7 +29,8 @@
     and any of its values can drive a Bool alert with hysteresis (`alert_source`, `alert_above`).
 *   **Real-time C++ Nodes** ([`xpi_realtime`](src/xpi_realtime/README.md)): quadrature encoder,
     A4988/DRV8825 and ULN2003 steppers, HX711 and the LD19 LiDAR, on libgpiod with real-time threads.
-*   **ROS2 Hexapod Stack**: Inverse kinematics and gait generation, behind the same mux and e-stop.
+*   **ROS2 Hexapod Stack**: Inverse kinematics and gait generation, behind the same mux and e-stop
+    (the output to the servos is still to be written).
 *   **Embedded AI & LLM**: Gemini, OpenAI-compatible servers, OpenRouter, Ollama and llama.cpp for
     natural language robot control; LLM tools obey the emergency stop.
 *   **MCP Server** ([`mcp_server_node`](blocks/llm/mcp_server/README.md)): Claude Desktop/Code and
