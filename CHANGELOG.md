@@ -82,7 +82,6 @@
   GPIO itself (88 nodes instead of 74), blocks `smbus2.SMBus` as well as the shared helper, and does not count
   `/diagnostics` (the report of the missing device) as data.
 
-### Fixed
 - **Found by new tests** (coverage of 11 weakly tested nodes from 58 % to 97 %):
   - `mouse_node` crashed on its first message: the wheel axis was an int in `Joy.axes` (rclpy
     accepts only floats). A missing mouse now stops the node instead of leaving it idle; `mode`,
