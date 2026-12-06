@@ -35,9 +35,11 @@ ros2 run xpi_actuators vnh2sp30_node
 *   `motor_a_in1_pin` (default: 5)
 *   `motor_a_in2_pin` (default: 6)
 *   `motor_a_en_pin` (Optional)
+*   `motor_b_pwm_pin` (default: 13), `motor_b_in1_pin` (default: 26), `motor_b_in2_pin` (default: 19), `motor_b_en_pin` (Optional)
 *   `pwm_frequency` (default: 20000 Hz for silent operation)
 *   `cmd_timeout` (default: 0.5 s): stop a motor if commands stop arriving; `0` disables.
 *   `max_speed` (default: 1.0): absolute speed limit.
+*   `mock_hardware` (default: false): run without GPIO.
 
 ## 📡 Interface
 

@@ -37,6 +37,14 @@ The MCP23017 is a 16-bit, general-purpose parallel I/O expansion for I2C bus. It
     ros2 topic pub --once /mcp23017/set_output std_msgs/msg/String "data: '0:1'" # Pin 0 HIGH
     ```
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `i2c_address` | int | `0x20` | I2C address (`0x20`-`0x27`, A0-A2). |
+| `publish_rate` | float | `10.0` | How often the inputs are read and published (Hz). |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
+
 ## 📊 Published Topics
 *   `~/inputs` ([std_msgs/Int32](http://docs.ros.org/en/api/std_msgs/html/msg/Int32.html)): Current state of all 16 pins as a bitmask.
 

@@ -53,6 +53,7 @@ ros2 topic pub -r 10 /pca9685_motor_node/motor_a/cmd_speed std_msgs/msg/Float32 
     *   `motor_b_pwm` (int, default: `5`)
     *   `motor_b_in1` (int, default: `3`)
     *   `motor_b_in2` (int, default: `4`)
+*   `mock_hardware` (bool, default: `false`): Run on simulated data without the device.
 
 ### Safety: command watchdog and speed limit
 The driver stops a motor if no command arrives on its topic for `cmd_timeout` seconds

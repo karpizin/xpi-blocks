@@ -48,6 +48,7 @@ Connect the ESC Ground wire (Black or Brown) to a Raspberry Pi Ground pin.
     *   `-1.0`: For unidirectional ESCs (Stop).
     *   `0.0`: For bidirectional ESCs (Neutral).
 *   `timeout` (float, default: `0.5`, > 0): Time in seconds before motor stops if no command is received. Measured on the monotonic clock, so a system time change (NTP, RTC) does not delay the stop.
+*   `frame_width` (float, default: `0.02`): Servo frame in seconds (0.02 = 50 Hz); lower for ESCs that take faster updates.
 
 ### Lifecycle
 A lifecycle node: `configure` starts the pulses at `stop_value` (the ESC arms there),

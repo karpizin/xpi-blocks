@@ -38,6 +38,15 @@ The modem exposes multiple ports via USB:
 *   `/dev/ttyUSB2`: **AT Command port** (Used by the ROS2 node).
 *   `/dev/ttyUSB3`: NMEA/Data port.
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `serial_port` | string | `/dev/ttyUSB2` | AT command port of the modem (SIM7600: usually `ttyUSB2`). |
+| `baudrate` | int | `115200` | Baud rate of the AT port. |
+| `polling_rate` | float | `1.0` | Signal quality and GPS queries per second (Hz). |
+| `enable_gps` | bool | `true` | Switch the modem's GNSS on and publish its fix. |
+
 ## 🚀 ROS2 Usage
 
 **Launch the management node:**

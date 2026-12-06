@@ -32,6 +32,12 @@ The OPT3001 communicates via I2C.
 | `poll_rate` | float | `1.0` | Read frequency in Hz |
 | `frame_id` | string | `opt3001_link` | TF frame ID for the header |
 
+## 📡 Topics
+
+| Topic | Type | Direction | Description |
+| :--- | :--- | :--- | :--- |
+| `~/illuminance` | `sensor_msgs/Illuminance` | Out | Light in lux. |
+
 ## 🚀 Usage
 
 **Run the node:**

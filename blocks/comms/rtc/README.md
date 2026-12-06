@@ -67,6 +67,14 @@ The `rtc_monitor_node` provides visibility into the RTC status and internal temp
 ros2 launch xpi_comms rtc.launch.py
 ```
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `i2c_bus` | int | `1` | I2C bus number (`/dev/i2c-N`). |
+| `polling_rate` | float | `0.1` | Readings per second (Hz; 0.1 = every 10 s). |
+| `frame_id` | string | `rtc_link` | Frame of the messages. |
+
 ### 📡 Interface
 *   `~/internal_temperature` (`sensor_msgs/Temperature`): Internal silicon temperature of the DS3231 (High precision).
 *   `~/status` (`std_msgs/String`): Current hardware clock string.

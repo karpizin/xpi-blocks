@@ -70,6 +70,7 @@ ros2 launch xpi_sensors dht.launch.py sensor_type:=DHT11 gpio_pin:=17
     *   DHT11 requires at least 1 second (Max 1.0Hz).
     *   Setting this higher will cause read failures.
 *   `frame_id` (string, default: `dht_link`): Frame ID for TF.
+*   `mock_hardware` (bool, default: `false`): Run on simulated data without the device.
 
 ## ⚠️ Troubleshooting
 *   **"DHT Read Error (Normal): Checksum did not match"**: 

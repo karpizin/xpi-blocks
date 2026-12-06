@@ -29,6 +29,16 @@ AHT10 and AHT20 are low-cost, high-precision temperature and humidity sensors. T
     ros2 topic echo /aht20/humidity
     ```
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `i2c_bus` | int | `1` | I2C bus number (`/dev/i2c-N`). |
+| `i2c_address` | int | `0x38` | I2C address of the AHT10 / AHT20. |
+| `publish_rate` | float | `1.0` | Readings per second (Hz). |
+| `frame_id` | string | `aht20_link` | Frame of the messages. |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
+
 ## 📊 Published Topics
 *   `~/temperature` ([sensor_msgs/Temperature](http://docs.ros.org/en/api/sensor_msgs/html/msg/Temperature.html)): Ambient temperature in Celsius.
 *   `~/humidity` ([sensor_msgs/RelativeHumidity](http://docs.ros.org/en/api/sensor_msgs/html/msg/RelativeHumidity.html)): Relative humidity (0.0 to 1.0).

@@ -45,6 +45,7 @@ ros2 run xpi_sensors htu21d_node
 ### Parameters
 *   `polling_rate` (float, default: `1.0`): Frequency of measurements in Hz.
 *   `i2c_bus` (int, default: `1`): I2C bus index.
+*   `frame_id` (string, default: `htu21d_link`): Frame of the messages.
 
 ## ⚙️ More Parameters
 

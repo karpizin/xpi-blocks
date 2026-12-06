@@ -62,6 +62,10 @@ container re-creation with a volume:
 | :--- | :--- | :--- | :--- |
 | `calibration_file` | string | `~/.config/xpi/bno055_calibration.json` | Where the profile is kept; `''` = no file. |
 | `save_calibration` | bool | `true` | Save automatically when fully calibrated. |
+| `i2c_bus` | int | `1` | I2C bus number (`/dev/i2c-N`). |
+| `publish_rate` | float | `20.0` | Messages per second (Hz). |
+| `frame_id` | string | `bno055_link` | Frame of the messages. |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
 
 ## 📊 Published Topics
 *   `~/imu` ([sensor_msgs/Imu](http://docs.ros.org/en/api/sensor_msgs/html/msg/Imu.html)): fused orientation (quaternion), angular velocity (rad/s) and acceleration in m/s² **including gravity** (REP-145: about +9.8 on z when level). A value the fusion mode does not provide has covariance[0] = -1.

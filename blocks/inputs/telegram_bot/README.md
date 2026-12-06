@@ -58,3 +58,13 @@ ros2 topic pub --once /telegram_bot_node/notify std_msgs/msg/String "{data: 'Bat
 Each user in `allowed_users` gets the text in the private chat with the bot (the user must have
 pressed *Start* once; a bot cannot open a chat). Longer than 4096 characters is cut. Before the
 bot has connected, or with `allowed_users` empty, the message is dropped with a warning.
+
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `token` | string | `''` | Bot token from @BotFather; without it the bot does not connect. |
+| `allowed_users` | list | `[]` | Telegram user IDs that may use the bot (numbers or strings); empty = nobody. |
+| `menu_layout` | string list | `[]` | Keyboard rows; buttons in a row separated by a vertical bar, e.g. `["Light ON \| Light OFF", "Photo"]`. |
+| `actions` | string list | `[]` | `Trigger:topic:Type:Value` per button, Type `Bool`, `String`, `Int32`, `Float32` or `Empty` (no value); `Trigger:internal:photo` sends a camera photo. |
+

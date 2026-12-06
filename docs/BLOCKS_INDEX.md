@@ -50,6 +50,7 @@ nodes are lifecycle nodes with a guaranteed stop on deactivate: see
 ## 📡 Communication & Interfaces
 *   **[MQTT Bridge](../blocks/comms/mqtt_bridge/README.md)** - Bidirectional gateway to Home Assistant / IoT (Smart Gateway with JSON support), TLS and password from a file or the environment.
 *   **[Raw LoRa (SX1276/SX1278)](../blocks/comms/lora_raw/README.md)** - Low-level long-range SPI radio communication.
+*   **[Meshtastic LoRa Mesh & Swarm](../blocks/comms/meshtastic/README.md)** - Positions, commands and votes between robots over a LoRa mesh; neighbour avoidance through the mux.
 *   **[HC-12 Wireless Serial](../blocks/comms/hc12/README.md)** - Long-range 433MHz wireless UART bridge.
 *   **[ESP32 / Pico smart block (micro-ROS)](../blocks/mcu/xpi_mcu/README.md)** - Firmware for an ESP32 / S3 / C3 or Pico / Pico 2 next to the Pi: two motors with an encoder speed loop, stop button, battery; optional modules for an IMU, range sensors with an obstacle stop, servos, an LED strip with on-board effects, GPIO / ADC; watchdogs on the board; USB serial or Wi-Fi.
 *   **[Universal Serial Bridge](../blocks/comms/serial_bridge/README.md)** - Bidirectional UART communication (Arduino/ESP32).

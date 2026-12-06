@@ -76,3 +76,4 @@ ros2 topic echo /beacon_slam/beacon_map
 
 If the port cannot be opened or the module does not answer, the node exits with an error
 instead of publishing simulated ranges.
+*   `odom_topic` (string, default: `/odom`): `beacon_slam_node`: odometry (`nav_msgs/Odometry`) that moves the robot between range measurements.

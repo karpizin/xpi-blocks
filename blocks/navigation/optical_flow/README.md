@@ -42,6 +42,17 @@ By default, the scalar for PMW3901 is approximately **242**. Our ROS2 node can a
     ros2 topic echo /optical_flow/velocity
     ```
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `spi_port` | int | `0` | SPI bus. |
+| `spi_cs` | int | `0` | Chip select (`0` = CE0, `1` = CE1). |
+| `publish_rate` | float | `50.0` | Readings per second (Hz). |
+| `default_height` | float | `0.1` | Height above the ground (m) used to turn flow into velocity when no range sensor gives it. |
+| `flow_scalar` | float | `242.0` | PMW3901 constant: flow counts per radian. |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
+
 ## 📊 Published Topics
 *   `~/velocity` ([geometry_msgs/TwistStamped](http://docs.ros.org/en/api/geometry_msgs/html/msg/TwistStamped.html)): Current X/Y velocity in m/s.
 *   `~/displacement` ([geometry_msgs/Point](http://docs.ros.org/en/api/geometry_msgs/html/msg/Point.html)): Total integrated distance since startup (meters).
