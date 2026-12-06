@@ -99,9 +99,9 @@ Every Python node is one of three kinds, and every one is started the same way.
     priorities and timeouts; a safety input (a Bool such as a sensor's `~/alert` or the mmWave
     radar's person-nearby signal) stops the output while it is true.
 *   **Emergency stop:** latched in the mux, from a topic or a normally-closed GPIO button, released
-    only by a service call. Nodes that move hardware without the mux follow its state: the LLM
-    tools and the MCP server through `xpi_commons.estop.EstopMonitor`, the hexapod gait and body
-    nodes through their own subscription.
+    only by a service call. Nodes that move hardware without the mux follow its state through
+    `xpi_commons.estop.EstopMonitor`: the LLM tools, the MCP server and agent, the hexapod gait
+    and body nodes.
 *   **Command timeouts everywhere:** diff_drive, every motor and ESC driver, the C++ steppers, and
     the PCA9685 and direct servo nodes when `cmd_timeout` is set: when commands stop, the output
     stops. NaN and infinities in a command stop the motor instead of reaching the hardware
@@ -137,6 +137,8 @@ Every Python node is one of three kinds, and every one is started the same way.
 `projects/hexapod_master`: analytical inverse kinematics for 3-DOF legs, body kinematics,
 tripod / wave / ripple gaits with interpolation, an IMU auto-leveler and heading control, behind
 the same mux and e-stop ([operations guide](projects/hexapod_master/docs/OPERATIONS_GUIDE.md)).
+The stack ends at a foot target per leg: the bridge to the 18 joint angles and on to the servos
+or the Gazebo controller is not written yet.
 
 ## 9. Swarm & Mesh (concept)
 `projects/swarm_net`: robots exchange state and vote on mission changes over a Meshtastic LoRa
