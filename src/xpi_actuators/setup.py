@@ -28,6 +28,7 @@ setup(
         'console_scripts': [
             'buzzer_node = xpi_actuators.buzzer_node:main',
             'cmd_vel_mux_node = xpi_actuators.cmd_vel_mux_node:main',
+            'estop_lifecycle_manager_node = xpi_actuators.estop_lifecycle_manager_node:main',
             'diff_drive_node = xpi_actuators.diff_drive_node:main',
             'esc_driver = xpi_actuators.esc_driver_node:main',
             'esc_driver_node = xpi_actuators.esc_driver_node:main',

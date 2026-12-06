@@ -28,7 +28,7 @@ import numpy as np
 import pytest
 
 from ros_stub import messages
-from test_node_smoke import MOCK_OVERRIDES, _describe, _is_bug, _missing_dependency
+from test_node_smoke import MOCK_OVERRIDES, MODULE_OVERRIDES, _describe, _is_bug, _missing_dependency
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(REPO, 'src')
@@ -216,6 +216,7 @@ def test_configs_name_known_modules():
 @pytest.mark.parametrize('module_name, config', _params())
 def test_actuator_survives_bad_input(ros, module_name, config):
     ros.OVERRIDES.update(MOCK_OVERRIDES)
+    ros.OVERRIDES.update(MODULE_OVERRIDES.get(module_name, {}))
     ros.OVERRIDES.update(config)
     sys.modules.pop(module_name, None)
     try:

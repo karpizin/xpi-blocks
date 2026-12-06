@@ -60,6 +60,12 @@ ros2 lifecycle get /motor_driver
 Any lifecycle manager works: launch_ros `LifecycleNode` with `ChangeState` events, or
 `nav2_lifecycle_manager` (set `bond_timeout: 0.0`, these nodes do not create a bond).
 
+The project's own manager, `estop_lifecycle_manager_node`, ties the drivers to the emergency
+stop: it deactivates them while the e-stop of `cmd_vel_mux_node` holds or the mux is silent,
+and activates them again when it is released (see the
+[cmd_vel mux block](../blocks/actuators/cmd_vel_mux/README.md#-drivers-off-during-a-stop-estop_lifecycle_manager)).
+The rover launch file starts it.
+
 ## 🦾 Servos: hold or release
 
 When deactivated, `pca9685_node` turns every channel off and `direct_servo_node` stops its

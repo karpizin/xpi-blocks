@@ -53,6 +53,38 @@ normally open button set `estop_normally_closed:=false` (then a broken wire is *
 The button acts through software (this node and the motor drivers). For a robot that can hurt
 someone, also cut the motor power with a hardware switch or relay.
 
+## 🛑 Drivers off during a stop: estop_lifecycle_manager
+The mux stops its output, but if the mux process dies with the stop pressed, nothing publishes
+zero any more, and a driver fed from another topic never stopped. `estop_lifecycle_manager_node`
+works next to the mux and **deactivates the lifecycle drivers** (motors, ESCs, servos, see
+[actuator lifecycle](../../../docs/ACTUATOR_LIFECYCLE.md)) through their `change_state` service:
+
+* the e-stop engaged (`/cmd_vel_mux_node/estop_active`) → `deactivate` at once (outputs stopped
+  and disabled, commands ignored);
+* the mux silent (no `cmd_vel_safe` for `heartbeat_timeout` s) or not started yet → the same;
+* released and the mux running → `activate` again (`reactivate_on_release:=false`: stay
+  inactive until `ros2 lifecycle set /<driver> activate`).
+
+It checks every driver's state every `check_period` s, so a driver restarted by respawn (back
+active with `autostart`) is deactivated again while the stop holds, and an unconfigured one is
+configured before it is activated. `~/drivers_active` (Bool, latched) says whether all of them
+are active. The rover launch file starts it for the motor driver (`estop_manager:=false`: without).
+
+```bash
+ros2 launch xpi_actuators estop_lifecycle_manager.launch.py \
+    managed_nodes:="['/tb6612_driver_node', '/pca9685_node']"
+```
+
+| Parameter | Default | Description |
+|---|---|---|
+| `managed_nodes` | (required) | Lifecycle driver node names. |
+| `estop_topic` | `/cmd_vel_mux_node/estop_active` | Latched Bool from the mux. |
+| `heartbeat_topic` | `/cmd_vel_safe` | The mux output (Twist), published at its rate. |
+| `heartbeat_timeout` | `1.0` | s without it: the mux is gone; `0` = not watched. |
+| `reactivate_on_release` | `true` | Activate the drivers when the stop is released. |
+| `check_period` | `0.2` | s between state checks. |
+| `service_timeout` | `2.0` | s to wait for a driver's answer before asking again. |
+
 ## 🚀 Quick start
 ```bash
 ros2 launch xpi_projects rover_tb6612.launch.py web:=true estop_gpio:=21
