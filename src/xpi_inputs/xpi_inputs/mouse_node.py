@@ -3,6 +3,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import Joy
 from evdev import ecodes, InputDevice, list_devices
 import threading
+from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
 
 class MouseNode(Node):
@@ -23,6 +24,12 @@ class MouseNode(Node):
         self.sensitivity = self.get_parameter('sensitivity').value
         self.decay = self.get_parameter('decay').value
         self.rate = self.get_parameter('poll_rate').value
+        if self.mode not in ('velocity', 'position'):
+            raise ValueError(f"mode must be 'velocity' or 'position', got '{self.mode}'")
+        if not self.rate > 0:
+            raise ValueError(f'poll_rate must be > 0 Hz, got {self.rate}')
+        if not 0.0 <= self.decay <= 1.0:
+            raise ValueError(f'decay must be 0..1, got {self.decay}')
 
         # State
         self.axes = [0.0] * 4 # X, Y, WheelV, WheelH
@@ -41,9 +48,9 @@ class MouseNode(Node):
         # Find Device
         self.device = self.find_device()
         if not self.device:
-            self.get_logger().error(f"No mouse device found matching '{self.dev_name_filter}'")
-            self.destroy_node()
-            return
+            # stop instead of a node that runs and never publishes
+            where = self.dev_path or f"with '{self.dev_name_filter}' in its name"
+            hardware_unavailable(self, 'Mouse', FileNotFoundError(f'no input device {where}'))
 
         self.get_logger().info(f"Connected to: {self.device.name} ({self.device.path})")
 
@@ -141,10 +148,10 @@ class MouseNode(Node):
                 self.rel_y = 0
 
             # Wheel always acts momentary/velocity like
-            self.axes[2] = self.rel_wheel
+            self.axes[2] = float(self.rel_wheel)   # Joy.axes are float32: an int is rejected
             self.rel_wheel = 0 # Reset wheel immediately
 
-            joy.axes = list(self.axes)
+            joy.axes = [float(a) for a in self.axes]
             joy.buttons = list(self.buttons)
 
         self.pub_joy.publish(joy)

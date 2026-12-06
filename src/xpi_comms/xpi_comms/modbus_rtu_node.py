@@ -4,6 +4,7 @@ import minimalmodbus
 import serial
 from rclpy.node import Node
 from std_msgs.msg import String
+from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
 
 class ModbusRTUNode(Node):
@@ -23,11 +24,18 @@ class ModbusRTUNode(Node):
         self.polling_rate = self.get_parameter('polling_rate').value
         self.reg_map_json = self.get_parameter('register_map').value
         
+        if not self.polling_rate > 0:
+            raise ValueError(f'polling_rate must be > 0 Hz, got {self.polling_rate}')
         try:
             self.reg_map = json.loads(self.reg_map_json)
         except json.JSONDecodeError as e:
-            self.get_logger().error(f"Invalid JSON for register_map: {e}")
-            self.reg_map = []
+            # a typo must not leave a node that publishes {} forever
+            raise ValueError(f'register_map is not valid JSON: {e}') from e
+        if not isinstance(self.reg_map, list) or not all(
+                isinstance(r, dict) and isinstance(r.get('register'), int) for r in self.reg_map):
+            raise ValueError('register_map must be a JSON list of {"name": ..., "register": <int>, ...}')
+        if not self.reg_map:
+            self.get_logger().warning('register_map is empty: nothing to read')
 
         # Publisher
         self.data_pub = self.create_publisher(String, '~/data', 10)
@@ -45,17 +53,13 @@ class ModbusRTUNode(Node):
             
             self.get_logger().info(f"Modbus RTU initialized: {self.port} @ {self.baudrate}, Slave {self.slave_addr}")
             
-        except Exception as e:
-            self.get_logger().error(f"Failed to open Serial Port: {e}")
-            self.instrument = None
+        except Exception as e:  # noqa: BLE001 - no port: stop instead of a node that never publishes
+            hardware_unavailable(self, f'Modbus RTU on {self.port}', e)
 
         # Timer
         self.timer = self.create_timer(1.0 / self.polling_rate, self.timer_callback)
 
     def timer_callback(self):
-        if not self.instrument:
-            return
-
         result = {}
         
         for reg in self.reg_map:

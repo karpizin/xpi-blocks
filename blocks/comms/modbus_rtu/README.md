@@ -51,7 +51,7 @@ ros2 launch xpi_comms modbus_rtu.launch.py
 ```bash
 ros2 topic echo /modbus_rtu/data
 ```
-*Output: `{"moisture": 25.4, "temperature": 22.1}`*
+*Output: `{"moisture": 25.4, "temperature": 22.1}`*. A register that does not answer is `null`; a missing serial port stops the node.
 
 ## ⚙️ ROS2 Parameters
 
@@ -60,7 +60,7 @@ ros2 topic echo /modbus_rtu/data
 | `port` | string | `/dev/ttyUSB0` | Serial port. |
 | `baudrate` | int | `9600` | Communication speed. |
 | `slave_address` | int | `1` | Modbus Slave ID. |
-| `register_map` | string | `[]` | JSON array of registers to poll. |
+| `register_map` | string | `[]` | JSON array of registers to poll: `name`, `register` (int), optional `function_code` (3), `decimals` (0), `scale` (1.0), `signed` (false). Invalid JSON stops the node. |
 | `polling_rate` | float | `1.0` | Hz. |
 
 ## 🧩 Topics Interface
