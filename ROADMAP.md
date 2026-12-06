@@ -1,22 +1,26 @@
 # XPI-Blocks: Device Roadmap
 
-Total devices targeted: 80+
-Current Focus: Establishing core patterns for GPIO, I2C, and PWM.
+What is implemented, what comes next and on which platforms it runs. Open engineering work
+(hardware verification, CI, safety) is in [Next Key Tasks](docs/NEXT_KEY_TASKS.md); what changed in
+each release is in the [CHANGELOG](CHANGELOG.md).
 
-## 🛠 Compatibility Matrix (OS, ROS2 & Python)
+## 🛠 Platforms (OS, ROS 2 & Python)
 
-For stable operation of XPI-Blocks, we recommend the following combinations:
-
-| ROS 2 Distro | Ubuntu Version | Python Version | Status | Recommended |
+| ROS 2 Distro | Ubuntu | Python | End of life | XPI-Blocks |
 | :--- | :--- | :--- | :--- | :--- |
-| **Humble Hawksbill** | **22.04 LTS** | **3.10** | **LTS (Active)** | ⭐ **Yes (Gold Standard)** |
-| **Jazzy Jalisco** | **24.04 LTS** | **3.12** | **LTS (Active)** | **Yes (Cutting Edge)** |
-| Iron Irwini | 22.04 LTS | 3.10 | EOL (Soon) | No |
-| Foxy Fitzroy | 20.04 LTS | 3.8 | EOL | No |
+| **Humble Hawksbill** | **22.04 LTS** | **3.10** | May 2027 | ⭐ **Supported**: CI, the Docker image and every test run on Humble |
+| Jazzy Jalisco | 24.04 LTS | 3.12 | May 2029 | Not built or tested yet: the next target (see below) |
+| Lyrical Luth | 26.04 LTS | | May 2031 | Not built or tested |
+| Kilted Kaiju | 24.04 | 3.12 | Dec 2026 | Not planned (not LTS) |
+| Iron / Foxy | 22.04 / 20.04 | | ended | No |
 
-**Notes:**
-*   **ARM64 (aarch64)**: All packages are optimized for the 64-bit version of Raspberry Pi OS / Ubuntu.
-*   **Docker**: Building via Docker ensures the correct environment regardless of the host OS.
+**Raspberry Pi 5:** Ubuntu 22.04, which Humble needs, does not support the Pi 5. On a Pi 5 run
+Raspberry Pi OS (64-bit) with the [Docker image](docs/DEPLOYMENT_DOCKER.md): the image brings
+Ubuntu 22.04 and Humble, and GPIO goes through `/dev/gpiochip0` on every Pi. On a Pi 4 or Zero 2W
+either way works ([manual installation](docs/MANUAL_INSTALLATION.md) on Ubuntu 22.04).
+
+**Humble ends in May 2027.** Moving to Jazzy (Ubuntu 24.04, Python 3.12, native on the Pi 5) is
+the next platform step: build and test the packages on Jazzy in CI, then publish a Jazzy image.
 
 ## ✅ Implemented
 
@@ -35,7 +39,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **Bosch BMP085 / BMP180 / BMP280** -> `xpi_sensors/bmp085`
 *   **Sensirion SHT30 / SHT31 / SHT35** -> `xpi_sensors/sht3x_node`
 *   **AHT10 / AHT20 (I2C Humidity/Temp)** -> `xpi_sensors/aht20`
-*   **BH1750 / TSL2561 / TSL2591 (Lux Meter)** -> `xpi_sensors/bh1750_node`
+*   **BH1750 / TSL2561 / TSL2591 / OPT3001 / MAX44009 (Lux Meter)** -> `xpi_sensors/bh1750_node`, `tsl2561_node`, `tsl2591_node`, `opt3001_node`, `max44009_node`
 *   **HTU21D / SHT20 (I2C)** -> `xpi_sensors/htu21d_node`
 *   **HDC1080 Temp/Humidity** -> `xpi_sensors/hdc1080_node`
 *   **Sciosense CCS811 Air Quality (VOC)** -> `xpi_sensors/ccs811_node`
@@ -65,7 +69,7 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **DFRobot SEN0682 64x8 dToF Solid-State LiDAR** -> `xpi_sensors/dtof64x8_node`
 *   **RCWL-0516 Doppler Radar** -> `xpi_sensors/rcwl0516_node`
 *   **PIR Motion Sensors (HC-SR501, AM312)** -> `xpi_sensors/pir_node`
-*   **HX711 (Load Cell / Weight Sensor)** -> `xpi_sensors/hx711_node`
+*   **HX711 (Load Cell / Weight Sensor)** -> `xpi_realtime/hx711_node` (C++; the launch file stays `xpi_sensors/hx711.launch.py`)
 
 ### Inputs (Human & RC)
 *   **Joystick / Gamepad (Standard USB/BT)** -> `joy_linux/joy_node` via `xpi_inputs/launch/joystick.launch.py`
@@ -90,12 +94,16 @@ For stable operation of XPI-Blocks, we recommend the following combinations:
 *   **PCA9685 (16-Ch PWM I2C)** -> `xpi_actuators/pca9685_node`
 *   **Addressable LED Strips (WS2812B, SK6812 RGBW, APA102 / SK9822)** -> `xpi_actuators/ws2812_driver`
 *   **Status Indicator (USIS Standard)** -> `xpi_actuators/status_indicator_node`
-*   **LCD 1602 / OLED SSD1306 (I2C)** -> `xpi_actuators/lcd1602_node`
+*   **LCD 1602 / OLED SSD1306 (I2C)** -> `xpi_actuators/lcd1602_node`, `xpi_actuators/ssd1306_node`
 *   **LED Displays: TM1637, HT16K33 backpacks, MAX7219 matrix** -> `xpi_actuators/tm1637_node`, `ht16k33_node`, `led_matrix_node`
 *   **Stepper Drivers (A4988 / DRV8825)** -> `xpi_realtime/a4988_driver_node` (C++)
 *   **L298/L293 DC Motor Drivers** -> `xpi_actuators/l298_driver_node`
 *   **Servo Controller (PCA9685)** -> `xpi_actuators/pca9685_node`
 *   **Buzzer / RTTTL Melodies** -> `xpi_actuators/buzzer_node`
+
+### Tools
+*   **Hardware check and device identification** -> `xpi_tools/xpi_doctor`
+*   **Terminal sensor dashboard** -> `xpi_tools/xpi_top`
 
 ### AI & LLM
 *   **MCP Server (Claude and other MCP clients, with safety rules)** -> `xpi_llm/mcp_server_node`

@@ -5,8 +5,12 @@ Shared by the nodes that serve a page (web_joystick, led_web_preview):
 * the server listens on loopback unless ``host`` says otherwise;
 * every WebSocket needs the token (``?token=``); the page reads it from the URL fragment
   (``#token=``), which the browser never sends to a server or puts in a Referer;
-* a browser page from another origin may not connect (cross-site WebSocket hijacking,
-  DNS rebinding), unless listed in ``allowed_origins``.
+* a browser page from another origin may not connect (cross-site WebSocket hijacking),
+  unless listed in ``allowed_origins``.
+
+The Origin is compared with the Host header, which the browser takes from the address it
+opened. Against DNS rebinding (an attacker's name that now resolves to the robot) both match,
+so there the token is the protection: a rebound page cannot read it from this node's URL.
 """
 import hmac
 import ipaddress

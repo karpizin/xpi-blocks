@@ -27,6 +27,7 @@ ros__parameters:
   token: "YOUR_TOKEN_HERE"
   allowed_users: [YOUR_ID]
 ```
+IDs can be numbers or strings (`["12345678"]`); anything that is not a number stops the node.
 
 ### 4. Launch
 ```bash
@@ -45,8 +46,10 @@ ros2 run xpi_inputs telegram_bot_node --ros-args -r ~/image_raw:=/image_raw
 
 ## ⚙️ Logic
 *   **Menu:** Defined in YAML as rows of strings.
-*   **Actions:** Defined as `Trigger:topic:Type:Value`.
-*   **Photo:** Triggering an action with `topic:internal` and type `photo` grabs the latest frame from `~/image_raw`.
+*   **Actions:** Defined as `Trigger:topic:Type:Value`, with Type `Bool`, `String`, `Int32`,
+    `Float32` or `Empty` (no value). An action of another type is skipped.
+*   **Photo:** Triggering an action with `topic:internal` and type `photo` grabs the latest frame
+    from `~/image_raw` (`rgb8`, `bgr8` or `mono8`, padded rows included) and sends it as a JPEG.
 
 ## 🔔 Notifications
 ```bash

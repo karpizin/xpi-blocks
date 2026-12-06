@@ -1,77 +1,89 @@
 # Desktop Simulation Guide (Docker + Gazebo)
 
-This guide provides a comprehensive walkthrough for setting up the **XPI-Blocks** simulation environment on a standard **amd64 Desktop/Laptop (Ubuntu)** using **Docker Compose** and **Gazebo**.
+Run the hexapod model in **Gazebo** (classic) and **RViz** on an amd64 Ubuntu desktop or laptop,
+in a container built from the XPI-Blocks image.
 
-Using Docker ensures that your host system remains clean and that all ROS2 dependencies are perfectly configured.
+> **What works today:** the hexapod spawns in the hilly terrain world with its IMU and contact
+> sensors, ros2_control loads and activates its joint controllers, and the whole control stack
+> (mux, gait, body kinematics, leveler, heading) runs next to it. The bridge from the stack's
+> foot targets to the 18 joint commands is **not written yet**, so the model stands but does
+> not walk ([Next Key Tasks](NEXT_KEY_TASKS.md#2-hexapod-from-foot-targets-to-servos)). You can
+> move single joints by hand (step 4).
 
 ---
 
-## 🛠 1. Prerequisites on Host Machine
-Before starting, ensure your Ubuntu host has Docker and the necessary X11 tools for GUI forwarding.
+## 🛠 1. Prerequisites on the host
 
 ```bash
-# 1. Install Docker & Compose (if not already installed)
-sudo apt update && sudo apt install docker.io docker-compose-v2 -y
+# Docker with the compose plugin, and xhost to let the container open windows
+sudo apt update && sudo apt install docker.io docker-compose-v2 x11-xserver-utils -y
+sudo usermod -aG docker $USER        # log out and in again
 
-# 2. Install xhost to allow the container to open windows on your desktop
-sudo apt install x11-xserver-utils -y
-
-# 3. Enable local GUI access for Docker (IMPORTANT!)
+# Allow local containers to open windows on your display (until the next login)
 xhost +local:docker
 ```
 
 ---
 
-## 🚀 2. Launching with Docker Compose
+## 🚀 2. Build and start the simulation container
 
-We use `docker-compose.sim.yml` to handle GUI forwarding and volume mounting. The simulation needs no hardware access: start hardware nodes with `mock_hardware:=true`.
+`docker-compose.sim.yml` builds [`Dockerfile.sim`](../Dockerfile.sim): the released XPI-Blocks
+image plus Gazebo, ros2_control, xacro and RViz, which the robot image leaves out. The simulation
+needs no hardware; hardware nodes run with `mock_hardware:=true`.
 
-### Build and Start
 ```bash
-# Navigate to project root
-cd ~/Documents/xpi-blocks
-
-# Build and start the container using the simulation config
+cd xpi-blocks                                    # the repository
+docker compose -f docker-compose.sim.yml build   # once, ~1 GB on top of the image
 docker compose -f docker-compose.sim.yml up -d
 ```
+To simulate your own changes, build the robot image first and use it as the base:
+```bash
+docker build -t xpi-blocks .
+docker compose -f docker-compose.sim.yml build --build-arg BASE=xpi-blocks
+```
 
-### Enter the Container
+Open a shell in the container (as the user the nodes run as; the repository is `/xpi_ws`):
 ```bash
 docker exec -it -u xpi xpi_sim bash
 ```
 
 ---
 
-## 🎮 3. Running the Gazebo Simulation
+## 🎮 3. Start Gazebo with the hexapod
 
-Once inside the container, initialize the environment and launch the Hexapod simulation.
-
+Inside the container:
 ```bash
-# 1. Launch the Hexapod in Gazebo
-# This will open the Gazebo 3D environment with the physical model
+cd /xpi_ws
 ros2 launch projects/hexapod_master/scripts/gazebo.launch.py
+```
+Gazebo opens with the terrain; the log ends with `Configured and activated joint_state_broadcaster`
+and `... hexapod_joint_controller`. Check from a second shell:
+```bash
+ros2 control list_controllers
+ros2 topic echo /joint_states --once
+```
+
+The control stack, in another shell (its velocity inputs go through `cmd_vel_mux`):
+```bash
+ros2 launch projects/hexapod_master/scripts/hexapod_full.launch.py mock_hardware:=true
+ros2 topic pub -r 10 /cmd_vel/web geometry_msgs/msg/Twist "{linear: {x: 0.1}}"
+ros2 topic echo /hexapod/leg_rf/goal_point  # the foot targets the gait computes
 ```
 
 ---
 
-## 🧪 4. Control and Test the Robot
+## 🦿 4. Move joints by hand
 
-While Gazebo is running, open a **new terminal** on your host and enter the container again to send commands.
-
-### Option A: Run the Automated Test Suite
-This is the fastest way to verify everything works (movement, rotation, etc.).
+The position controller takes the 18 joint angles (radians) in the order of
+`config/hexapod_controllers.yaml` (rf, rm, rb, lf, lm, lb; coxa, femur, tibia each):
 ```bash
-# Inside the container shell:
-bash /Users/slava/Documents/xpi-blocks/projects/hexapod_master/scripts/demos/run_all_tests.sh
+ros2 topic pub --once /hexapod_joint_controller/commands std_msgs/msg/Float64MultiArray \
+  "{data: [0,0.4,-0.8, 0,0.4,-0.8, 0,0.4,-0.8, 0,0.4,-0.8, 0,0.4,-0.8, 0,0.4,-0.8]}"
 ```
 
-### Option B: Manual Movement Commands
+RViz with sliders for every joint, without Gazebo:
 ```bash
-# Move forward in the simulator
-ros2 topic pub -r 10 /cmd_vel/web geometry_msgs/msg/Twist "{linear: {x: 0.1}}"   # a cmd_vel_mux input
-
-# Rotate to a specific heading (90 degrees left)
-ros2 topic pub --once /hexapod/target_heading std_msgs/msg/Float32 "{data: 1.57}"
+ros2 launch projects/hexapod_master/scripts/view_hexapod.launch.py
 ```
 
 ---
@@ -80,15 +92,8 @@ ros2 topic pub --once /hexapod/target_heading std_msgs/msg/Float32 "{data: 1.57}
 
 | Issue | Solution |
 | :--- | :--- |
-| **"No protocol specified"** | Run `xhost +local:docker` on your **Host** machine. |
-| **Gazebo is black or crashes** | Ensure your Host has 3D acceleration enabled. If using NVIDIA, install the `nvidia-container-toolkit`. |
-| **I2C/GPIO Errors** | This is expected on PC. Use `mock_hardware:=true` for hardware nodes. |
-| **Permission Denied** | Ensure your user is in the `docker` group: `sudo usermod -aG docker $USER`. |
-
----
-
-## 🎯 Summary of Commands
-1.  **Host:** `xhost +local:docker`
-2.  **Start:** `docker compose -f docker-compose.sim.yml up -d`
-3.  **Simulate:** `docker exec -it -u xpi xpi_sim /entrypoint.sh ros2 launch projects/hexapod_master/scripts/gazebo.launch.py`
-4.  **Test:** `docker exec -it -u xpi xpi_sim /entrypoint.sh bash projects/hexapod_master/scripts/demos/run_all_tests.sh`
+| **"No protocol specified"**, no window | Run `xhost +local:docker` on the **host**. |
+| **Gazebo is black or crashes** | 3D acceleration: uncomment `/dev/dri` in `docker-compose.sim.yml` (Intel/AMD); NVIDIA needs the `nvidia-container-toolkit`. Without a display, only `gzserver` runs (fine for `ros2 control` checks). |
+| **`hexapod_joint_controller` not loaded** | Look for the first error from `gzserver` in the launch output; the controller file is passed to the model by `gazebo.launch.py`. |
+| **I2C/GPIO errors** | Expected on a PC: start hardware nodes with `mock_hardware:=true`. |
+| **Permission denied on the Docker socket** | Add your user to the `docker` group (step 1). |

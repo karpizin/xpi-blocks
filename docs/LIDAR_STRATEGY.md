@@ -22,16 +22,17 @@ Best for: Object recognition, complex obstacle avoidance, gesture control.
 
 ---
 
-## 🛠 Integration Priority
+## 🛠 Integration Status
 
-### Phase 1: High-Frequency 1D (Current Focus)
-Ensure robust UART/I2C drivers for TFmini and TF-Luna to support high-speed movement.
+| Class | Supported | Planned |
+| :--- | :--- | :--- |
+| 1D | VL53L1X, TF-Luna / TFmini Plus / TF02-Pro / TF03, HC-SR04 / JSN-SR04T (C++) | Garmin LIDAR-Lite |
+| Multizone / solid-state | VL53L5CX / VL53L8CX (8x8), DFRobot SEN0682 (64x8) | |
+| 2D 360° | LDROBOT LD19 / LD06 (C++), SLAM with `slam_toolbox` | RPLIDAR A1/A2 through the vendor's ROS 2 driver with a ready launch file |
+| 3D / depth | | Luxonis OAK-D (depth plus on-camera detection, a strong fit for the MCP agent), Livox Mid-360 |
 
-### Phase 2: Spatial AI (OAK-D)
-Integrating Luxonis OAK-D is a top priority for the **MCP Agent**. It provides not just depth, but semantic information (e.g., "Person at 2.5m, 30° Left").
-
-### Phase 3: High-End SLAM
-Providing standard bridges for Livox and RPLIDAR using official ROS2 drivers but with simplified XPI-Blocks configuration.
+Next: a depth camera (OAK-D), so the MCP agent gets "person at 2.5 m, 30° left" rather than
+raw ranges.
 
 ---
 

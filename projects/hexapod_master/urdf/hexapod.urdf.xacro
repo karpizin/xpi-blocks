@@ -1,6 +1,10 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="hexapod_master">
 
+  <!-- Controller parameters for gazebo_ros2_control; gazebo.launch.py passes the file in this
+       repository: xacro hexapod.urdf.xacro controllers:=<path> -->
+  <xacro:arg name="controllers" default="hexapod_controllers.yaml"/>
+
   <!-- Constants -->
   <xacro:property name="body_m" value="1.0" />
   <xacro:property name="leg_m" value="0.1" />
@@ -43,7 +47,7 @@
 
   <gazebo>
     <plugin name="gazebo_ros2_control" filename="libgazebo_ros2_control.so">
-      <parameters>/Users/slava/Documents/xpi-blocks/projects/hexapod_master/config/hexapod_controllers.yaml</parameters>
+      <parameters>$(arg controllers)</parameters>
     </plugin>
   </gazebo>
 

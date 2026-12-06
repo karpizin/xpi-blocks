@@ -10,7 +10,7 @@ nodes are lifecycle nodes with a guaranteed stop on deactivate: see
 ## 📦 Projects (Integrated Systems)
 *   **Rover (TB6612)** - `ros2 launch xpi_projects rover_tb6612.launch.py`: motor driver + [diff drive](../blocks/actuators/diff_drive/README.md) + [cmd_vel mux with emergency stop](../blocks/actuators/cmd_vel_mux/README.md).
 *   **Rover with a microcontroller** - `ros2 launch xpi_projects rover_mcu.launch.py`: motors, encoders and the stop button on an [ESP32 / Pico over micro-ROS](../blocks/mcu/xpi_mcu/README.md); diff drive, mux and odometry on the Pi.
-*   **[Hexapod](../projects/hexapod_master/README.md)** - Six-legged walker: IK, gaits, terrain adaptation, emergency stop ([operations guide](../projects/hexapod_master/docs/OPERATIONS_GUIDE.md)).
+*   **[Hexapod](../projects/hexapod_master/README.md)** - Six-legged walker: IK, gaits, leveling and emergency stop up to the foot targets; the servo output is not written yet ([operations guide](../projects/hexapod_master/docs/OPERATIONS_GUIDE.md)).
 *   **[Smart Motor Unit](../projects/smart_motor/README.md)** - Closed-loop motor control (Driver + Encoder + Current).
 *   **[Weather Station](../projects/weather_station/README.md)** - Integrated environment monitor (BME280 + CCS811 + MAX44009).
 *   **[SwarmNet](../projects/swarm_net/README.md)** - Decentralized swarm protocol over LoRa mesh (concept and plan).
@@ -26,12 +26,13 @@ nodes are lifecycle nodes with a guaranteed stop on deactivate: see
 *   **[xpi-top Monitor](../src/xpi_tools/README.md)** - TUI dashboard for viewing sensor data (SSH-friendly).
 
 ## 🎙️ Audio & Sound Intelligence
-*   **[Speech-to-Text (Whisper)](../src/xpi_audio/xpi_audio/whisper_stt_node.py)** - Local speech recognition using faster-whisper.
+*   **[Speech-to-Text (Whisper)](../blocks/audio/whisper_stt/README.md)** - Local speech recognition using faster-whisper.
 *   **[Text-to-Speech (Piper)](../blocks/audio/piper_tts/README.md)** - High-quality local neural voice output.
 *   **[Audio Beat Detector](../blocks/sensors/audio/beat_detector/README.md)** - Real-time musical beat tracking and rhythm analysis.
 *   **[ReSpeaker Mic Array v2.0](../blocks/sensors/audio/respeaker/README.md)** - 4-mic array with Direction of Arrival (DOA) and voice detection.
 *   **[Audio Level Monitor](../blocks/sensors/audio/analyzer/README.md)** - Real-time noise level (dB) and RMS monitoring.
 *   **[YAMNet Sound Classifier](../blocks/sensors/audio/yamnet/README.md)** - Local Edge AI classification of 500+ sound types (Siren, Bark, etc.).
+*   **[Audio Scene Analyzer (LLM)](../blocks/llm/audio_analyzer/README.md)** - A clip recorded when it gets loud, described by a multimodal model (Gemini).
 
 ## 👁️ Vision & AI (CV / VLM / MCP)
 *   **[LiDAR Strategy](../docs/LIDAR_STRATEGY.md)** - Technical guide on choosing between 1D, 2D, and 3D distance sensors.
@@ -92,6 +93,7 @@ nodes are lifecycle nodes with a guaranteed stop on deactivate: see
 *   **[VEML6070 UV Sensor](../blocks/sensors/environment/uv_veml6070/README.md)** - Ultraviolet light intensity (I2C).
 *   **[LTR-390 UV Sensor](../blocks/sensors/environment/uv_ltr390/README.md)** - UV index and ambient light (I2C).
 *   **[TCS34725 Color Sensor](../blocks/sensors/tcs34725/README.md)** - RGB color and light sensor with IR filter.
+*   **[APDS-9960 RGB, Gesture & Proximity](../blocks/sensors/apds9960/README.md)** - Ambient light, colour, proximity and swipe gestures (I2C).
 *   **[TCS3200 Color Sensor](../blocks/sensors/color/tcs3200/README.md)** - Color-to-frequency converter (GPIO; C++, frequency from kernel edge timestamps).
 *   **[AS7341 Spectral Sensor](../blocks/sensors/as7341/README.md)** - 11-Channel spectral color analyzer.
 *   **[RFID/NFC (PN532)](../blocks/sensors/nfc/README.md)** - Contactless tag identification via I2C.
@@ -139,6 +141,8 @@ nodes are lifecycle nodes with a guaranteed stop on deactivate: see
 ## 🔋 Power & Energy
 *   **[INA219 Power Monitor](../blocks/power/ina219/README.md)** - Voltage, Current, Power sensor (I2C).
 *   **[MAX17048 Battery Gauge](../blocks/power/max17048/README.md)** - Accurate LiPo fuel gauge (I2C).
+*   **[IP5306 Power Bank IC](../blocks/power/ip5306/README.md)** - Battery level in 25 % steps and charging state of budget UPS HATs (I2C).
+*   **[SW6106 Fast Charge Power Bank IC](../blocks/power/sw6106/README.md)** - Battery voltage, current and charge of the Waveshare Li-ion Battery HAT (I2C).
 *   **[ACS712 Current Sensor](../blocks/power/acs712/README.md)** - Analog Hall-effect current sensor (via ADS1115).
 *   **[MAX471 Voltage/Current](../blocks/power/max471/README.md)** - Analog V/A sensor (via ADS1115).
 *   **[EPEver Tracer MPPT](../blocks/power/epever_mppt/README.md)** - Solar charge controller monitoring (Modbus RS-485).

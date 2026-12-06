@@ -119,7 +119,7 @@ class BNO055Node(SensorNode):
         self.declare_parameter('i2c_bus', 1)
         self.declare_parameter('publish_rate', 20.0) # Hz
         self.declare_parameter('frame_id', 'bno055_link')
-        self.declare_parameter('mock_hardware', not HAS_HARDWARE)
+        self.declare_parameter('mock_hardware', False)   # never on by itself: not even without the library
         self.declare_parameter('calibration_file', DEFAULT_CALIBRATION_FILE)   # '' = keep nothing
         self.declare_parameter('save_calibration', True)   # save when fully calibrated (3/3/3/3)
 
@@ -134,8 +134,7 @@ class BNO055Node(SensorNode):
             self.mock_sensor = _MockBNO055()
         else:
             if not HAS_HARDWARE:
-                self.get_logger().error('BNO055 libraries not found. Install with: pip install adafruit-circuitpython-bno055')
-                raise RuntimeError('Library missing')
+                hardware_unavailable(self, 'BNO055', ImportError('adafruit-circuitpython-bno055 is not installed (pip install adafruit-circuitpython-bno055)'))
             
             try:
                 # Initialize I2C and sensor

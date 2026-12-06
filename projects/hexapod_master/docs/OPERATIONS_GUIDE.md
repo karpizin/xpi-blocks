@@ -9,7 +9,10 @@ The system is built on a top-down principle:
 2.  **Auto-Leveler Node** (`/imu/data`) -> Generates body correction angles (leveling).
 3.  **Body Node** (Hub) -> Aggregates data from Gait and Leveler, calculates final (X,Y,Z) coordinates for each of the 6 legs.
 4.  **IK Bridge** -> Translates (X,Y,Z) for each leg into 3 servo angles (Coxa, Femur, Tibia).
-5.  **Hardware Driver** -> Sends angles to physical servos or the simulator.
+    *Not written yet:* the body node publishes the foot targets on `/hexapod/<leg>/goal_point`
+    (`leg_rf` ... `leg_lb`) and nothing consumes them.
+5.  **Hardware Driver** -> Sends angles to physical servos or the simulator. *Not written yet*
+    (servo channels on a PCA9685, `/hexapod_joint_controller/commands` in Gazebo).
 6.  **Heading Controller** -> High-level pilot for turning to specific angles.
 7.  **Circular Motion** -> High-level pilot for following circular paths.
 8.  **Contact Bridge** -> (Simulation only) Translates physical ground contact in Gazebo into terrain adaptation feedback.
@@ -28,7 +31,9 @@ ros2 launch projects/hexapod_master/scripts/view_hexapod.launch.py
 ```
 
 ### 3. Simulation (Gazebo)
-Launches the robot in a custom **Hilly Terrain World** (`hexapod_terrain.world`) with simulated IMU and contact sensors.
+Launches the robot in a custom **Hilly Terrain World** (`hexapod_terrain.world`) with simulated IMU
+and contact sensors and its ros2_control joint controllers. Until the IK bridge exists the model
+stands; joints can be set by hand ([simulation guide](../../../docs/SIMULATION_DESKTOP.md)).
 ```bash
 ros2 launch projects/hexapod_master/scripts/gazebo.launch.py
 ```
