@@ -32,8 +32,7 @@ class SerialBridgeNode(Node):
         self.mode = self.get_parameter('mode').value.lower()
 
         if self.mode not in ['text', 'binary']:
-            self.get_logger().error(f"Invalid mode '{self.mode}'. Defaulting to 'text'.")
-            self.mode = 'text'
+            raise ValueError(f"mode must be 'text' or 'binary', got '{self.mode}'")
 
         # 2. Serial Connection
         self.serial_conn = None
@@ -119,8 +118,13 @@ class SerialBridgeNode(Node):
                     else:
                         time.sleep(0.01) # Avoid busy loop
 
-            except Exception as e:
-                self.get_logger().error(f"Error in read loop: {e}")
+            except Exception as e:  # noqa: BLE001 - the port is gone (USB unplugged): reopen it
+                self.get_logger().error(f"Error in read loop: {e}; reconnecting")
+                try:
+                    self.serial_conn.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                self.serial_conn = None   # the branch above reopens it every second
                 time.sleep(1.0)
 
     def _tx_text_callback(self, msg):
