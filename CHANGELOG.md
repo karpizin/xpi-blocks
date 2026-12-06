@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+### Added
 - **`pca9685_node`: command watchdog.** An ESC on a PCA9685 channel (as the servo block's README
   suggests) kept its last throttle when the commands stopped, so a crashed controller or a lost
   link left the motor running. `cmd_timeout` (s, default 0 = off: a servo is often set once),
@@ -9,7 +10,6 @@
   watched channel without a command for `cmd_timeout` goes to the failsafe value, also on
   `deactivate` when `hold_on_deactivate` keeps the servos. Launch arguments of the same names;
   the README's ESC example now sets them.
-
 - **Lifecycle actuators** ([guide](docs/ACTUATOR_LIFECYCLE.md)): `tb6612_driver_node`,
   `l298_driver_node`, `vnh2sp30_node`, `pca9685_motor_node`, `esc_driver`, `pca9685_node` and
   `direct_servo_node` are ROS 2 managed nodes on a shared base, `xpi_commons.actuator.ActuatorNode`.
@@ -26,14 +26,9 @@
     the chip used to keep its pulses after the node exited); `direct_servo_node` moves to
     `initial_value` on activate; `pca9685_node`, `pca9685_motor_node` and `esc_driver` stop at
     start when their hardware is missing (they used to log an error and run without it).
-- A node whose hardware error was not logged (`get_smbus` raises without logging) no longer exits
-  with code 1 in silence: `run_node` logs it.
 - **Direct GPIO servo command watchdog**: `cmd_timeout` (default 0 = off) and `failsafe_value`
   (default NaN = release, no pulses): an ESC on a GPIO pin stops when its commands stop; also on
   deactivate with `hold_on_deactivate`. Launch arguments.
-- Tests: `rclpy.lifecycle` in the rclpy stub (Humble's state machine: an exception in a
-  transition is ERROR and runs `on_error`, an impossible transition raises).
-
 - **xpi_doctor** (`ros2 run xpi_tools xpi_doctor`): checks the computer (I2C / SPI / GPIO / UART
   device nodes, `config.txt`, the serial console, permissions, ROS 2, Python modules), scans I2C
   buses, serial ports and 1-Wire, and names the block to start for each device. I2C chips are told
@@ -46,11 +41,21 @@
   Nothing writes data to a device; addresses where a chip acts on any write (PCF8574, MCP4725,
   TCA9548A, HT16K33) get plain reads only unless `--deep`; serial ports are only listened to.
 
+### Changed
+- **Launch files restart nodes that exit**: every node in the 120 launch files is started again
+  3 s after it exits (a crash, a lost device), so the robot does not lose the function until
+  someone restarts it. `respawn:=false` turns it off (the old behaviour). A node whose hardware
+  is missing is retried every 3 s and logs its error each time; rviz2 is not restarted.
+
+### Fixed
+- A node whose hardware error was not logged (`get_smbus` raises without logging) no longer exits
+  with code 1 in silence: `run_node` logs it.
+- Tests: `rclpy.lifecycle` in the rclpy stub (Humble's state machine: an exception in a
+  transition is ERROR and runs `on_error`, an impossible transition raises).
 - **LM75A: temperatures below 0 C were published as +100 to +128 C** (the sign of the 9-bit value
   was removed with 256 instead of 512: -10 C came out as +118 C). The register is now decoded as
   the datasheet's 11-bit two's complement value, 0.125 C steps on the LM75A (0.5 C before; the
   older 9-bit LM75 reads the same as before). Tested against the datasheet's example codes.
-
 - **HDC1080 rewritten after the datasheet.** Each reading wrote the register pointer again
   (`read_i2c_block_data`), which restarts the conversion, and the chip does not acknowledge reads
   while converting: the node most likely never read a value. It now triggers once and reads the
@@ -68,6 +73,30 @@
   `/diagnostics` (the report of the missing device) as data.
 
 ### Fixed
+- **Found by new tests** (coverage of 11 weakly tested nodes from 58 % to 97 %):
+  - `mouse_node` crashed on its first message: the wheel axis was an int in `Joy.axes` (rclpy
+    accepts only floats). A missing mouse now stops the node instead of leaving it idle; `mode`,
+    `poll_rate` and `decay` are checked.
+  - `telegram_bot`: the photo button failed in real ROS (the image is an `array.array`, which has no
+    `.copy()`); padded rows and `mono8` are handled, other encodings get a clear reply. `Int32`
+    actions answered "Sent" and published nothing. `allowed_users` given as strings (YAML) refused
+    everyone.
+  - `xpi_top` showed a `BatteryState` as a temperature (it has a `temperature` field too).
+  - `serial_bridge` did not reopen a port that disappeared while running (only one missing at
+    start); an unknown `mode` stops the node instead of falling back to text.
+  - `w25qxx`: a write crossing a 256-byte page boundary wrapped around and overwrote the start of
+    the page; it is now refused with a warning.
+  - `modbus_rtu`: a missing port or an invalid `register_map` stops the node instead of a node that
+    publishes nothing or `{}`.
+  - `ssd1306` without luma.oled: bitmaps in mock mode crashed.
+
+- **Hexapod simulation**: Gazebo crashed while loading the model (the URDF pointed at the
+  controller file by an absolute path on one developer's Mac); the controllers are loaded with
+  controller_manager's spawner (`ros2 control load_controller` failed through the ros2 daemon);
+  `view_hexapod.launch.py` read a `hexapod.urdf` that does not exist. `Dockerfile.sim` adds
+  Gazebo, ros2_control, xacro and RViz to the image for `docker-compose.sim.yml`. The hexapod
+  docs now say what is missing: the bridge from foot targets to servos / the simulator.
+
 - **BNO055, MPU9250, MCP23017, PMW3901 (optical flow)**: `mock_hardware` defaulted to "the driver
   library is missing", so without the library these nodes published simulated data that looked
   real. It now defaults to false like everywhere else; a missing library stops the node with the
@@ -79,27 +108,14 @@
 - **BH1750, MAX44009, SW6106, OPT3001, TCS34725, TSL2561**: a missing I2C bus or chip stops the
   node with an error (exit code 1) instead of a node that runs and never publishes; SW6106 read
   errors are logged as warnings instead of debug messages.
-
-### Security
-- CI checks the Python locks with `pip-audit` (`scripts/audit-python-deps.py`): a known
-  vulnerability fails the build unless its exact version is listed with the reason in
-  `requirements-audit-exceptions.txt`. Accepted for now: Pillow 12.3.0, filelock 4.1.0 (the fixed
-  releases need Python 3.11; Humble is 3.10), setuptools 79.0.1 (colcon-core requires < 80) and
-  protobuf 4.25.9 (mediapipe requires < 5).
-
-### Fixed
 - **Sonar trend / pattern analyzers**: one LLM request at a time. Every analysis interval (5 s,
   10 s) started a new request thread without waiting for the previous one; with a slow local
   model and the 120 s LLM timeout that was up to 24 requests at once. An interval is now skipped
   while a request is running.
-
-### Fixed
 - **vlm_observer**: one VLM request at a time. The "processing" flag was set inside the request
   thread, so a timer tick and a `~/trigger` right after it started two requests in parallel (the
   race fixed in audio_analyzer in 0.5). The request slot is now taken before the thread starts
   and freed when the request ends or fails; threads are daemons.
-
-### Fixed
 - **Serial devices reconnect**: GPS, RTK GPS, Benewake LiDARs (`tf_serial`), HLK mmWave radars,
   PMS5003, BMV080 (Modbus), SEN0682 dToF, DWM1001 UWB, the LTE modem and HC-12 reopen their port
   after the USB adapter is unplugged and plugged in again (they logged a warning every few
@@ -112,11 +128,12 @@
 - Tests: the rclpy stub enforces rclpy's "one severity per log call site" rule (it found a helper
   that logged both warnings and info from one line and crashed the node on reconnect).
 
-### Changed
-- **Launch files restart nodes that exit**: every node in the 120 launch files is started again
-  3 s after it exits (a crash, a lost device), so the robot does not lose the function until
-  someone restarts it. `respawn:=false` turns it off (the old behaviour). A node whose hardware
-  is missing is retried every 3 s and logs its error each time; rviz2 is not restarted.
+### Security
+- CI checks the Python locks with `pip-audit` (`scripts/audit-python-deps.py`): a known
+  vulnerability fails the build unless its exact version is listed with the reason in
+  `requirements-audit-exceptions.txt`. Accepted for now: Pillow 12.3.0, filelock 4.1.0 (the fixed
+  releases need Python 3.11; Humble is 3.10), setuptools 79.0.1 (colcon-core requires < 80) and
+  protobuf 4.25.9 (mediapipe requires < 5).
 
 ## 0.5.0 — 2026-12-04
 

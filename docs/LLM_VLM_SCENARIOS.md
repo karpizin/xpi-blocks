@@ -38,7 +38,7 @@ This document outlines potential scenarios for integrating Large Language Models
 
 ## Group C: High-Level Interpretation and Control (VLM, Tool Calling)
 
-### C.1. Object Recognition (VLM)
+### C.1. Object Recognition (VLM) - **IMPLEMENTED** (`vlm_observer_node`, the MCP `look` tool)
 *   **Input:** Camera frames (image stream) + textual query ("What do you see?", "Find red object").
 *   **VLM Task:** Identify objects in the image.
 *   **LLM Task:** Answer user query using VLM data ("I see a blue cup on the table and a book next to it").
@@ -48,7 +48,7 @@ This document outlines potential scenarios for integrating Large Language Models
 *   **LLM Task:** Interpret command and invoke corresponding ROS2 service/topic using a "Tool Calling" mechanism for our actuators (Relay, PCA9685).
 *   **Output:** Invocation of appropriate ROS2 interface.
 
-### C.3. Contextual Control (VLM + Tool Calling)
+### C.3. Contextual Control (VLM + Tool Calling) - **PARTLY** (`mcp_agent_node` and `mcp_server_node` look and drive; no arm to grasp with)
 *   **Input:** Camera feed, user command ("Pick up the blue object").
 *   **VLM Task:** Determine location of the blue object.
 *   **LLM Task:** Plan and execute actions: "Drive to the blue object", "Pick it up" (invoking movement and grasping services).

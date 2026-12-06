@@ -1,9 +1,9 @@
 services:
   xpi_sim:
-    image: xpi-blocks
+    image: xpi-blocks-sim
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.sim     # the robot image + Gazebo, ros2_control, xacro, RViz
     container_name: xpi_sim
     # Simulation needs no hardware: run nodes with mock_hardware:=true.
     network_mode: host

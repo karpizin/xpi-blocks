@@ -72,10 +72,17 @@ except ImportError:
         @staticmethod
         def truetype(font_file, size):
             return None
+    class _MockImage:
+        def __init__(self, mode, size):
+            self.mode, self.size, self.pixels = mode, size, {}
+
+        def load(self):
+            return self.pixels
+
     class Image:
         @staticmethod
         def new(mode, size):
-            return None
+            return _MockImage(mode, size)   # bitmaps in mock mode without Pillow
     OLED_RESOLUTIONS = {
         "128x64": ssd1306,
         "128x32": ssd1306,
