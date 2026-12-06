@@ -57,14 +57,15 @@ class SensorMonitor(Node):
         # Format data nicely based on type
         val_str = "???"
         
-        if hasattr(msg, 'temperature'):
+        # by type first: BatteryState also has a temperature field
+        if isinstance(msg, BatteryState):
+            val_str = f"{msg.voltage:.2f} V | {msg.current:.3f} A"
+        elif hasattr(msg, 'temperature'):
             val_str = f"{msg.temperature:.2f} °C"
         elif hasattr(msg, 'illuminance'):
             val_str = f"{msg.illuminance:.1f} Lux"
         elif hasattr(msg, 'relative_humidity'):
             val_str = f"{msg.relative_humidity:.1f} %"
-        elif hasattr(msg, 'voltage'): # BatteryState
-            val_str = f"{msg.voltage:.2f} V | {msg.current:.3f} A"
         elif hasattr(msg, 'range'):
             val_str = f"{msg.range:.2f} m"
         elif hasattr(msg, 'fluid_pressure'):

@@ -59,4 +59,6 @@ On startup, the node reads the JEDEC ID from the chip and identifies its capacit
 
 ## ⚠️ Important Considerations
 *   **Erase before Write:** Unlike RAM or EEPROM, Flash bits can only be changed from 1 to 0 during programming. To set a bit back to 1, you must erase the entire sector (typically 4KB).
+*   **Pages:** one write programs within a 256-byte page. A write that would cross a page boundary
+    (start address low byte + length > 256) is refused with a warning: split it at the boundary.
 *   **Write Cycles:** These chips have a limit of approximately 100,000 erase/write cycles. Avoid frequent continuous writing in tight loops.

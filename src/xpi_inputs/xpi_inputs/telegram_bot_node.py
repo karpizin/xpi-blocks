@@ -24,7 +24,14 @@ class TelegramBotNode(Node):
         self.declare_parameter('actions', [], ParameterDescriptor(dynamic_typing=True))       # List of strings "TRIGGER:TOPIC:TYPE:VALUE"
 
         self.token = self.get_parameter('token').value
-        self.allowed_users = self.get_parameter('allowed_users').value
+        # IDs from YAML or a launch file may arrive as strings: compare as numbers, or every
+        # user would be refused without a hint (Telegram's user ID is an int)
+        self.allowed_users = []
+        for u in self.get_parameter('allowed_users').value or []:
+            try:
+                self.allowed_users.append(int(str(u).strip()))
+            except ValueError:
+                raise ValueError(f'allowed_users: {u!r} is not a numeric Telegram user ID') from None
         self.menu_layout = self.get_parameter('menu_layout').value # This might need special parsing if passed as list of strings rep
         
         # Simple Actions Parsing
@@ -180,50 +187,44 @@ class TelegramBotNode(Node):
         elif t == 'Float32':
             msg = Float32()
             msg.data = float(v)
-            
+        elif t == 'Int32':
+            msg = Int32()
+            msg.data = int(v)
+
         if msg:
             action['pub'].publish(msg)
 
     async def send_photo(self, update):
-        img = None
         with self.lock:
-            if self.last_image is not None:
-                img = self.last_image.copy()
-        
+            if self.last_image is None:
+                img = None
+            else:
+                # a copy taken under the lock; rclpy gives uint8[] as array.array (no .copy())
+                img = bytes(self.last_image)
+                h, w, step, encoding = self.last_height, self.last_width, self.last_step, self.last_encoding
+
         if img is None:
             await update.message.reply_text("📷 No image available (camera not active?)")
             return
 
-        # Convert to JPEG
+        channels = {'rgb8': 3, 'bgr8': 3, 'mono8': 1}.get(encoding)
+        if channels is None:
+            await update.message.reply_text(f"❌ Unsupported image encoding '{encoding}' (rgb8, bgr8, mono8).")
+            return
         try:
-            # Assuming RGB8 or BGR8. ROS Image is raw bytes.
-            # Need to know encoding. Let's assume 'bgr8' or 'rgb8'.
-            # Image.data is byte array.
-            # Width/Height/Step
-            
-            # Simple manual decode for common formats
-            # If using v4l2_camera, it usually sends 'rgb8'. OpenCV uses 'bgr8'.
-            
-            h = self.last_height
-            w = self.last_width
-            
-            # Construct NP array
-            dtype = np.uint8
-            channels = 3
-            np_arr = np.frombuffer(img, dtype=dtype).reshape((h, w, channels))
-            
-            # If rgb8, convert to bgr8 for opencv
-            if self.last_encoding == 'rgb8':
-                np_arr = cv2.cvtColor(np_arr, cv2.COLOR_RGB2BGR)
-            
-            # Encode to JPEG
+            # rows can be padded: step bytes per row, of which w * channels are pixels
+            rows = np.frombuffer(img, dtype=np.uint8).reshape((h, step))[:, :w * channels]
+            np_arr = rows.reshape((h, w, channels)) if channels == 3 else rows.reshape((h, w))
+            if encoding == 'rgb8':
+                np_arr = cv2.cvtColor(np_arr, cv2.COLOR_RGB2BGR)   # OpenCV encodes BGR
+
             ret, jpeg = cv2.imencode('.jpg', np_arr)
             if ret:
                 await update.message.reply_photo(jpeg.tobytes())
             else:
                 await update.message.reply_text("❌ Failed to encode image.")
-                
-        except Exception as e:
+
+        except Exception as e:  # noqa: BLE001 - a malformed image must not break the handler
             self.get_logger().error(f"Image processing error: {e}")
             await update.message.reply_text("❌ Image processing error.")
 
@@ -232,6 +233,7 @@ class TelegramBotNode(Node):
             self.last_image = msg.data
             self.last_width = msg.width
             self.last_height = msg.height
+            self.last_step = msg.step or msg.width * (1 if msg.encoding == 'mono8' else 3)
             self.last_encoding = msg.encoding
 
     MAX_MESSAGE = 4096   # Telegram's limit for one text message

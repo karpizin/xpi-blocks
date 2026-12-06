@@ -115,6 +115,12 @@ class W25QxxNode(Node):
         addr = (msg.data[0] << 16) | (msg.data[1] << 8) | msg.data[2]
         payload = list(msg.data[3:])
 
+        if (addr & 0xFF) + len(payload) > 256:
+            # a page program wraps around inside its 256-byte page: the end would overwrite
+            # the start of the page instead of going on in the next one
+            self.get_logger().warning(f"Flash Write: {len(payload)} bytes at 0x{addr:06X} cross a "
+                                      f"256-byte page boundary; split the write. Ignored.")
+            return
         self.get_logger().info(f"Flash Write: {len(payload)} bytes at 0x{addr:06X}")
         
         if self.mock_mode:
