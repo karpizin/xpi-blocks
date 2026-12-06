@@ -1,13 +1,16 @@
 from pathlib import Path
 
+import xacro
 from launch import LaunchDescription
 from launch_ros.actions import Node
 
+
 def generate_launch_description():
-    urdf_file = Path(__file__).resolve().parents[1] / 'urdf' / 'hexapod.urdf'
-    
-    with open(urdf_file, 'r') as infp:
-        robot_desc = infp.read()
+    # the model is a xacro file (there is no plain hexapod.urdf)
+    project = Path(__file__).resolve().parents[1]
+    robot_desc = xacro.process_file(
+        project / 'urdf' / 'hexapod.urdf.xacro',
+        mappings={'controllers': str(project / 'config' / 'hexapod_controllers.yaml')}).toxml()
 
     return LaunchDescription([
         Node(

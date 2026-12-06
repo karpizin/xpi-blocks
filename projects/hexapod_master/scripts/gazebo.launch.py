@@ -2,7 +2,7 @@ from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import ExecuteProcess, IncludeLaunchDescription, RegisterEventHandler
+from launch.actions import IncludeLaunchDescription, RegisterEventHandler
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
@@ -14,7 +14,9 @@ def generate_launch_description():
     urdf_file = project_path / 'urdf' / 'hexapod.urdf.xacro'
 
     # 2. Process URDF (using xacro even for plain URDF for future proofing)
-    robot_description_raw = xacro.process_file(urdf_file).toxml()
+    controllers = project_path / 'config' / 'hexapod_controllers.yaml'
+    robot_description_raw = xacro.process_file(
+        urdf_file, mappings={'controllers': str(controllers)}).toxml()
 
     # 3. Nodes
     # Robot State Publisher
@@ -43,16 +45,15 @@ def generate_launch_description():
         output='screen'
     )
 
-    # Load Controllers
-    load_joint_state_broadcaster = ExecuteProcess(
-        cmd=['ros2', 'control', 'load_controller', '--set-state', 'active', 'joint_state_broadcaster'],
-        output='screen'
-    )
+    # Load Controllers: controller_manager's spawner (`ros2 control load_controller` through the
+    # ros2 daemon fails on Humble's ros2controlcli with an xmlrpc error)
+    load_joint_state_broadcaster = Node(
+        package='controller_manager', executable='spawner',
+        arguments=['joint_state_broadcaster'], output='screen')
 
-    load_hexapod_controller = ExecuteProcess(
-        cmd=['ros2', 'control', 'load_controller', '--set-state', 'active', 'hexapod_joint_controller'],
-        output='screen'
-    )
+    load_hexapod_controller = Node(
+        package='controller_manager', executable='spawner',
+        arguments=['hexapod_joint_controller'], output='screen')
 
     return LaunchDescription([
         node_robot_state_publisher,

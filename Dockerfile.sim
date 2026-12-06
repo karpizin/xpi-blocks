@@ -1,0 +1,21 @@
+# Desktop simulation image: the XPI-Blocks image plus Gazebo (classic), ros2_control, xacro and
+# RViz, which the robot image leaves out (a Pi does not need them). See docs/SIMULATION_DESKTOP.md.
+#
+#   docker compose -f docker-compose.sim.yml build             # on top of the released image
+#   docker build -t xpi-blocks . && \
+#   docker compose -f docker-compose.sim.yml build --build-arg BASE=xpi-blocks   # on your build
+ARG BASE=ghcr.io/karpizin/xpi-blocks:0.5.0
+FROM ${BASE}
+
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ros-humble-gazebo-ros-pkgs \
+        ros-humble-gazebo-ros2-control \
+        ros-humble-controller-manager \
+        ros-humble-joint-state-broadcaster \
+        ros-humble-position-controllers \
+        ros-humble-xacro \
+        ros-humble-robot-state-publisher \
+        ros-humble-joint-state-publisher-gui \
+        ros-humble-rviz2 \
+    && rm -rf /var/lib/apt/lists/*

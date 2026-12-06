@@ -33,7 +33,8 @@
 *   **Nodes that recover**: a node without its hardware stops with an error instead of publishing
     made-up data; launch files restart a node that exits, and serial devices come back after the
     USB cable is replugged.
-*   **ROS2 Hexapod Stack**: Inverse kinematics and gait generation, behind the same mux and e-stop.
+*   **ROS2 Hexapod Stack**: Inverse kinematics and gait generation, behind the same mux and e-stop
+    (the output to the servos is still to be written).
 *   **Embedded AI & LLM**: Gemini, OpenAI-compatible servers, OpenRouter, Ollama and llama.cpp for
     natural language robot control; LLM tools obey the emergency stop.
 *   **MCP Server** ([`mcp_server_node`](blocks/llm/mcp_server/README.md)): Claude Desktop/Code and

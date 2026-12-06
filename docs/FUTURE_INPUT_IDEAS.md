@@ -2,6 +2,17 @@
 
 This document expands the scope of "Input" beyond standard joysticks and keyboards. It outlines potential future blocks to make robot interaction more diverse, natural, and embedded.
 
+
+> **Status (December 2026):** several of these are blocks now: the rotary encoder
+> ([`rotary_encoder_node`](../blocks/inputs/rotary_encoder/README.md), C++), voice commands
+> ([Whisper](../blocks/audio/whisper_stt/README.md) into an LLM node), sound events
+> ([YAMNet](../blocks/sensors/audio/yamnet/README.md)), the
+> [web joystick](../blocks/inputs/web_joystick/README.md), the
+> [Telegram bot](../blocks/inputs/telegram_bot/README.md) and hand
+> [gestures](../blocks/inputs/gesture_control/README.md). A potentiometer can be read with the
+> [ADS1115 block](../blocks/sensors/analog_input/README.md). Still ideas: the matrix
+> keypad, the Wii Nunchuk, IMU gestures and a Discord bot.
+
 ## 1. Tactile & Embedded Inputs (Physical UI)
 *Inputs mounted directly on the robot chassis for configuration and manual override.*
 
