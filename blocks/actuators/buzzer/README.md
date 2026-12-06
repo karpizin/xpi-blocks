@@ -39,6 +39,14 @@ Passive buzzers require a PWM signal to produce different frequencies.
     ros2 topic pub --once /buzzer/melody std_msgs/String "data: 'StarWars:d=4,o=5,b=45:32p,32f#,32f#,32f#,8b.,8f#.6,32e6,32d#6,32c#6,8b.6,4f#.6,32e6,32d#6,32c#6,8b.6,4f#.6,32e6,32d#6,32e6,8c#.6'"
     ```
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `gpio_pin` | int | `18` | GPIO (BCM) of the buzzer. |
+| `is_passive` | bool | `true` | `true`: passive buzzer, driven with PWM at the note frequency (melodies); `false`: active buzzer with its own oscillator, only switched on and off. |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
+
 ## 📊 Topics
 *   `~/beep` ([std_msgs/Bool](http://docs.ros.org/en/api/std_msgs/html/msg/Bool.html)): Toggle buzzer sound (for active buzzers or fixed-tone passives).
 *   `~/melody` ([std_msgs/String](http://docs.ros.org/en/api/std_msgs/html/msg/String.html)): RTTTL string to play.

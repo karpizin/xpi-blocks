@@ -31,6 +31,13 @@ The TSL2561 communicates via I2C.
 | `poll_rate` | float | `1.0` | Read frequency in Hz |
 | `gain_16x` | bool | `False` | `True` for 16x gain (Low light), `False` for 1x (Bright light) |
 | `integration_time` | int | `2` | `0`=13.7ms, `1`=101ms, `2`=402ms (Default) |
+| `frame_id` | string | `tsl2561_link` | Frame of the messages. |
+
+## 📡 Topics
+
+| Topic | Type | Direction | Description |
+| :--- | :--- | :--- | :--- |
+| `~/illuminance` | `sensor_msgs/Illuminance` | Out | Light in lux. |
 
 ## 🚀 Usage
 

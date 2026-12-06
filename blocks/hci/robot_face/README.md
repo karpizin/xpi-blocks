@@ -11,6 +11,15 @@ This block provides a versatile system for rendering robot facial expressions (p
     *   **LED Matrix Adapter:** The package includes a generic adapter that resizes the face image for 16x16 or 8x8 displays.
     *   **Other Displays:** OLED, TFT, or HDMI outputs can consume the published image stream directly or through a dedicated adapter node.
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `transition_speed` | float | `0.15` | `expression_engine_node`: how fast the face moves to a new expression (0..1 per frame). |
+| `width` | int | `16` | `led_matrix_face_node`: matrix width in LEDs. |
+| `height` | int | `16` | `led_matrix_face_node`: matrix height in LEDs. |
+| `source_image_topic` | string | `/robot_face/eyes_image` | `led_matrix_face_node`: image of the face to scale onto the matrix. |
+
 ## 🚀 Usage
 
 ### 1. Launch the Engine and a Simulator

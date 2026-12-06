@@ -37,6 +37,15 @@ The HC-12 is a long-range (up to 1km) wireless serial communication module opera
     ros2 topic echo /hc12/rx
     ```
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `port` | string | `/dev/ttyS0` | Serial port of the HC-12 (`/dev/ttyAMA0`, `/dev/ttyUSB0`, ...). |
+| `baudrate` | int | `9600` | Baud rate; must match the module (`AT+B...`). |
+| `set_pin` | int | `17` | GPIO (BCM) of the SET pin: pulled low for AT commands. |
+| `use_mock` | bool | `false` | Simulated GPIO for the SET pin (the serial port is still needed). |
+
 ## ⚙️ AT Commands (via Topic)
 To configure the module, send a command to the `~/cmd_at` topic. See [COMMANDS.md](COMMANDS.md) for a full list of commands and mode descriptions.
 

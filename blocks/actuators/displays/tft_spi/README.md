@@ -76,6 +76,10 @@ The node supports layered drawing via the `~/cmd_in` topic. This allows you to p
 *   `width`/`height`: Pixels.
 *   `rotation`: `0`, `90`, `180`, `270`.
 *   `baudrate`: SPI speed (default 24MHz).
+*   `cs_pin` (int, default: `8`): GPIO (BCM) of CS (CE0).
+*   `dc_pin` (int, default: `25`): GPIO (BCM) of DC.
+*   `rst_pin` (int, default: `27`): GPIO (BCM) of RST.
+*   `bl_pin` (int, default: `24`): GPIO (BCM) of the backlight.
 
 ## ⚠️ Performance Note
 The display update is done via Python and `PIL`. For a 240x240 display, expect around **10-15 FPS**. This is sufficient for status screens and "faces", but not for high-speed video.

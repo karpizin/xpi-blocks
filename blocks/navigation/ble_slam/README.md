@@ -102,6 +102,10 @@ ros2 run xpi_navigation ble_ranging_node
 *   `range_sigma_rel` (float, default: `0.3`): Range error growth with distance (fraction of the range).
 *   `init_spread` (float, default: `0.3`): How far (m, standard deviation across the path) the keyframes that heard a new beacon must be from a straight line before it is added.
 *   `save_beacons_file` (string, default: `''`): MAPPING: write the estimated map here on shutdown.
+*   `scan_duration` (float, default: `1.0`): `ble_ranging_node`: seconds per BLE scan.
+*   `measured_power` (int, default: `-59`): `ble_ranging_node`: RSSI (dBm) at 1 m, from the beacon or measured.
+*   `environmental_factor` (float, default: `2.5`): `ble_ranging_node`: path-loss exponent N, 2.0 (open space) to 4.0 (walls, people).
+*   `name_prefix` (string, default: `ROBOT_BEACON`): `ble_ranging_node`: only beacons whose name starts with this.
 
 ## ⚠️ Limitations
 *   **Noise:** BLE signal (RSSI) fluctuates heavily. The position output will "jitter". Use a robot-side EKF (e.g., `robot_localization` package) to fuse this `~/pose` with Wheel Odometry for a smooth path.

@@ -97,6 +97,13 @@ then start the agent next to it.
 
 ---
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `command_topic` | string | `~/command` | Natural-language commands in (`std_msgs/String`). |
+| `response_topic` | string | `~/response` | The agent's answers out. |
+
 ## 🚀 Usage
 
 ### 1. Launch the Agent

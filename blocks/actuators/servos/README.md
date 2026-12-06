@@ -58,6 +58,16 @@ Use the PCA9685 to control the brightness of up to 16 LEDs.
 *   **Resolution:** 12-bit (4096 steps) allows for very smooth fading.
 *   **Duty Cycle:** 0.0 (Off) to 1.0 (Full Brightness).
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `i2c_bus` | int | `1` | I2C bus number (`/dev/i2c-N`). |
+| `i2c_address` | int | `0x40` | Address of the PCA9685 (`0x40`-`0x7F`). |
+| `frequency` | float | `50.0` | PWM frequency (Hz): 50 for servos and ESCs, higher for LEDs. |
+| `hold_on_deactivate` | bool | `false` | Keep the pulses when the node is deactivated (servos hold their position); a watched channel still goes to its failsafe. |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
+
 ## 📡 Interface
 ### Subscribers
 *   `~/cmd` (`std_msgs/Float32MultiArray`):

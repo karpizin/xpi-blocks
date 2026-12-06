@@ -32,6 +32,15 @@ The multiplexer acts as a gatekeeper. By sending a control byte to the TCA9548A,
     ```
     You should see the address `0x70` (default).
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `i2c_bus` | int | `1` | I2C bus number (`/dev/i2c-N`). |
+| `i2c_address` | int | `0x70` | Address of the TCA9548A (`0x70`-`0x77`). |
+| `default_channel` | int | `-1` | Channel enabled at start; `-1` = all off. |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
+
 ## 🚀 Usage
 
 **Launch the node:**
