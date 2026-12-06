@@ -30,7 +30,7 @@ class MPU9250Node(SensorNode):
         self.declare_parameter('i2c_address', 0x68)
         self.declare_parameter('publish_rate', 20.0) # Hz
         self.declare_parameter('frame_id', 'mpu9250_link')
-        self.declare_parameter('mock_hardware', not HAS_HARDWARE)
+        self.declare_parameter('mock_hardware', False)   # never on by itself: not even without the library
         self.declare_parameter('calibrate_gyro', True)       # measure the gyro bias at start (keep still)
         self.declare_parameter('gyro_calibration_time', 2.0)  # s
         self.declare_parameter('orientation', True)           # Madgwick filter -> Imu orientation
@@ -52,8 +52,7 @@ class MPU9250Node(SensorNode):
             self.mock_time = time.monotonic()
         else:
             if not HAS_HARDWARE:
-                self.get_logger().error('MPU9250 library not found. Install with: pip install mpu9250-jmdev')
-                raise RuntimeError('Library missing')
+                hardware_unavailable(self, 'MPU9250', ImportError('mpu9250-jmdev is not installed (pip install mpu9250-jmdev)'))
             
             try:
                 # Initialize using the library

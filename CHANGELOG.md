@@ -68,6 +68,10 @@
   `/diagnostics` (the report of the missing device) as data.
 
 ### Fixed
+- **BNO055, MPU9250, MCP23017, PMW3901 (optical flow)**: `mock_hardware` defaulted to "the driver
+  library is missing", so without the library these nodes published simulated data that looked
+  real. It now defaults to false like everywhere else; a missing library stops the node with the
+  package to install.
 - **BH1750**: the High Resolution Mode 2 modes read twice the real light (the result is in 0.5 lx
   steps); every reading sent the mode byte again (a block read with the mode as a "register"),
   restarting the measurement; one-time modes are now triggered and waited for on each reading;

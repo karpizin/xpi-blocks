@@ -30,7 +30,7 @@ class OpticalFlowNode(Node):
         self.declare_parameter('publish_rate', 50.0) # Hz
         self.declare_parameter('default_height', 0.1) # 10cm default height
         self.declare_parameter('flow_scalar', 242.0) # Constant for PMW3901
-        self.declare_parameter('mock_hardware', not HAS_HARDWARE)
+        self.declare_parameter('mock_hardware', False)   # never on by itself: not even without the library
 
         self.spi_port = self.get_parameter('spi_port').value
         self.spi_cs = self.get_parameter('spi_cs').value
@@ -49,8 +49,7 @@ class OpticalFlowNode(Node):
             self.get_logger().warn('PMW3901: Running in MOCK mode.')
         else:
             if not HAS_HARDWARE:
-                self.get_logger().error('pmw3901 library not found. Install with: pip install pmw3901')
-                raise RuntimeError('Library missing')
+                hardware_unavailable(self, 'PMW3901', ImportError('pmw3901 is not installed (pip install pmw3901)'))
             
             try:
                 self.sensor = PMW3901(spi_port=self.spi_port, spi_cs=self.spi_cs)
