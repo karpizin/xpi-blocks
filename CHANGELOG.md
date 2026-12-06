@@ -3,6 +3,16 @@
 ## Unreleased
 
 ### Added
+- **`estop_lifecycle_manager_node`: the e-stop deactivates the drivers.** The mux stopped only
+  its own output, so a mux that died with the stop pressed (or a driver fed from another topic)
+  left the motors to their command timeouts. The new node, next to the mux, deactivates the
+  listed lifecycle drivers (`managed_nodes`) through `change_state` while the e-stop holds,
+  while the mux output (`cmd_vel_safe`) is silent for `heartbeat_timeout` s, and before the mux
+  has reported its state; it activates them again on release (`reactivate_on_release`). It
+  checks their state every `check_period` s, so a respawned driver that came back active is
+  deactivated again. `~/drivers_active` reports the result. `rover_tb6612.launch.py` starts it
+  for the motor driver (`estop_manager:=false` to leave it out); its own launch file is
+  `estop_lifecycle_manager.launch.py`.
 - **`pca9685_node`: command watchdog.** An ESC on a PCA9685 channel (as the servo block's README
   suggests) kept its last throttle when the commands stopped, so a crashed controller or a lost
   link left the motor running. `cmd_timeout` (s, default 0 = off: a servo is often set once),

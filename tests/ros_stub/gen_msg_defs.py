@@ -18,6 +18,7 @@ PACKAGES = [
     'builtin_interfaces', 'std_msgs', 'std_srvs', 'geometry_msgs', 'sensor_msgs',
     'nav_msgs', 'diagnostic_msgs', 'visualization_msgs', 'trajectory_msgs',
     'rcl_interfaces', 'example_interfaces', 'shape_msgs', 'action_msgs', 'unique_identifier_msgs',
+    'lifecycle_msgs',
 ]
 LINE = re.compile(r'^\s*([\w/]+(?:<=\d+)?(?:\[[^\]]*\])?)\s+(\w+)\s*(?:=\s*(.+?)|\s+(.+?))?\s*$')
 

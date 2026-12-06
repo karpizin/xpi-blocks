@@ -13,6 +13,7 @@
   <depend>std_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>std_srvs</depend>
+  <depend>lifecycle_msgs</depend>
   <depend>xpi_commons</depend>
   <!-- gpiozero 2.x comes from requirements.txt (pip): Ubuntu's python3-gpiozero 1.6 has no Pi 5 support -->
   <exec_depend>python3-smbus2</exec_depend>
