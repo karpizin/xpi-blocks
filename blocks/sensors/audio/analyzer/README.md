@@ -29,6 +29,15 @@ Works with any ALSA-compatible microphone. See the [Audio Hardware Guide](../../
     above `db_threshold` (-30 dB), at most every `cooldown` s, and sends the clip to the LLM.
     Audio input works with the Gemini API only (`GEMINI_API_KEY` or `api_key`).
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `device_index` | int | `-1` | Input device (sounddevice index); `-1` = the default microphone. |
+| `sample_rate` | int | `16000` | Sample rate (Hz). |
+| `block_size` | int | `1600` | Samples per measurement (1600 = 100 ms at 16 kHz). |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
+
 ## 📊 Topics
 ### Audio Level Monitor
 *   `~/db` ([std_msgs/Float32](http://docs.ros.org/en/api/std_msgs/html/msg/Float32.html)): Sound level in Decibels.

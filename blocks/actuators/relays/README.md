@@ -27,6 +27,7 @@ ros2 launch xpi_actuators relay.launch.py mock_hardware:=true
 ### Parameters
 *   `gpio_pin` (int, default: 17): BCM pin number.
 *   `active_high` (bool, default: true): Set `false` for "Low Level Trigger" relays.
+*   `initial_value` (bool, default: `false`): State at start (`false` = off).
 
 ## ✅ Verification
 To toggle the relay, open a new terminal and run:

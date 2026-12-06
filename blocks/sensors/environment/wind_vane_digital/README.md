@@ -32,6 +32,15 @@ This digital wind vane uses the **AS5600 absolute magnetic encoder**. It provide
     ros2 topic echo /wind_vane_digital/direction
     ```
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `i2c_bus` | int | `1` | I2C bus number (`/dev/i2c-N`). |
+| `publish_rate` | float | `5.0` | Readings per second (Hz). |
+| `offset_degrees` | float | `0.0` | Added to the angle so that 0 is north (mounting offset). |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
+
 ## 📊 Published Topics
 *   `~/direction` ([std_msgs/Float32](http://docs.ros.org/en/api/std_msgs/html/msg/Float32.html)): Wind direction in degrees.
 *   `~/cardinal` ([std_msgs/String](http://docs.ros.org/en/api/std_msgs/html/msg/String.html)): Cardinal direction (N, NE, E, etc.).

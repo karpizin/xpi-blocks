@@ -16,6 +16,7 @@ This block allows you to use a standard USB/Bluetooth mouse or touchpad as a hig
 | `mode` | string | `velocity` | `velocity` (auto-zeroing) or `position` (accumulating) |
 | `sensitivity` | float | `0.005` | Input scaling factor |
 | `decay` | float | `0.2` | Decay rate for velocity mode (0.0-1.0). Higher = faster stop. |
+| `poll_rate` | float | `20.0` | Joy messages per second; the velocity decay runs at this rate (Hz). |
 
 ## 🎮 Mapping (Standard)
 
@@ -27,6 +28,12 @@ The node publishes a standard `sensor_msgs/Joy` message.
 *   **Button 0:** Left Click
 *   **Button 1:** Right Click
 *   **Button 2:** Middle Click
+
+## 📡 Topics
+
+| Topic | Type | Direction | Description |
+| :--- | :--- | :--- | :--- |
+| `joy` | `sensor_msgs/Joy` | Out | Axes: X, Y, vertical wheel, horizontal wheel; buttons: left, right, middle, side, extra. |
 
 ## 🚀 Usage
 

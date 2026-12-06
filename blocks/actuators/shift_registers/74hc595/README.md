@@ -31,5 +31,14 @@ The 74HC595 is an 8-bit serial-in, parallel-out shift register. It allows you to
     ros2 topic pub --once /shift_register_595/raw_mask std_msgs/msg/Int32 "{data: 5}"
     ```
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `data_pin` | int | `17` | GPIO (BCM) of SER (data). |
+| `clock_pin` | int | `27` | GPIO (BCM) of SRCLK. |
+| `latch_pin` | int | `22` | GPIO (BCM) of RCLK (latch). |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
+
 ## 📊 Topics
 *   `~/raw_mask` ([std_msgs/Int32](http://docs.ros.org/en/api/std_msgs/html/msg/Int32.html)): Set the 8-bit state of the register.

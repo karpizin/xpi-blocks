@@ -37,6 +37,9 @@ ros2 launch xpi_sensors gps_rtk.launch.py ntrip_mount:=YOUR_MOUNTPOINT
 | `port` | string | `/dev/ttyUSB0` | Serial port path |
 | `baudrate` | int | `38400` | Baud rate (ZED-F9P default is 38400) |
 | `frequency` | int | `5` | Update Rate in Hz (set via UBX-CFG-RATE) |
+| `frame_id` | string | `gps_link` | `gps_rtk_node`: frame of the fix. |
+| `user` | string | `''` | `ntrip_client_node`: caster user name (many casters accept an e-mail address). |
+| `password` | string | `''` | `ntrip_client_node`: caster password. |
 
 ### ntrip_client_node
 | Parameter | Type | Default | Description |

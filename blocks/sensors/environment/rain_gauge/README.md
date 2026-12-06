@@ -28,6 +28,15 @@ The Rain Gauge measures the amount of liquid precipitation. The most common type
     ros2 topic echo /rain_gauge/intensity
     ```
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `gpio_pin` | int | `22` | GPIO (BCM) of the reed switch. |
+| `mm_per_pulse` | float | `0.2794` | Rain per bucket tip (mm); 0.2794 for the Misol / Fine Offset gauges. |
+| `publish_rate` | float | `1.0` | Messages per second (Hz). |
+| `use_mock` | bool | `false` | Run on simulated tips without the gauge. |
+
 ## 📊 Published Topics
 *   `~/total` ([std_msgs/Float32](http://docs.ros.org/en/api/std_msgs/html/msg/Float32.html)): Total cumulative rainfall in mm.
 *   `~/intensity` ([std_msgs/Float32](http://docs.ros.org/en/api/std_msgs/html/msg/Float32.html)): Current rainfall rate in mm/hour.

@@ -28,6 +28,15 @@ The TCS34725 communicates via I2C.
 | `poll_rate` | float | `2.0` | Read frequency in Hz |
 | `gain` | int | `1` | Analog Gain: `1`, `4`, `16`, `60` (High for low light) |
 | `integration_time_ms` | int | `154` | Integration time: `2.4`, `24`, `50`, `101`, `154`, `700` |
+| `frame_id` | string | `tcs34725_link` | Frame of the messages. |
+
+## 📡 Topics
+
+| Topic | Type | Direction | Description |
+| :--- | :--- | :--- | :--- |
+| `~/illuminance` | `sensor_msgs/Illuminance` | Out | Light in lux. |
+| `~/color` | `std_msgs/ColorRGBA` | Out | Red, green, blue normalised by the clear channel (colour ratios). |
+| `~/color_temp` | `std_msgs/Float32` | Out | Correlated colour temperature in kelvin. |
 
 ## 🚀 Usage
 

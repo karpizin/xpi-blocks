@@ -52,6 +52,17 @@ The node sets the GPIO pins S0-S3 based on the selected channel (0-15):
 
 ---
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `s0_pin` | int | `17` | GPIO (BCM) of select line S0. |
+| `s1_pin` | int | `27` | GPIO (BCM) of S1. |
+| `s2_pin` | int | `22` | GPIO (BCM) of S2. |
+| `s3_pin` | int | `10` | GPIO (BCM) of S3. |
+| `initial_channel` | int | `0` | Channel (0-15) selected at start. |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
+
 ## 📊 Published Topics & Services
 *   **`~/select`** (`std_msgs/Int32`, subscribed): Select which analog input (0-15) to route to the ADC.
 *   **`~/current_channel`** (`std_msgs/Int32`, published): The currently active channel.

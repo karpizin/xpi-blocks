@@ -81,6 +81,36 @@
   and IP5306 got past it. It now covers every node that opens an I2C bus, a serial port, SPI or
   GPIO itself (88 nodes instead of 74), blocks `smbus2.SMBus` as well as the shared helper, and does not count
   `/diagnostics` (the report of the missing device) as data.
+
+### Fixed
+- **Found by new tests** (coverage of 11 weakly tested nodes from 58 % to 97 %):
+  - `mouse_node` crashed on its first message: the wheel axis was an int in `Joy.axes` (rclpy
+    accepts only floats). A missing mouse now stops the node instead of leaving it idle; `mode`,
+    `poll_rate` and `decay` are checked.
+  - `telegram_bot`: the photo button failed in real ROS (the image is an `array.array`, which has no
+    `.copy()`); padded rows and `mono8` are handled, other encodings get a clear reply. `Int32`
+    actions answered "Sent" and published nothing. `allowed_users` given as strings (YAML) refused
+    everyone.
+  - `xpi_top` showed a `BatteryState` as a temperature (it has a `temperature` field too).
+  - `serial_bridge` did not reopen a port that disappeared while running (only one missing at
+    start); an unknown `mode` stops the node instead of falling back to text.
+  - `w25qxx`: a write crossing a 256-byte page boundary wrapped around and overwrote the start of
+    the page; it is now refused with a warning.
+  - `modbus_rtu`: a missing port or an invalid `register_map` stops the node instead of a node that
+    publishes nothing or `{}`.
+  - `ssd1306` without luma.oled: bitmaps in mock mode crashed.
+
+- **Hexapod simulation**: Gazebo crashed while loading the model (the URDF pointed at the
+  controller file by an absolute path on one developer's Mac); the controllers are loaded with
+  controller_manager's spawner (`ros2 control load_controller` failed through the ros2 daemon);
+  `view_hexapod.launch.py` read a `hexapod.urdf` that does not exist. `Dockerfile.sim` adds
+  Gazebo, ros2_control, xacro and RViz to the image for `docker-compose.sim.yml`. The hexapod
+  docs now say what is missing: the bridge from foot targets to servos / the simulator.
+
+- **BNO055, MPU9250, MCP23017, PMW3901 (optical flow)**: `mock_hardware` defaulted to "the driver
+  library is missing", so without the library these nodes published simulated data that looked
+  real. It now defaults to false like everywhere else; a missing library stops the node with the
+  package to install.
 - **BH1750**: the High Resolution Mode 2 modes read twice the real light (the result is in 0.5 lx
   steps); every reading sent the mode byte again (a block read with the mode as a "register"),
   restarting the measurement; one-time modes are now triggered and waited for on each reading;

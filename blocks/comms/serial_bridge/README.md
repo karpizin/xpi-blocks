@@ -42,6 +42,10 @@ Connect the target device via USB. It will appear as `/dev/ttyUSB0` or `/dev/tty
 *   `mode` (string, default: `text`):
     *   `text`: Reads `\n` terminated lines. Publishes strings. Appends `\n` to sent strings.
     *   `binary`: Reads/Writes raw byte arrays.
+    *   Anything else stops the node.
+
+If the port is missing at start, or disappears later (USB unplugged), the node retries every
+second and carries on when it is back.
 
 ## ✅ Verification
 1.  **Arduino Sketch (Example):**
