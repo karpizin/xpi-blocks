@@ -5,8 +5,8 @@ authors:
     given-names: Viacheslav
     email: viacheslav.karpizin@gmail.com
 title: "XPI-Blocks: Open Source ROS2 Humble Library for Raspberry Pi Robotics & AI"
-version: 0.5.0
-date-released: 2026-12-04
+version: 0.6.0
+date-released: 2026-12-06
 url: "https://github.com/karpizin/xpi-blocks"
 keywords:
   - ros2

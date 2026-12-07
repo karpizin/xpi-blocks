@@ -4,7 +4,7 @@ package_name = 'xpi_tools'
 
 setup(
     name=package_name,
-    version='0.5.0',
+    version='0.6.0',
     packages=[package_name, package_name + '.doctor'],
     data_files=[
         ('share/ament_index/resource_index/packages',

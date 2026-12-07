@@ -1,6 +1,41 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-06
+
+Docker image: `ghcr.io/karpizin/xpi-blocks:0.6.0`. Safer actuators and nodes that recover:
+motor, ESC and servo drivers are lifecycle nodes with a guaranteed stop, the emergency stop
+deactivates them even when the mux has died, ESCs on a PCA9685 or a GPIO pin get a command
+watchdog, launch files restart nodes that exit and serial devices come back after a USB
+replug. New `xpi_doctor` finds what is wired to the Pi and names the block for it. Sensor fixes
+found by datasheet and coverage tests (LM75A below 0 C, HDC1080, BH1750, IP5306), one LLM / VLM
+request at a time, `pip-audit` in CI, and docs reviewed against the code (4355 Python tests).
+
+### ⚠️ Upgrading from 0.5
+- **Launch files restart nodes** (`respawn`, default `true`): a node that exits starts again
+  after 3 s, and a node whose hardware is missing logs its error every 3 s instead of once.
+  `respawn:=false` gives the 0.5 behaviour.
+- **Actuators are lifecycle nodes** (`tb6612_driver_node`, `l298_driver_node`, `vnh2sp30_node`,
+  `pca9685_motor_node`, `esc_driver`, `pca9685_node`, `direct_servo_node`). With the default
+  `autostart:=true` they start as before, but: TB6612 STBY and VNH2SP30 EN go high only when
+  active; `pca9685_node` turns every channel off when configured, deactivated or stopped
+  (servos go limp; `hold_on_deactivate:=true` keeps them); `direct_servo_node` moves to
+  `initial_value` on activate; commands while inactive are dropped.
+- **`rover_tb6612.launch.py` starts `estop_lifecycle_manager`**: the motor driver is inactive
+  until the mux runs and reports a released e-stop, while the e-stop holds and when the mux is
+  silent for 1 s. A rover started without the mux no longer drives; `estop_manager:=false` for
+  the old behaviour. New ROS dependency of `xpi_actuators`: `lifecycle_msgs` (`rosdep install`).
+- **Missing hardware stops more nodes** (exit code 1, one error): BH1750, MAX44009, SW6106,
+  OPT3001, TCS34725, TSL2561, HDC1080, IP5306, PCA9685 (servo, motor), ESC, the LTE modem, RTK
+  GPS, mouse, Modbus RTU (also an invalid `register_map`) and `serial_bridge` with an unknown
+  `mode`. Use `mock_hardware:=true` to run without the device.
+- **BNO055, MPU9250, MCP23017, PMW3901**: `mock_hardware` defaults to `false`; without the driver
+  library the node stops and names the package to install (it published simulated data before).
+- **Values that change**: BH1750 High Resolution Mode 2 reads half of what 0.5 published (0.5
+  was twice the real light); LM75A in 0.125 C steps and correct below 0 C; IP5306 level in the
+  chip's LED steps (1.0 / 0.75 / 0.5 / 0.25 / 0.0) and voltage NaN instead of a fixed 3.7 V.
+- **W25Qxx** refuses a write that crosses a 256-byte page (it overwrote the start of the page).
+- **Sonar analyzers, `vlm_observer`**: an interval or trigger is skipped while the previous LLM /
+  VLM request is still running.
 
 ### Added
 - **`estop_lifecycle_manager_node`: the e-stop deactivates the drivers.** The mux stopped only
@@ -136,6 +171,14 @@
   a node that never publishes; an SMS while the modem is disconnected is reported as not sent.
 - Tests: the rclpy stub enforces rclpy's "one severity per log call site" rule (it found a helper
   that logged both warnings and info from one line and crashed the node on reconnect).
+
+### Documentation
+- Reviewed against the code: a platform table (Humble, Jazzy, Kilted, Lyrical and their end of
+  life) and the Pi 5 route in ROADMAP; MANUAL_INSTALLATION, DEPLOYMENT_DOCKER, ARCHITECTURE,
+  STATUS_INDICATION_SYSTEM, SIMULATION_DESKTOP, TESTING and the MCP docs rewritten; idea and
+  strategy docs say what is done; parameter tables for 45 nodes in their block READMEs; new
+  READMEs for whisper_stt, audio_analyzer and meshtastic; `tests/test_blocks_index.py` checks
+  that every block README is in BLOCKS_INDEX.
 
 ### Security
 - CI checks the Python locks with `pip-audit` (`scripts/audit-python-deps.py`): a known
