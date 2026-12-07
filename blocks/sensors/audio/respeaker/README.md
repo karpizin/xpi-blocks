@@ -32,6 +32,12 @@ Simply connect the ReSpeaker Mic Array v2.0 to one of the USB ports on the Raspb
     ros2 topic echo /respeaker/doa
     ```
 
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `update_rate` | float | `0.1` | Seconds between direction-of-arrival and voice-activity readings. |
+
 ## 📊 Published Topics
 *   `~/doa` ([std_msgs/Int32](http://docs.ros.org/en/api/std_msgs/html/msg/Int32.html)): The angle of arrival (0-359).
 *   `~/vad` ([std_msgs/Int32](http://docs.ros.org/en/api/std_msgs/html/msg/Int32.html)): Voice activity detection (0 or 1).

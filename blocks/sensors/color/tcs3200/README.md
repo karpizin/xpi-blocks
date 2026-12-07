@@ -66,5 +66,10 @@ colours were coarse. Only rising edges are requested, half the interrupts.
 | `diagnostics` | `true` | Publish `/diagnostics` (`diagnostics_period` 1.0 s, `stale_timeout` 0 = 3 s or 3 rounds). |
 | `rt_priority` | `0` | SCHED_FIFO priority of the measuring thread (the edges are timestamped by the kernel anyway). |
 | `gpio_chip` | `''` | gpiochip name or path; empty = the Raspberry Pi header chip. |
+| `s0_pin` | `23` | GPIO (BCM) of S0 (frequency scaling). |
+| `s1_pin` | `24` | GPIO (BCM) of S1 (frequency scaling). |
+| `s2_pin` | `25` | GPIO (BCM) of S2 (filter). |
+| `s3_pin` | `8` | GPIO (BCM) of S3 (filter). |
+| `out_pin` | `7` | GPIO (BCM) of OUT. |
 
 The measurement runs in its own thread. The LEDs are switched off when the node stops.

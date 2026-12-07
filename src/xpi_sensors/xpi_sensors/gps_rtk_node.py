@@ -4,10 +4,11 @@ from sensor_msgs.msg import NavSatFix, NavSatStatus
 from geometry_msgs.msg import TwistWithCovarianceStamped
 from std_msgs.msg import String, Int32
 from pyubx2 import SET, UBXReader, UBXMessage
-import serial
 import threading
 import math
+from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
+from xpi_commons.serial_port import ReconnectingSerial
 
 class GpsRtkNode(SensorNode):
     """
@@ -39,12 +40,13 @@ class GpsRtkNode(SensorNode):
         # 4. Serial Init
         self._stop = threading.Event()
         try:
-            self.ser = serial.Serial(self.port, self.baud, timeout=0.1)
-            self.ubr = UBXReader(self.ser)
-            self.get_logger().info(f"Connected to RTK GPS on {self.port} at {self.baud}")
-        except Exception as e:  # noqa: BLE001 - serial errors
-            self.get_logger().error(f"Failed to open serial port: {e}")
-            return
+            # reopens the port after the USB receiver is unplugged; the rate is set again
+            self.ser = ReconnectingSerial(self.port, self.baud, timeout=0.1, logger=self.get_logger(),
+                                          on_reconnect=lambda _port: self.configure_rate(self.freq))
+        except Exception as e:  # noqa: BLE001 - no port: stop instead of a node that never publishes
+            hardware_unavailable(self, f'RTK GPS on {self.port}', e)
+        self.ubr = UBXReader(self.ser)
+        self.get_logger().info(f"Connected to RTK GPS on {self.port} at {self.baud}")
         try:
             self.configure_rate(self.freq)
         except Exception as e:  # noqa: BLE001 - keep reading at the receiver's own rate
@@ -76,7 +78,7 @@ class GpsRtkNode(SensorNode):
 
     def correction_callback(self, msg):
         """Injects RTCM corrections from topic into the hardware serial port."""
-        if hasattr(self, 'ser') and self.ser.is_open:
+        if getattr(self, 'ser', None) is not None and self.ser.is_open:
             try:
                 data = bytes.fromhex(msg.data)
                 self.ser.write(data)

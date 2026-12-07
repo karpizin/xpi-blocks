@@ -2,14 +2,23 @@ from pathlib import Path
 
 from launch import LaunchDescription
 from launch_ros.actions import Node
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
 
 def generate_launch_description():
     package_dir = Path(__file__).resolve().parents[1]
     config_file = package_dir / 'config' / 'mapper_params_online_async.yaml'
     
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         # 1. LiDAR Driver (LD19, C++): fixed scan size, as SLAM Toolbox requires
-        Node(
+        Node(**RESPAWN,
             package='xpi_realtime',
             executable='ld19_node',
             name='ld19_node',
@@ -19,19 +28,19 @@ def generate_launch_description():
 
         # 2. Static Transform: base_footprint -> base_link -> lidar_link
         # For mapping we need a hierarchy. 
-        Node(
+        Node(**RESPAWN,
             package='tf2_ros',
             executable='static_transform_publisher',
             arguments=['0', '0', '0', '0', '0', '0', 'base_footprint', 'base_link']
         ),
-        Node(
+        Node(**RESPAWN,
             package='tf2_ros',
             executable='static_transform_publisher',
             arguments=['0', '0', '0.1', '0', '0', '0', 'base_link', 'lidar_link']
         ),
 
         # 3. Slam Toolbox
-        Node(
+        Node(**RESPAWN,
             package='slam_toolbox',
             executable='async_slam_toolbox_node',
             name='slam_toolbox',

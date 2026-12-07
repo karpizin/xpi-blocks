@@ -5,9 +5,15 @@ from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
 
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         DeclareLaunchArgument('trigger_pin', default_value='23', description='GPIO Trigger Pin'),
         DeclareLaunchArgument('echo_pin', default_value='24', description='GPIO Echo Pin'),
         DeclareLaunchArgument('frame_id', default_value='sonar_link', description='TF Frame ID'),
@@ -16,7 +22,7 @@ def generate_launch_description():
         DeclareLaunchArgument('temperature_topic', default_value='', description='sensor_msgs/Temperature for the speed of sound'),
         DeclareLaunchArgument('mock_hardware', default_value='false', description='Mock mode'),
 
-        Node(
+        Node(**RESPAWN,
             package='xpi_realtime',
             executable='sonar_node',
             name='sonar_front',

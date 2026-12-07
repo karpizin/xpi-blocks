@@ -44,6 +44,7 @@ STUBBED_ROOTS = {m.split('.')[0] for m in sys.modules if m.split('.')[0] in (
 # start them in a mode that needs nothing.
 MODULE_OVERRIDES = {
     'xpi_navigation.ble_slam_node': {'mode': 'MAPPING'},   # LOCALIZATION needs a beacons file
+    'xpi_actuators.estop_lifecycle_manager_node': {'managed_nodes': ['/motor_driver']},  # no default
 }
 MOCK_OVERRIDES = {'mock_hardware': True, 'use_mock': True, 'simulate': True,
                   # dummy credentials: LLM clients only need a key to be constructed (no network
@@ -126,6 +127,9 @@ def _third_party_api(exc):
 
 def _is_bug(exc):
     if _missing_dependency(exc) or _third_party_api(exc):
+        return False
+    if type(exc).__name__ == 'HardwareUnavailableError' and isinstance(exc.__cause__, OSError):
+        # the node stops on purpose because the OS has no such port / bus: environment
         return False
     if isinstance(exc, ModuleNotFoundError):
         # a missing xpi module, or a ROS module that does not exist upstream, is a bug;

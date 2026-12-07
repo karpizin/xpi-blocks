@@ -10,8 +10,15 @@ from launch_ros.actions import Node
 STEPPER = PythonExpression(["'", LaunchConfiguration('driver_mode'), "' == 'stepper'"])
 DC = PythonExpression(["'", LaunchConfiguration('driver_mode'), "' != 'stepper'"])
 
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
+
 def generate_launch_description():
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         DeclareLaunchArgument(
             'driver_mode',
             default_value='stepper', # 'stepper' or 'dc_dual'
@@ -22,6 +29,8 @@ def generate_launch_description():
             default_value='false',
             description='Run in mock mode without real L298 driver'
         ),
+        DeclareLaunchArgument('autostart', default_value='true',
+                              description='configure and activate at start; false: wait for a lifecycle manager'),
 
         # Stepper Parameters
         DeclareLaunchArgument(
@@ -107,7 +116,7 @@ def generate_launch_description():
             description='PWM Frequency in Hz for DC motor speed control'
         ),
         
-        Node(
+        Node(**RESPAWN,
             package='xpi_realtime',
             executable='l298_stepper_node',
             name='l298_motor_driver',
@@ -126,7 +135,7 @@ def generate_launch_description():
             }],
             output='screen'
         ),
-        Node(
+        Node(**RESPAWN,
             package='xpi_actuators',
             executable='l298_driver_node',
             name='l298_motor_driver',
@@ -141,6 +150,7 @@ def generate_launch_description():
                 'motor_b_in2_pin': LaunchConfiguration('motor_b_in2_pin'),
                 'motor_b_pwm_pin': LaunchConfiguration('motor_b_pwm_pin'),
                 'dc_pwm_frequency': LaunchConfiguration('dc_pwm_frequency'),
+                'autostart': LaunchConfiguration('autostart'),
             }],
             output='screen'
         )

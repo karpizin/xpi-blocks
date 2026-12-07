@@ -6,7 +6,7 @@ package_name = 'xpi_actuators'
 
 setup(
     name=package_name,
-    version='0.5.0',
+    version='0.6.0',
     # find_packages: also install subpackages (xpi_actuators.lib, .lib.led_effects)
     packages=find_packages(exclude=['test', 'test.*']),
     package_data={package_name: ['web/*.html']},   # led_web_preview page
@@ -28,6 +28,7 @@ setup(
         'console_scripts': [
             'buzzer_node = xpi_actuators.buzzer_node:main',
             'cmd_vel_mux_node = xpi_actuators.cmd_vel_mux_node:main',
+            'estop_lifecycle_manager_node = xpi_actuators.estop_lifecycle_manager_node:main',
             'diff_drive_node = xpi_actuators.diff_drive_node:main',
             'esc_driver = xpi_actuators.esc_driver_node:main',
             'esc_driver_node = xpi_actuators.esc_driver_node:main',

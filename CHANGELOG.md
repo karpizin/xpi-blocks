@@ -1,6 +1,191 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-06
+
+Docker image: `ghcr.io/karpizin/xpi-blocks:0.6.0`. Safer actuators and nodes that recover:
+motor, ESC and servo drivers are lifecycle nodes with a guaranteed stop, the emergency stop
+deactivates them even when the mux has died, ESCs on a PCA9685 or a GPIO pin get a command
+watchdog, launch files restart nodes that exit and serial devices come back after a USB
+replug. New `xpi_doctor` finds what is wired to the Pi and names the block for it. Sensor fixes
+found by datasheet and coverage tests (LM75A below 0 C, HDC1080, BH1750, IP5306), one LLM / VLM
+request at a time, `pip-audit` in CI, and docs reviewed against the code (4355 Python tests).
+
+### ⚠️ Upgrading from 0.5
+- **Launch files restart nodes** (`respawn`, default `true`): a node that exits starts again
+  after 3 s, and a node whose hardware is missing logs its error every 3 s instead of once.
+  `respawn:=false` gives the 0.5 behaviour.
+- **Actuators are lifecycle nodes** (`tb6612_driver_node`, `l298_driver_node`, `vnh2sp30_node`,
+  `pca9685_motor_node`, `esc_driver`, `pca9685_node`, `direct_servo_node`). With the default
+  `autostart:=true` they start as before, but: TB6612 STBY and VNH2SP30 EN go high only when
+  active; `pca9685_node` turns every channel off when configured, deactivated or stopped
+  (servos go limp; `hold_on_deactivate:=true` keeps them); `direct_servo_node` moves to
+  `initial_value` on activate; commands while inactive are dropped.
+- **`rover_tb6612.launch.py` starts `estop_lifecycle_manager`**: the motor driver is inactive
+  until the mux runs and reports a released e-stop, while the e-stop holds and when the mux is
+  silent for 1 s. A rover started without the mux no longer drives; `estop_manager:=false` for
+  the old behaviour. New ROS dependency of `xpi_actuators`: `lifecycle_msgs` (`rosdep install`).
+- **Missing hardware stops more nodes** (exit code 1, one error): BH1750, MAX44009, SW6106,
+  OPT3001, TCS34725, TSL2561, HDC1080, IP5306, PCA9685 (servo, motor), ESC, the LTE modem, RTK
+  GPS, mouse, Modbus RTU (also an invalid `register_map`) and `serial_bridge` with an unknown
+  `mode`. Use `mock_hardware:=true` to run without the device.
+- **BNO055, MPU9250, MCP23017, PMW3901**: `mock_hardware` defaults to `false`; without the driver
+  library the node stops and names the package to install (it published simulated data before).
+- **Values that change**: BH1750 High Resolution Mode 2 reads half of what 0.5 published (0.5
+  was twice the real light); LM75A in 0.125 C steps and correct below 0 C; IP5306 level in the
+  chip's LED steps (1.0 / 0.75 / 0.5 / 0.25 / 0.0) and voltage NaN instead of a fixed 3.7 V.
+- **W25Qxx** refuses a write that crosses a 256-byte page (it overwrote the start of the page).
+- **Sonar analyzers, `vlm_observer`**: an interval or trigger is skipped while the previous LLM /
+  VLM request is still running.
+
+### Added
+- **`estop_lifecycle_manager_node`: the e-stop deactivates the drivers.** The mux stopped only
+  its own output, so a mux that died with the stop pressed (or a driver fed from another topic)
+  left the motors to their command timeouts. The new node, next to the mux, deactivates the
+  listed lifecycle drivers (`managed_nodes`) through `change_state` while the e-stop holds,
+  while the mux output (`cmd_vel_safe`) is silent for `heartbeat_timeout` s, and before the mux
+  has reported its state; it activates them again on release (`reactivate_on_release`). It
+  checks their state every `check_period` s, so a respawned driver that came back active is
+  deactivated again. `~/drivers_active` reports the result. `rover_tb6612.launch.py` starts it
+  for the motor driver (`estop_manager:=false` to leave it out); its own launch file is
+  `estop_lifecycle_manager.launch.py`.
+- **`pca9685_node`: command watchdog.** An ESC on a PCA9685 channel (as the servo block's README
+  suggests) kept its last throttle when the commands stopped, so a crashed controller or a lost
+  link left the motor running. `cmd_timeout` (s, default 0 = off: a servo is often set once),
+  `watched_channels` (default all) and `failsafe_value` (duty, default NaN = channel off): a
+  watched channel without a command for `cmd_timeout` goes to the failsafe value, also on
+  `deactivate` when `hold_on_deactivate` keeps the servos. Launch arguments of the same names;
+  the README's ESC example now sets them.
+- **Lifecycle actuators** ([guide](docs/ACTUATOR_LIFECYCLE.md)): `tb6612_driver_node`,
+  `l298_driver_node`, `vnh2sp30_node`, `pca9685_motor_node`, `esc_driver`, `pca9685_node` and
+  `direct_servo_node` are ROS 2 managed nodes on a shared base, `xpi_commons.actuator.ActuatorNode`.
+  `configure` opens the hardware with every output stopped and disabled, `activate` enables it
+  and accepts commands, `deactivate` stops and disables before anything else (a failing stop is
+  an error, and the error handling stops, disables and closes again), `cleanup` / `shutdown`
+  close it. Commands while not active are dropped with one warning. `autostart` (default true)
+  configures and activates at start, so launch files and `ros2 run` work as before;
+  `autostart:=false` waits for `ros2 lifecycle set` or a lifecycle manager. Launch files take
+  `autostart`.
+  - Changes you may notice: TB6612 STBY and VNH2SP30 EN go high on activate (were high from the
+    start); `pca9685_node` turns every channel off when configured and when deactivated or
+    stopped (servos go limp; `hold_on_deactivate:=true` keeps them in place when deactivated;
+    the chip used to keep its pulses after the node exited); `direct_servo_node` moves to
+    `initial_value` on activate; `pca9685_node`, `pca9685_motor_node` and `esc_driver` stop at
+    start when their hardware is missing (they used to log an error and run without it).
+- **Direct GPIO servo command watchdog**: `cmd_timeout` (default 0 = off) and `failsafe_value`
+  (default NaN = release, no pulses): an ESC on a GPIO pin stops when its commands stop; also on
+  deactivate with `hold_on_deactivate`. Launch arguments.
+- **xpi_doctor** (`ros2 run xpi_tools xpi_doctor`): checks the computer (I2C / SPI / GPIO / UART
+  device nodes, `config.txt`, the serial console, permissions, ROS 2, Python modules), scans I2C
+  buses, serial ports and 1-Wire, and names the block to start for each device. I2C chips are told
+  apart by their ID registers from a knowledge base of about 60 chips (blocks and the usual
+  look-alikes); serial devices by their frames with a correct checksum (NMEA, UBX, RTCM 3, LD19,
+  Benewake, Plantower, HLK radars, CRSF, SBUS, Meshtastic, micro-ROS, AT modems) and the USB
+  adapter. `--ai <client>` adds an LLM step for what the rules cannot decide: it reasons over the
+  evidence, may ask for more register reads and answers with a device, a block of this repository
+  and its confidence. `identify` works without the hardware, from register values or bytes.
+  Nothing writes data to a device; addresses where a chip acts on any write (PCF8574, MCP4725,
+  TCA9548A, HT16K33) get plain reads only unless `--deep`; serial ports are only listened to.
+
+### Changed
+- **Launch files restart nodes that exit**: every node in the 120 launch files is started again
+  3 s after it exits (a crash, a lost device), so the robot does not lose the function until
+  someone restarts it. `respawn:=false` turns it off (the old behaviour). A node whose hardware
+  is missing is retried every 3 s and logs its error each time; rviz2 is not restarted.
+
+### Fixed
+- A node whose hardware error was not logged (`get_smbus` raises without logging) no longer exits
+  with code 1 in silence: `run_node` logs it.
+- Tests: `rclpy.lifecycle` in the rclpy stub (Humble's state machine: an exception in a
+  transition is ERROR and runs `on_error`, an impossible transition raises).
+- **LM75A: temperatures below 0 C were published as +100 to +128 C** (the sign of the 9-bit value
+  was removed with 256 instead of 512: -10 C came out as +118 C). The register is now decoded as
+  the datasheet's 11-bit two's complement value, 0.125 C steps on the LM75A (0.5 C before; the
+  older 9-bit LM75 reads the same as before). Tested against the datasheet's example codes.
+- **HDC1080 rewritten after the datasheet.** Each reading wrote the register pointer again
+  (`read_i2c_block_data`), which restarts the conversion, and the chip does not acknowledge reads
+  while converting: the node most likely never read a value. It now triggers once and reads the
+  4 bytes with a plain I2C read. The configuration register is written as 16 bits, the chip IDs
+  are checked at start (another chip at 0x40 is refused). Without its bus it published 22.5 C and
+  45 % as if measured; now it stops with an error, like every node (`mock_hardware:=true` for
+  simulated data). New parameters `mock_hardware`, `frame_id`.
+- **IP5306 made data up:** without its chip it published 0 % (an empty battery), with it the raw
+  register (`0xC0` became 192 %), and always a fixed 3.7 V. The level is now the chip's four LED
+  steps (1.0 / 0.75 / 0.5 / 0.25 / 0.0), the voltage NaN (not reported), a missing chip stops the
+  node, a read error publishes nothing. New parameter `mock_hardware`.
+- `test_no_silent_mock` covered only nodes with a `mock_hardware` parameter, which is how HDC1080
+  and IP5306 got past it. It now covers every node that opens an I2C bus, a serial port, SPI or
+  GPIO itself (88 nodes instead of 74), blocks `smbus2.SMBus` as well as the shared helper, and does not count
+  `/diagnostics` (the report of the missing device) as data.
+
+- **Found by new tests** (coverage of 11 weakly tested nodes from 58 % to 97 %):
+  - `mouse_node` crashed on its first message: the wheel axis was an int in `Joy.axes` (rclpy
+    accepts only floats). A missing mouse now stops the node instead of leaving it idle; `mode`,
+    `poll_rate` and `decay` are checked.
+  - `telegram_bot`: the photo button failed in real ROS (the image is an `array.array`, which has no
+    `.copy()`); padded rows and `mono8` are handled, other encodings get a clear reply. `Int32`
+    actions answered "Sent" and published nothing. `allowed_users` given as strings (YAML) refused
+    everyone.
+  - `xpi_top` showed a `BatteryState` as a temperature (it has a `temperature` field too).
+  - `serial_bridge` did not reopen a port that disappeared while running (only one missing at
+    start); an unknown `mode` stops the node instead of falling back to text.
+  - `w25qxx`: a write crossing a 256-byte page boundary wrapped around and overwrote the start of
+    the page; it is now refused with a warning.
+  - `modbus_rtu`: a missing port or an invalid `register_map` stops the node instead of a node that
+    publishes nothing or `{}`.
+  - `ssd1306` without luma.oled: bitmaps in mock mode crashed.
+
+- **Hexapod simulation**: Gazebo crashed while loading the model (the URDF pointed at the
+  controller file by an absolute path on one developer's Mac); the controllers are loaded with
+  controller_manager's spawner (`ros2 control load_controller` failed through the ros2 daemon);
+  `view_hexapod.launch.py` read a `hexapod.urdf` that does not exist. `Dockerfile.sim` adds
+  Gazebo, ros2_control, xacro and RViz to the image for `docker-compose.sim.yml`. The hexapod
+  docs now say what is missing: the bridge from foot targets to servos / the simulator.
+
+- **BNO055, MPU9250, MCP23017, PMW3901 (optical flow)**: `mock_hardware` defaulted to "the driver
+  library is missing", so without the library these nodes published simulated data that looked
+  real. It now defaults to false like everywhere else; a missing library stops the node with the
+  package to install.
+- **BH1750**: the High Resolution Mode 2 modes read twice the real light (the result is in 0.5 lx
+  steps); every reading sent the mode byte again (a block read with the mode as a "register"),
+  restarting the measurement; one-time modes are now triggered and waited for on each reading;
+  an unknown `mode` name stops the node instead of matching any attribute; `mock_hardware`.
+- **BH1750, MAX44009, SW6106, OPT3001, TCS34725, TSL2561**: a missing I2C bus or chip stops the
+  node with an error (exit code 1) instead of a node that runs and never publishes; SW6106 read
+  errors are logged as warnings instead of debug messages.
+- **Sonar trend / pattern analyzers**: one LLM request at a time. Every analysis interval (5 s,
+  10 s) started a new request thread without waiting for the previous one; with a slow local
+  model and the 120 s LLM timeout that was up to 24 requests at once. An interval is now skipped
+  while a request is running.
+- **vlm_observer**: one VLM request at a time. The "processing" flag was set inside the request
+  thread, so a timer tick and a `~/trigger` right after it started two requests in parallel (the
+  race fixed in audio_analyzer in 0.5). The request slot is now taken before the thread starts
+  and freed when the request ends or fails; threads are daemons.
+- **Serial devices reconnect**: GPS, RTK GPS, Benewake LiDARs (`tf_serial`), HLK mmWave radars,
+  PMS5003, BMV080 (Modbus), SEN0682 dToF, DWM1001 UWB, the LTE modem and HC-12 reopen their port
+  after the USB adapter is unplugged and plugged in again (they logged a warning every few
+  seconds and stayed silent until restarted). New `xpi_commons.serial_port.ReconnectingSerial`:
+  on an I/O error it closes the port, logs once and reopens it every second; devices that
+  restart with their defaults are configured again (Benewake frame rate, radar tracking mode,
+  PMS5003 sleep state, BMV080 measurement settings, SEN0682 frame mode, modem setup).
+- **LTE modem, RTK GPS**: a missing serial port at start stops the node (exit code 1) instead of
+  a node that never publishes; an SMS while the modem is disconnected is reported as not sent.
+- Tests: the rclpy stub enforces rclpy's "one severity per log call site" rule (it found a helper
+  that logged both warnings and info from one line and crashed the node on reconnect).
+
+### Documentation
+- Reviewed against the code: a platform table (Humble, Jazzy, Kilted, Lyrical and their end of
+  life) and the Pi 5 route in ROADMAP; MANUAL_INSTALLATION, DEPLOYMENT_DOCKER, ARCHITECTURE,
+  STATUS_INDICATION_SYSTEM, SIMULATION_DESKTOP, TESTING and the MCP docs rewritten; idea and
+  strategy docs say what is done; parameter tables for 45 nodes in their block READMEs; new
+  READMEs for whisper_stt, audio_analyzer and meshtastic; `tests/test_blocks_index.py` checks
+  that every block README is in BLOCKS_INDEX.
+
+### Security
+- CI checks the Python locks with `pip-audit` (`scripts/audit-python-deps.py`): a known
+  vulnerability fails the build unless its exact version is listed with the reason in
+  `requirements-audit-exceptions.txt`. Accepted for now: Pillow 12.3.0, filelock 4.1.0 (the fixed
+  releases need Python 3.11; Humble is 3.10), setuptools 79.0.1 (colcon-core requires < 80) and
+  protobuf 4.25.9 (mediapipe requires < 5).
 
 ## 0.5.0 — 2026-12-04
 

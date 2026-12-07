@@ -5,12 +5,19 @@ from launch_ros.actions import Node
 import json
 import os
 
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
+
 def generate_launch_description():
     # Convert string representation of list to actual list for channels
     channels_env_var = os.environ.get('XPI_ADS1115_CHANNELS', '[0]')
     channels_list = json.loads(channels_env_var)
 
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         DeclareLaunchArgument(
             'i2c_bus',
             default_value='1',
@@ -47,7 +54,7 @@ def generate_launch_description():
             description='Run in mock mode without real ADS1115 hardware'
         ),
         
-        Node(
+        Node(**RESPAWN,
             package='xpi_sensors',
             executable='ads1115_node',
             name='ads1115_adc',

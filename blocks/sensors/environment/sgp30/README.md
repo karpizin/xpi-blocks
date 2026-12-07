@@ -52,3 +52,4 @@ ros2 run xpi_sensors sgp30_node
 
 Without `mock_hardware` a missing or unreachable device stops the node with one clear
 error (what was not found where) instead of leaving it running without data.
+*   `polling_rate` (float, default: `1.0`): Readings per second (Hz); the SGP30 baseline algorithm expects 1 Hz.

@@ -17,6 +17,7 @@ from std_msgs.msg import String
 from xpi_commons.hardware import hardware_unavailable
 from xpi_navigation.dwm1001 import DWM1001, DwmError
 from xpi_commons.run import run_node
+from xpi_commons.serial_port import ReconnectingSerial
 
 # Simulated anchors (id -> x, y) and robot path (circle of SIM_RADIUS around SIM_CENTER)
 SIM_ANCHORS = {'1A01': (0.0, 5.0), '1A02': (5.0, 0.0), '1A03': (5.0, 5.0), '1A04': (0.0, 0.0)}
@@ -52,8 +53,10 @@ class UWBRangingNode(Node):
             dev = self.get_parameter('port').value
             if port is None:
                 try:
-                    import serial
-                    port = serial.Serial(dev, self.get_parameter('baud_rate').value, timeout=0.05)
+                    # reopens the port after the USB cable is unplugged (the module restarts
+                    # in TLV mode, nothing to set up again)
+                    port = ReconnectingSerial(dev, self.get_parameter('baud_rate').value, timeout=0.05,
+                                              logger=self.get_logger())
                 except Exception as e:
                     hardware_unavailable(self, f'DWM1001 on {dev}', e)
             self.dwm = DWM1001(port)

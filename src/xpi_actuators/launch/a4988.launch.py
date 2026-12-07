@@ -11,6 +11,10 @@ from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
 
 def generate_launch_description():
     microstep_pins = json.loads(os.environ.get('XPI_A4988_MS_PINS', '[]'))
@@ -30,6 +34,8 @@ def generate_launch_description():
         params['microstep_pins'] = microstep_pins
 
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         DeclareLaunchArgument('step_pin', default_value='17', description='GPIO (BCM) of STEP'),
         DeclareLaunchArgument('dir_pin', default_value='27', description='GPIO (BCM) of DIR'),
         DeclareLaunchArgument('enable_pin', default_value='-1',
@@ -48,7 +54,7 @@ def generate_launch_description():
                               description='Speed ramp (0 = none)'),
         DeclareLaunchArgument('mock_hardware', default_value='false',
                               description='Run without GPIO'),
-        Node(
+        Node(**RESPAWN,
             package='xpi_realtime',
             executable='a4988_driver_node',
             name='a4988_stepper_driver',

@@ -2,6 +2,13 @@
 
 This document outlines a roadmap of Computer Vision (CV) and Vision-Language Model (VLM) scenarios, ranging from educational "Hello World" projects to advanced, real-world applications. These ideas drive the development of `xpi-blocks`.
 
+
+> **Status (December 2026):** implemented are hand [gestures](../blocks/inputs/gesture_control/README.md)
+> (3) and the [VLM observer](../blocks/llm/vlm_observer/README.md) (8). Building blocks exist for
+> visual Q&A (12: the Telegram bot's photo button, the MCP server's `look` tool) and docking (19:
+> the [ArUco tracker](../blocks/vision/aruco_navigation/README.md)), without the complete
+> behaviour. The rest are ideas.
+
 ## Category 1: Educational (The "Hello World" of AI Robotics)
 *Simple projects to understand core principles using standard libraries (OpenCV) and minimal resources.*
 

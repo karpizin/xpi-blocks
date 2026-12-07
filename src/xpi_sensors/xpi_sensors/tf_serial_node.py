@@ -13,6 +13,7 @@ from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors import benewake
+from xpi_commons.serial_port import ReconnectingSerial
 
 
 class TFSerialNode(SensorNode):
@@ -45,8 +46,9 @@ class TFSerialNode(SensorNode):
             if self.mock_mode:
                 self.ser = benewake.SimulatedPort()
             else:
-                import serial
-                self.ser = serial.Serial(port, baud, timeout=0)
+                # reopens the port after a USB adapter is unplugged; the frame rate is set again
+                self.ser = ReconnectingSerial(port, baud, timeout=0, logger=self.get_logger(),
+                                              on_reconnect=lambda _port: self._apply_frame_rate(frame_rate))
             self.reader = benewake.RangeReader(self.ser, model, min_strength)
             confirmed = None
             if frame_rate:
@@ -66,6 +68,10 @@ class TFSerialNode(SensorNode):
         self.timer = self.create_timer(1.0 / self.rate, self.timer_callback)
         self.get_logger().info(f'{r.model} on {port}: max {r.max_range:g} m, frame rate '
                                f'{frame_rate:g} Hz, strength >= {min_strength}{" (MOCK)" if self.mock_mode else ""}')
+
+    def _apply_frame_rate(self, rate):
+        if rate:
+            self.reader.set_frame_rate(rate)
 
     def timer_callback(self):
         try:

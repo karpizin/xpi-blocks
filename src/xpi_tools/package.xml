@@ -2,14 +2,17 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>xpi_tools</name>
-  <version>0.5.0</version>
-  <description>CLI Tools for XPI Blocks</description>
+  <version>0.6.0</version>
+  <description>CLI Tools for XPI Blocks: xpi-top monitor, xpi_doctor hardware check</description>
   <maintainer email="viacheslav.karpizin@gmail.com">Viacheslav Karpizin</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>python3-smbus2</exec_depend>   <!-- xpi_doctor: I2C scan -->
+  <exec_depend>python3-serial</exec_depend>   <!-- xpi_doctor: serial ports -->
+  <exec_depend>xpi_llm</exec_depend>          <!-- xpi_doctor: the optional AI step -->
   <!-- textual (the xpi-top TUI) has no rosdep key: pip install -r requirements.txt -->
 
   <test_depend>ament_copyright</test_depend>

@@ -1,48 +1,58 @@
 # Universal Status Indication System (USIS)
 
-This standard defines visual signals for a single RGB LED (WS2812 or standard 4-pin RGB) used as a system indicator in XPI-Blocks projects.
+One RGB LED (or a WS2812 strip) tells what the robot is doing, from across the room. The
+[`status_indicator_node`](../blocks/actuators/leds/status_indicator/README.md) keeps a set of
+active states, shows the most important one and drives the WS2812 driver with the colour and
+effect of that state.
 
-## 🎨 1. Color Palette (High Contrast)
+## 🎨 1. States
 
-| Color | HEX Code | Meaning / Intent |
+| State | Priority | Colour | Pattern | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| `ERROR_CRITICAL` | 100 | Red `#FF0000` | SOS | Hardware or software failure |
+| `LOW_BATTERY` | 80 | Orange `#FF6400` | Double blink | Battery below its threshold |
+| `GPS_SEARCH` | 60 | Cyan `#00FFFF` | Fast blink | Waiting for a GPS fix |
+| `AI_THINKING` | 50 | Magenta `#FF00FF` | Breathe | An LLM / VLM request is running |
+| `CONNECTED` | 40 | Blue `#0000FF` | Pulse | A link (BLE, LoRa, a client) is up |
+| `GPS_FIXED` | 30 | Cyan `#00FFFF` | Solid | GPS has a fix |
+| `SYSTEM_OK` | 10 | Green `#00FF00` | Solid | All normal; active from the start |
+| `STANDBY` | 5 | Dim green `#003200` | Breathe | Idle |
+
+The colours are chosen to be told apart at a glance: red is always an error, orange a warning,
+magenta the AI, green normal.
+
+## ⚡ 2. How the states combine
+
+*   **The highest priority wins.** `ERROR_CRITICAL` hides everything else while it is active.
+*   **Others flash in between:** every two seconds (every tenth update at 5 Hz) one of up to
+    three lower active states is shown as a short flash, in turn, so a low battery is not lost
+    behind `AI_THINKING`.
+*   **A new state is highlighted:** when a state becomes active, the dominant state is shown
+    steadily for one second before the cycle goes on.
+*   States stay active until cleared; there is no timeout.
+
+## 🚀 3. Interface
+
+| Topic | Type | Direction |
 | :--- | :--- | :--- |
-| **Green** | `#00FF00` | All systems nominal (System OK) |
-| **Red** | `#FF0000` | Critical error (Hardware Failure) |
-| **Orange** | `#FFAA00` | Warning / Low Battery |
-| **Blue** | `#0000FF` | Communication Active (Bluetooth / LoRa) |
-| **Cyan** | `#00FFFF` | Autonomous Mode / GPS Fixed |
-| **Magenta** | `#FF00FF` | AI Thinking / Processing |
-| **Yellow** | `#FFFF00` | Calibration Mode / Settings |
-| **White** | `#FFFFFF` | System Boot / Initialization |
+| `/status/set` | `std_msgs/String` | Activate a state (case-insensitive name from the table) |
+| `/status/clear` | `std_msgs/String` | Clear a state |
+| `/ws2812_strip_driver/set_color`, `set_effect`, `set_speed` | `ColorRGBA`, `String`, `Float32` | Commands to the WS2812 driver (parameters `color_topic`, `effect_topic`, `speed_topic`) |
 
-## ⚡ 2. Animation Patterns
+```bash
+ros2 topic pub --once /status/set std_msgs/String "{data: 'AI_THINKING'}"
+ros2 topic pub --once /status/clear std_msgs/String "{data: 'AI_THINKING'}"
+```
+An unknown name is logged as a warning and ignored.
 
-| Pattern | Description | System State |
-| :--- | :--- | :--- |
-| **Solid** | Constant on | Stable operation in current mode. |
-| **Breathe** | Slow fade (1-2 sec) | Standby / Sleep mode. |
-| **Blink (1Hz)** | 500ms ON / 500ms OFF | Normal activity / Data transfer. |
-| **Fast-Blink (5Hz)** | High frequency | Signal seeking / Pairing process. |
-| **Double-Blink** | Two flashes then pause | Non-critical error (e.g., poor GPS signal). |
-| **SOS / Heartbeat** | Two short, one long | Alert / Help needed. |
+## 🛰 4. Examples
+*   **Start-up:** `SYSTEM_OK` (green) is active from the start; a node that fails sets
+    `ERROR_CRITICAL`.
+*   **A VLM question:** `AI_THINKING` while the request runs (magenta breathing), cleared with
+    the answer.
+*   **Outdoor rover:** `GPS_SEARCH` (fast cyan) until the fix, then `GPS_FIXED`; a low battery
+    flashes orange between them.
 
-## 🛠 3. Error Code Specification (Visual Codes)
-
-When errors occur, the indicator switches to **Red** mode with specific pulse counts:
-*   **1 flash**: Power error / Battery Critical.
-*   **2 flashes**: I2C Bus error / Sensor not found.
-*   **3 flashes**: Communication Down.
-*   **4 flashes**: ROS2 Error (Node Crash).
-*   **5 flashes**: Actuator Error / Motor Stalled.
-
-## 🚀 4. Software Implementation (API)
-
-The `status_indicator_node` provides the following:
-1.  Listens to the `/status/code` topic (`String` or `Int32`).
-2.  Translates codes into parameters for the WS2812 driver.
-3.  Implements priority logic: errors override normal status indication.
-
-## 🛰 5. Usage Examples
-*   **Drone Takeoff**: White (Blink) -> Green (Solid).
-*   **Robodog Thinking (VLM)**: Magenta (Breathe).
-*   **RC Connection Lost**: Orange (Fast-Blink).
+## 🧭 5. Not implemented yet
+Numbered error codes (a count of red flashes for power, I2C, communication, node and motor
+errors) and states for calibration (yellow) and boot (white) are ideas, not part of the node.

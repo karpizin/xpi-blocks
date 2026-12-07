@@ -46,12 +46,27 @@ The PCA9685 can control Electronic Speed Controllers (ESCs) for BLDC motors.
 *   **Throttle Range:** 
     *   0% Throttle: 0.05 duty cycle.
     *   100% Throttle: 0.10 duty cycle.
+*   **Always set `cmd_timeout` for an ESC channel.** Without it a channel keeps its last value
+    when the commands stop (a crashed controller, a lost link), and the motor keeps running.
+    With `cmd_timeout:=0.5 watched_channels:="[1]"` channel 1 goes off (no pulses: the ESC
+    stops) after 0.5 s without a command; `failsafe_value:=0.075` sends neutral instead
+    (bidirectional car ESCs). The sender must then repeat the command, e.g. at 10 Hz.
 
 ### 3. LED Port Expander (Dimming)
 Use the PCA9685 to control the brightness of up to 16 LEDs.
 *   **Frequency:** High frequency (e.g., 200Hz - 1000Hz) is recommended to avoid flickering.
 *   **Resolution:** 12-bit (4096 steps) allows for very smooth fading.
 *   **Duty Cycle:** 0.0 (Off) to 1.0 (Full Brightness).
+
+## ⚙️ Parameters
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `i2c_bus` | int | `1` | I2C bus number (`/dev/i2c-N`). |
+| `i2c_address` | int | `0x40` | Address of the PCA9685 (`0x40`-`0x7F`). |
+| `frequency` | float | `50.0` | PWM frequency (Hz): 50 for servos and ESCs, higher for LEDs. |
+| `hold_on_deactivate` | bool | `false` | Keep the pulses when the node is deactivated (servos hold their position); a watched channel still goes to its failsafe. |
+| `mock_hardware` | bool | `false` | Run on simulated data without the device. |
 
 ## 📡 Interface
 ### Subscribers
@@ -67,6 +82,22 @@ Use the PCA9685 to control the brightness of up to 16 LEDs.
         *   0.10 (10%) ≈ 2ms pulse (+90°)
         *   *Note:* These values vary by servo model!
 
+### Command watchdog
+*   `cmd_timeout` (float, default `0.0` = off): seconds without a command after which a channel
+    goes to `failsafe_value`. Off by default because a servo is often set once and left there.
+*   `watched_channels` (int list, default `[-1]` = every channel): the channels it applies to.
+*   `failsafe_value` (float, default NaN = channel off): the duty on timeout.
+*   It also applies on `deactivate`: with `hold_on_deactivate:=true` the servos hold, the watched
+    channels still stop.
+
+### Lifecycle
+A lifecycle node: `configure` sets the frequency with **every channel off** (the chip keeps its
+last pulses after the node exits, so a restart used to resume them), `deactivate` turns every
+channel off (servos go limp, an ESC on a channel loses its signal) unless
+`hold_on_deactivate:=true` keeps the pulses for an arm under load; `cleanup` and shutdown turn
+them off in any case. A missing board now stops the node at start. `autostart` (default `true`).
+Details: [Actuator Lifecycle](../../../docs/ACTUATOR_LIFECYCLE.md).
+
 ## ✅ Verification
 
 ### Move Servo (Channel 0) to center:
@@ -76,8 +107,9 @@ ros2 topic pub --once /pwm_driver/cmd std_msgs/msg/Float32MultiArray "{data: [0.
 
 ### Arm ESC (Channel 1):
 ```bash
-# Send 0% throttle on channel 1, channel 0 unchanged
-ros2 topic pub --once /pwm_driver/cmd std_msgs/msg/Float32MultiArray "{data: [.nan, 0.05]}"
+ros2 launch xpi_actuators pca9685.launch.py cmd_timeout:=0.5 watched_channels:="[1]"
+# Send 0% throttle on channel 1 at 10 Hz, channel 0 unchanged (stop sending: the ESC stops)
+ros2 topic pub -r 10 /pwm_driver/cmd std_msgs/msg/Float32MultiArray "{data: [.nan, 0.05]}"
 ```
 
 ### Set LED (Channel 15) to 50% brightness:

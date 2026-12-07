@@ -4,7 +4,9 @@ This is the **recommended** way to run XPI-Blocks on your Raspberry Pi. Using Do
 
 ## 🛠 Prerequisites
 
-1.  **Raspberry Pi** with Ubuntu 22.04 or Raspberry Pi OS (64-bit).
+1.  **Raspberry Pi** with Raspberry Pi OS (64-bit) or Ubuntu 22.04. On a **Raspberry Pi 5** this
+    is the way to run XPI-Blocks: Raspberry Pi OS on the host, Ubuntu 22.04 and ROS 2 Humble in
+    the image.
 2.  **Docker installed:**
     ```bash
     curl -sSL https://get.docker.com | sh
@@ -36,9 +38,9 @@ This is the **recommended** way to run XPI-Blocks on your Raspberry Pi. Using Do
 ## 📦 Pulling Directly from GHCR
 
 You can pull the pre-built and pre-compiled image directly. Use a released version
-(`0.5.0`, or `0.5` for the latest 0.5.x); `latest` follows `main` and changes without notice:
+(`0.6.0`, or `0.6` for the latest 0.6.x); `latest` follows `main` and changes without notice:
 ```bash
-docker pull ghcr.io/karpizin/xpi-blocks:0.5.0
+docker pull ghcr.io/karpizin/xpi-blocks:0.6.0
 ```
 Releases are listed on the [releases page](https://github.com/karpizin/xpi-blocks/releases);
 each `vX.Y.Z` tag publishes the image as `X.Y.Z` and `X.Y`.
@@ -46,7 +48,7 @@ each `vX.Y.Z` tag publishes the image as `X.Y.Z` and `X.Y`.
 ### Run a specific launch file without entering the shell:
 ```bash
 docker run -it --network host --device /dev/i2c-1 --device /dev/gpiochip0 \
-    ghcr.io/karpizin/xpi-blocks:0.5.0 ros2 launch xpi_sensors bme280.launch.py
+    ghcr.io/karpizin/xpi-blocks:0.6.0 ros2 launch xpi_sensors bme280.launch.py
 ```
 
 ---
@@ -115,14 +117,16 @@ robot on a shared network, use SROS2 (encrypted, with per-topic permissions).
 ## ⚠️ Missing hardware
 A hardware node started without its device **stops with an error** (for example
 `Cannot open /dev/i2c-1: ... or start the node with mock_hardware:=true`). It does not switch to
-simulated data on its own. If you see this inside the container, the device is probably missing
-from `devices:`. For a test run without hardware, pass `mock_hardware:=true` explicitly.
+simulated data on its own. Started from a launch file, it is started again every 3 seconds and
+logs the same error each time, so a device plugged in later is picked up; `respawn:=false` keeps
+it stopped. If you see this inside the container, the device is probably missing from
+`devices:`. For a test run without hardware, pass `mock_hardware:=true` explicitly.
 
 ## ✅ Verification
-Inside the container, run this to see if the hardware is accessible:
+Inside the container, check what the nodes can see:
 ```bash
-# Check I2C devices
-i2cdetect -y 1
+# Interfaces, permissions and devices on I2C, serial ports and 1-Wire, with the block to start
+ros2 run xpi_tools xpi_doctor
 
 # List ROS2 topics
 ros2 topic list

@@ -15,6 +15,7 @@ from xpi_commons.hardware import hardware_unavailable
 from xpi_commons.run import run_node
 from xpi_commons.sensor_node import SensorNode
 from xpi_sensors import dtof64x8 as dt
+from xpi_commons.serial_port import ReconnectingSerial
 
 
 class DTof64x8Node(SensorNode):
@@ -51,8 +52,9 @@ class DTof64x8Node(SensorNode):
             if mock:
                 self.port = dt.SimulatedPort()
             else:
-                import serial
-                self.port = serial.Serial(port_name, dt.BAUD, timeout=0.05)
+                # reopens the port after the USB cable is unplugged; the sensor is configured again
+                self.port = ReconnectingSerial(port_name, dt.BAUD, timeout=0.05, logger=self.get_logger(),
+                                               on_reconnect=lambda _port: self.lidar.configure(save=False))
             self.lidar = dt.DTof64x8(self.port)
             self.lidar.configure(save=bool(self.get_parameter('save_config').value),
                                  sleep=(lambda s: None) if mock else time.sleep)

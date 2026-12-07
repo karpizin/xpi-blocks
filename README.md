@@ -21,12 +21,20 @@
 *   **Safe Motion by Default**: every velocity source (RC, gamepad, web, BLE, gestures, LLM agent)
     goes through [`cmd_vel_mux`](blocks/actuators/cmd_vel_mux/README.md) with priorities and a
     latched emergency stop (topic or GPIO button); the drive nodes listen only to its output.
+    Motor, ESC and servo drivers are lifecycle nodes ([guide](docs/ACTUATOR_LIFECYCLE.md)):
+    hardware opened with every output stopped, commands only while active, a guaranteed stop on
+    deactivate. The e-stop deactivates them too, also when the mux itself has died.
 *   **Sensor Health and Alerts** ([guide](docs/SENSOR_DIAGNOSTICS.md)): every sensor node reports
     OK / WARN / ERROR on `/diagnostics` (`rqt_robot_monitor`, and the MCP server tells the model),
     and any of its values can drive a Bool alert with hysteresis (`alert_source`, `alert_above`).
-*   **Real-time C++ Nodes** ([`xpi_realtime`](src/xpi_realtime/README.md)): quadrature encoder,
-    A4988/DRV8825 and ULN2003 steppers, HX711 and the LD19 LiDAR, on libgpiod with real-time threads.
-*   **ROS2 Hexapod Stack**: Inverse kinematics and gait generation, behind the same mux and e-stop.
+*   **Real-time C++ Nodes** ([`xpi_realtime`](src/xpi_realtime/README.md)): quadrature encoder and
+    wheel odometry, A4988/DRV8825, ULN2003 and L298 steppers, HC-SR04 sonar, TCS3200 colour
+    sensor, HX711 and the LD19 LiDAR, on libgpiod with real-time threads.
+*   **Nodes that recover**: a node without its hardware stops with an error instead of publishing
+    made-up data; launch files restart a node that exits, and serial devices come back after the
+    USB cable is replugged.
+*   **ROS2 Hexapod Stack**: Inverse kinematics and gait generation, behind the same mux and e-stop
+    (the output to the servos is still to be written).
 *   **Embedded AI & LLM**: Gemini, OpenAI-compatible servers, OpenRouter, Ollama and llama.cpp for
     natural language robot control; LLM tools obey the emergency stop.
 *   **MCP Server** ([`mcp_server_node`](blocks/llm/mcp_server/README.md)): Claude Desktop/Code and
@@ -57,15 +65,22 @@ The easiest way to run XPI-Blocks is the pre-built multi-arch image (amd64 and a
 
 ```bash
 # 1. Pull a released image (or build your own: docker build -t xpi-blocks .)
-docker pull ghcr.io/karpizin/xpi-blocks:0.5.0
+docker pull ghcr.io/karpizin/xpi-blocks:0.6.0
 
 # 2. Run with the devices a block needs (no --privileged required)
 docker run -it --network host --device /dev/i2c-1 --device /dev/gpiochip0 \
-    ghcr.io/karpizin/xpi-blocks:0.5.0 ros2 launch xpi_sensors bme280.launch.py
+    ghcr.io/karpizin/xpi-blocks:0.6.0 ros2 launch xpi_sensors bme280.launch.py
 ```
 `docker compose up -d` with the repository's `docker-compose.yml` passes the usual devices and the
 real-time limits the C++ nodes need. Details: [Deployment Guide](docs/DEPLOYMENT_DOCKER.md);
 without Docker: [Manual Installation](docs/MANUAL_INSTALLATION.md).
+
+Not sure what is wired where? `xpi_doctor` checks the Pi and names the block for each device it
+finds on I2C, serial ports and 1-Wire (`--ai ollama` adds an LLM for the unclear cases):
+```bash
+docker run -it --network host --device /dev/i2c-1 --device /dev/ttyUSB0 \
+    ghcr.io/karpizin/xpi-blocks:0.6.0 ros2 run xpi_tools xpi_doctor
+```
 
 A first rover (TB6612 driver, differential drive, mux with a stop button on GPIO 21):
 ```bash
@@ -73,8 +88,10 @@ ros2 launch xpi_projects rover_tb6612.launch.py web:=true estop_gpio:=21
 ```
 
 ## 🛠 Tech Stack & Standards
-*   **OS**: Ubuntu Server 22.04 LTS (64-bit) / Raspberry Pi OS.
-*   **ROS2 Distro**: Humble Hawksbill (LTS).
+*   **OS**: Ubuntu Server 22.04 LTS (64-bit) on a Pi 4 / Zero 2W, or Raspberry Pi OS (64-bit) with
+    the Docker image on any Pi; the Pi 5 needs the second way (Ubuntu 22.04 does not support it).
+*   **ROS2 Distro**: Humble Hawksbill (LTS, until May 2027); Jazzy is the next target
+    ([platforms](ROADMAP.md#-platforms-os-ros-2--python)).
 *   **GPIO Access**: `gpiozero` 2.x on lgpio (Python, every Pi including the Pi 5) and libgpiod
     (C++); all through `/dev/gpiochip0`.
 *   **I2C Access**: `smbus2` via `xpi_commons`; Adafruit CircuitPython drivers via Blinka.
@@ -84,7 +101,8 @@ ros2 launch xpi_projects rover_tb6612.launch.py web:=true estop_gpio:=21
 ## 📋 Prerequisites
 Before connecting hardware, ensure:
 1.  **I2C/SPI Enabled**: via `sudo raspi-config`.
-2.  **Permissions**: User must be in `gpio`, `i2c`, and `dialout` groups.
+2.  **Permissions**: User must be in `gpio`, `i2c`, `spi` and `dialout` groups (the Docker image
+    does this for its user `xpi`).
 3.  **Power**: Use a stable 5V/3A+ power supply for the Raspberry Pi.
 
 ## 🧪 Testing

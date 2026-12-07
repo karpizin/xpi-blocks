@@ -7,6 +7,7 @@ import types
 import pytest
 from sensor_msgs.msg import Joy
 from std_msgs.msg import Float32, String
+from xpi_commons.actuator import started  # noqa: E402
 
 
 # --- INA219: shunt_ohms and max_amps set the calibration ---------------------------------------
@@ -254,7 +255,7 @@ def test_direct_servo(ros):
     import math as _m
     from xpi_actuators.direct_servo_node import DirectServoNode
     ros.OVERRIDES.update(mock_hardware=True, pin=18, initial_value=0.5)
-    node = DirectServoNode()
+    node = started(DirectServoNode())
     try:
         assert node.servo.value == pytest.approx(0.5)
         node.cmd_callback(Float32(data=3.0))
@@ -269,4 +270,93 @@ def test_direct_servo_bad_pulses(ros):
     from xpi_actuators.direct_servo_node import DirectServoNode
     ros.OVERRIDES.update(mock_hardware=True, min_pulse=0.002, max_pulse=0.001)
     with pytest.raises(ValueError):
-        DirectServoNode()
+        started(DirectServoNode())
+
+
+# --- direct GPIO servo: command watchdog -----------------------------------------------------
+
+class _Clock:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+def _servo(ros, **params):
+    from xpi_actuators.direct_servo_node import DirectServoNode
+    ros.OVERRIDES.update(mock_hardware=True, **params)
+    node = started(DirectServoNode())
+    clock = _Clock()
+    node.watchdog._clock = clock
+    return node, clock
+
+
+def test_direct_servo_watchdog_off_by_default(ros):
+    node, clock = _servo(ros)
+    try:
+        assert not node.watchdog.enabled
+        node.cmd_callback(Float32(data=0.6))
+        clock.t += 60
+        node._watchdog_tick()
+        assert node.servo.value == pytest.approx(0.6)
+    finally:
+        node.destroy_node()
+
+
+def test_direct_servo_watchdog_releases(ros):
+    node, clock = _servo(ros, cmd_timeout=0.5)
+    try:
+        clock.t += 5
+        node._watchdog_tick()
+        assert node.servo.value == pytest.approx(0.0)              # not armed before a command
+        node.cmd_callback(Float32(data=0.6))
+        for _ in range(5):                                         # commands keep coming
+            clock.t += 0.3
+            node._watchdog_tick()
+            node.cmd_callback(Float32(data=0.6))
+        assert node.servo.value == pytest.approx(0.6)
+        clock.t += 0.6
+        node._watchdog_tick()
+        assert node.servo.value is None                            # released
+        assert any('no command in 0.50 s, releasing it' in r['msg'] for r in ros.LOG)
+    finally:
+        node.destroy_node()
+
+
+def test_direct_servo_watchdog_failsafe_position(ros):
+    node, clock = _servo(ros, cmd_timeout=0.5, failsafe_value=-0.2)
+    try:
+        node.cmd_callback(Float32(data=0.8))
+        clock.t += 1
+        node._watchdog_tick()
+        assert node.servo.value == pytest.approx(-0.2)
+        n = len(ros.LOG)
+        node.cmd_callback(Float32(data=-0.2))                      # at the failsafe: not watched
+        clock.t += 1
+        node._watchdog_tick()
+        assert len(ros.LOG) == n
+    finally:
+        node.destroy_node()
+
+
+def test_direct_servo_watchdog_inactive_and_hold(ros):
+    node, clock = _servo(ros, cmd_timeout=0.5, hold_on_deactivate=True, failsafe_value=0.1)
+    try:
+        node.cmd_callback(Float32(data=0.8))
+        node.trigger_deactivate()
+        assert node.servo.value == pytest.approx(0.1)              # watched: no holding at 0.8
+        node.servo.value = 0.9
+        clock.t += 1
+        node._watchdog_tick()
+        assert node.servo.value == pytest.approx(0.9)              # inactive: the tick does nothing
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize('params', [dict(cmd_timeout=-1.0), dict(failsafe_value=1.5)])
+def test_direct_servo_watchdog_bad_params(ros, params):
+    from xpi_actuators.direct_servo_node import DirectServoNode
+    ros.OVERRIDES.update(mock_hardware=True, **params)
+    with pytest.raises(ValueError):
+        started(DirectServoNode())

@@ -5,6 +5,11 @@ from launch_ros.actions import Node
 import os
 import json
 
+# A node that exits (a crash, a lost device) is started again after 3 s, so the robot does not
+# lose the function until someone restarts it. respawn:=false turns it off.
+RESPAWN = {'respawn': LaunchConfiguration('respawn'), 'respawn_delay': 3.0}
+
+
 def generate_launch_description():
     # Convert string representation of list to actual list
     # Use environment variable to pass list of integers
@@ -13,6 +18,8 @@ def generate_launch_description():
     pins_list = json.loads(pins_env_var)
 
     return LaunchDescription([
+        DeclareLaunchArgument('respawn', default_value='true',
+                              description='start a node again 3 s after it exits'),
         DeclareLaunchArgument(
             'pins',
             default_value=pins_env_var, # Pass as string
@@ -39,7 +46,7 @@ def generate_launch_description():
             description='Run in mock mode without real GPIO'
         ),
         
-        Node(
+        Node(**RESPAWN,
             package='xpi_sensors',
             executable='gpio_digital_input_node',
             name='digital_input_monitor',

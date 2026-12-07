@@ -26,7 +26,7 @@ class MCP23017Node(Node):
         # Parameters
         self.declare_parameter('i2c_address', 0x20)
         self.declare_parameter('publish_rate', 10.0) # Hz for inputs
-        self.declare_parameter('mock_hardware', not HAS_HARDWARE)
+        self.declare_parameter('mock_hardware', False)   # never on by itself: not even without the library
 
         addr = self.get_parameter('i2c_address').value
         self.rate = self.get_parameter('publish_rate').value
@@ -37,6 +37,9 @@ class MCP23017Node(Node):
         if self.mock_mode:
             self.get_logger().warn('MCP23017: Running in MOCK mode.')
         else:
+            if not HAS_HARDWARE:
+                hardware_unavailable(self, 'MCP23017', ImportError(
+                    'adafruit-circuitpython-mcp230xx is not installed (pip install adafruit-circuitpython-mcp230xx)'))
             try:
                 i2c = busio.I2C(board.SCL, board.SDA)
                 self.mcp = MCP23017(i2c, address=addr)
